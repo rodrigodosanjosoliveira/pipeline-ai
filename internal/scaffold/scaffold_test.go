@@ -450,3 +450,99 @@ func TestSecurityShiftLeftTemplates(t *testing.T) {
 		})
 	}
 }
+
+func TestPlanInitAndPlanSync_DryRunReadOnly(t *testing.T) {
+	t.Run("PlanInit em diretorio vazio sem efeitos colaterais", func(t *testing.T) {
+		tmpDir := t.TempDir()
+
+		plan, err := PlanInit(Options{
+			Name:      "app-dry",
+			Type:      "api",
+			Database:  "PostgreSQL",
+			TargetDir: tmpDir,
+			InitGit:   false,
+		})
+		if err != nil {
+			t.Fatalf("PlanInit() retornou erro inesperado: %v", err)
+		}
+		if !plan.DryRun {
+			t.Errorf("plan.DryRun = false, esperado true")
+		}
+		if plan.Total != len(plan.Entries) {
+			t.Errorf("plan.Total = %d, mas len(plan.Entries) = %d", plan.Total, len(plan.Entries))
+		}
+		if plan.Total <= 0 {
+			t.Fatalf("plan.Total = %d, esperado > 0", plan.Total)
+		}
+		for _, e := range plan.Entries {
+			if e.Action != "create" {
+				t.Errorf("entry %q tem Action = %q, esperado %q em diretório vazio", e.Path, e.Action, "create")
+			}
+		}
+
+		entries, err := os.ReadDir(tmpDir)
+		if err != nil {
+			t.Fatalf("os.ReadDir(%s) falhou: %v", tmpDir, err)
+		}
+		if len(entries) != 0 {
+			t.Errorf("PlanInit criou %d itens em disco, esperado 0 (read-only)", len(entries))
+		}
+	})
+
+	t.Run("PlanSync classifica overwrite e create sem modificar disco", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		hooksPath := filepath.Join(tmpDir, ".agents", "hooks.json")
+		if err := os.MkdirAll(filepath.Dir(hooksPath), 0o755); err != nil {
+			t.Fatalf("mkdir falhou: %v", err)
+		}
+		sentinel := `{"sentinel":true}`
+		if err := os.WriteFile(hooksPath, []byte(sentinel), 0o644); err != nil {
+			t.Fatalf("write falhou: %v", err)
+		}
+
+		plan, err := PlanSync(tmpDir)
+		if err != nil {
+			t.Fatalf("PlanSync() retornou erro inesperado: %v", err)
+		}
+		if !plan.DryRun {
+			t.Errorf("plan.DryRun = false, esperado true")
+		}
+		if plan.Total != len(plan.Entries) {
+			t.Errorf("plan.Total = %d, mas len(plan.Entries) = %d", plan.Total, len(plan.Entries))
+		}
+		if plan.Total <= 0 {
+			t.Fatalf("plan.Total = %d, esperado > 0", plan.Total)
+		}
+
+		var foundHooks bool
+		var createCount int
+		for _, e := range plan.Entries {
+			normalized := filepath.ToSlash(e.Path)
+			if normalized == ".agents/hooks.json" {
+				foundHooks = true
+				if e.Action != "overwrite" {
+					t.Errorf("entry .agents/hooks.json tem Action = %q, esperado %q", e.Action, "overwrite")
+				}
+			} else {
+				if e.Action != "create" {
+					t.Errorf("entry %q tem Action = %q, esperado %q", e.Path, e.Action, "create")
+				}
+				createCount++
+			}
+		}
+		if !foundHooks {
+			t.Errorf("entry .agents/hooks.json não encontrada em plan.Entries")
+		}
+		if createCount == 0 {
+			t.Errorf("esperava ao menos uma entry com Action == 'create' além de .agents/hooks.json")
+		}
+
+		got, err := os.ReadFile(hooksPath)
+		if err != nil {
+			t.Fatalf("falha ao reler %s: %v", hooksPath, err)
+		}
+		if string(got) != sentinel {
+			t.Errorf("PlanSync modificou %s no disco: obteve %q, esperado %q", hooksPath, string(got), sentinel)
+		}
+	})
+}

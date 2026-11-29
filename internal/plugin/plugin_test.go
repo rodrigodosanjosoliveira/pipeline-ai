@@ -443,3 +443,31 @@ func TestOfficialPluginBundleVersion(t *testing.T) {
 		t.Errorf("plugin/plugin.json Version = %q, esperado %q", m.Version, "0.12.0")
 	}
 }
+
+func TestPlanInstallToDir_DryRunReadOnly(t *testing.T) {
+	srcDir := filepath.Join("..", "..", "plugin")
+	targetDir := filepath.Join(t.TempDir(), "plugin-dry-target")
+
+	plan, err := plugin.PlanInstallToDir(srcDir, targetDir)
+	if err != nil {
+		t.Fatalf("PlanInstallToDir(%s, %s) retornou erro inesperado: %v", srcDir, targetDir, err)
+	}
+	if !plan.DryRun {
+		t.Errorf("plan.DryRun = false, esperado true")
+	}
+	if plan.Total != len(plan.Entries) {
+		t.Errorf("plan.Total = %d, mas len(plan.Entries) = %d", plan.Total, len(plan.Entries))
+	}
+	if plan.Total <= 0 {
+		t.Fatalf("plan.Total = %d, esperado > 0", plan.Total)
+	}
+	for _, e := range plan.Entries {
+		if e.Action != "create" {
+			t.Errorf("entry %q tem Action = %q, esperado %q", e.Path, e.Action, "create")
+		}
+	}
+
+	if _, err := os.Stat(targetDir); !os.IsNotExist(err) {
+		t.Errorf("PlanInstallToDir criou targetDir %s no disco (err = %v), esperado não existir", targetDir, err)
+	}
+}

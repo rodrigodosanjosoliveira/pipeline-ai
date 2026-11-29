@@ -2,7 +2,7 @@
 delivery_id: DEL-047
 task_code: TASK-047
 title: "Workflow de Deploy do Guia Interativo no GitHub Pages"
-status: draft
+status: merged
 require_security: true
 require_migration: false
 require_performance: false

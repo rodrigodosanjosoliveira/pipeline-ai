@@ -163,6 +163,7 @@ func buildCLISchema() CLISchema {
 					{Name: "summary", Type: "string", Default: "", Description: "Uma frase descritiva sobre o projeto"},
 					{Name: "no-git", Type: "bool", Default: false, Description: "Não inicializa repositório Git"},
 					{Name: "non-interactive", Type: "bool", Default: false, Description: "Desativa prompts interativos"},
+					{Name: "dry-run", Type: "bool", Default: false, Description: "Simula a operação e lista os arquivos afetados sem escrever no disco"},
 					{Name: "json", Type: "bool", Default: false, Description: "Exibe o resultado em formato JSON"},
 				},
 				OutputSchema: map[string]any{
@@ -257,6 +258,7 @@ func buildCLISchema() CLISchema {
 				SupportsJSON: true,
 				Flags: []FlagSchema{
 					{Name: "dir", Type: "string", Default: ".", Description: "Diretório raiz do projeto a ser sincronizado"},
+					{Name: "dry-run", Type: "bool", Default: false, Description: "Simula a operação e lista os arquivos afetados sem escrever no disco"},
 					{Name: "json", Type: "bool", Default: false, Description: "Exibe o resultado em formato JSON"},
 				},
 				OutputSchema: map[string]any{
@@ -384,6 +386,7 @@ func buildCLISchema() CLISchema {
 					{Name: "dir", Type: "string", Default: "plugin", Description: "Diretório do bundle do plugin"},
 					{Name: "src", Type: "string", Default: "plugin", Description: "Diretório de origem do bundle (subcomando install)"},
 					{Name: "target", Type: "string", Default: "", Description: "Diretório de destino da instalação (subcomando install)"},
+					{Name: "dry-run", Type: "bool", Default: false, Description: "Simula a operação e lista os arquivos afetados sem escrever no disco"},
 					{Name: "json", Type: "bool", Default: false, Description: "Exibe o resultado em formato JSON"},
 				},
 				OutputSchema: map[string]any{
