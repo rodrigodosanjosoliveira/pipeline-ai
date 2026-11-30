@@ -2,7 +2,7 @@
 delivery_id: DEL-048
 task_code: TASK-048
 title: "Modo -dry-run com Preview JSON em init, sync e plugin install"
-status: draft
+status: merged
 require_security: false
 require_migration: false
 require_performance: false
