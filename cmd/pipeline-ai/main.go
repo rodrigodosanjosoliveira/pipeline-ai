@@ -615,12 +615,42 @@ func runSync(args []string, agentMode bool, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 
 	dir := fs.String("dir", ".", "diretório raiz do projeto a ser sincronizado")
+	dryRunFlag := fs.Bool("dry-run", false, "Simula a operação e lista os arquivos afetados sem escrever no disco")
 	asJSON := fs.Bool("json", false, "Exibe o resultado em formato JSON")
 	if err := fs.Parse(args); err != nil {
 		return 1
 	}
 
 	isJSON := *asJSON || agentMode
+	if *dryRunFlag {
+		plan, err := scaffold.PlanSync(*dir)
+		if err != nil {
+			fmt.Fprintf(stderr, "ERRO: %v\n", err)
+			if isJSON {
+				_ = json.NewEncoder(stdout).Encode(map[string]any{
+					"ok":    false,
+					"dir":   *dir,
+					"error": err.Error(),
+				})
+			}
+			return 1
+		}
+		if isJSON {
+			_ = json.NewEncoder(stdout).Encode(map[string]any{
+				"ok":      true,
+				"dry_run": true,
+				"dir":     plan.Dir,
+				"entries": plan.Entries,
+				"total":   plan.Total,
+			})
+			return 0
+		}
+		fmt.Fprintf(stdout, "Dry-run sync em %q (%d arquivos):\n", plan.Dir, plan.Total)
+		for _, e := range plan.Entries {
+			fmt.Fprintf(stdout, "  [%s] %s\n", e.Action, e.Path)
+		}
+		return 0
+	}
 	syncStdout := stdout
 	if isJSON {
 		syncStdout = io.Discard
@@ -996,6 +1026,7 @@ func runInit(args []string, stdin io.Reader, agentMode bool, stdout, stderr io.W
 	fs.StringVar(&opts.Summary, "summary", "", "Uma frase descritiva sobre o projeto")
 	noGit := fs.Bool("no-git", false, "Não inicializa repositório Git")
 	nonInteractiveFlag := fs.Bool("non-interactive", false, "Desativa prompts interativos")
+	dryRunFlag := fs.Bool("dry-run", false, "Simula a operação e lista os arquivos afetados sem escrever no disco")
 	asJSON := fs.Bool("json", false, "Exibe o resultado em formato JSON")
 
 	if err := fs.Parse(args); err != nil {
@@ -1080,6 +1111,35 @@ func runInit(args []string, stdin io.Reader, agentMode bool, stdout, stderr io.W
 	}
 
 	opts.InitGit = !*noGit
+	if *dryRunFlag {
+		plan, err := scaffold.PlanInit(opts)
+		if err != nil {
+			fmt.Fprintf(stderr, "\nERRO ao simular inicialização: %v\n", err)
+			if isJSON {
+				_ = json.NewEncoder(stdout).Encode(map[string]any{
+					"ok":    false,
+					"error": err.Error(),
+				})
+			}
+			return 1
+		}
+		if isJSON {
+			_ = json.NewEncoder(stdout).Encode(map[string]any{
+				"ok":      true,
+				"dry_run": true,
+				"dir":     plan.Dir,
+				"entries": plan.Entries,
+				"total":   plan.Total,
+			})
+			return 0
+		}
+		fmt.Fprintf(stdout, "Dry-run init em %q (%d arquivos):\n", plan.Dir, plan.Total)
+		for _, e := range plan.Entries {
+			fmt.Fprintf(stdout, "  [%s] %s\n", e.Action, e.Path)
+		}
+		return 0
+	}
+
 	if isJSON {
 		opts.Stdout = io.Discard
 		opts.Stderr = stderr
@@ -1394,6 +1454,7 @@ func runPluginInstall(args []string, agentMode bool, stdout, stderr io.Writer) i
 	fs.StringVar(&src, "dir", "plugin", "diretório de origem do bundle do plugin")
 	fs.StringVar(&src, "src", "plugin", "diretório de origem do bundle do plugin")
 	target := fs.String("target", "", "diretório de destino da instalação")
+	dryRunFlag := fs.Bool("dry-run", false, "Simula a operação e lista os arquivos afetados sem escrever no disco")
 	asJSON := fs.Bool("json", false, "Exibe o resultado em formato JSON")
 
 	if err := fs.Parse(args); err != nil {
@@ -1422,6 +1483,36 @@ func runPluginInstall(args []string, agentMode bool, stdout, stderr io.Writer) i
 	}
 
 	sourceDir := resolvePluginDir(src)
+	if *dryRunFlag {
+		plan, err := plugin.PlanInstallToDir(sourceDir, targetDir)
+		if err != nil {
+			fmt.Fprintf(stderr, "plugin install: erro ao simular instalação: %v\n", err)
+			if isJSON {
+				_ = json.NewEncoder(stdout).Encode(map[string]any{
+					"ok":    false,
+					"dir":   targetDir,
+					"error": err.Error(),
+				})
+			}
+			return 1
+		}
+		if isJSON {
+			_ = json.NewEncoder(stdout).Encode(map[string]any{
+				"ok":      true,
+				"dry_run": true,
+				"dir":     targetDir,
+				"entries": plan.Entries,
+				"total":   plan.Total,
+			})
+			return 0
+		}
+		fmt.Fprintf(stdout, "Dry-run plugin install em %q (%d arquivos):\n", targetDir, plan.Total)
+		for _, e := range plan.Entries {
+			fmt.Fprintf(stdout, "  [%s] %s\n", e.Action, e.Path)
+		}
+		return 0
+	}
+
 	if err := plugin.InstallToDir(sourceDir, targetDir); err != nil {
 		fmt.Fprintf(stderr, "plugin install: erro ao instalar plugin: %v\n", err)
 		if isJSON {

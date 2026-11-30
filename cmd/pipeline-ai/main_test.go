@@ -2631,3 +2631,144 @@ func TestCLIVulnFlagSchema(t *testing.T) {
 		})
 	}
 }
+
+func TestCLIDryRunPreviewJSON(t *testing.T) {
+	type planJSON struct {
+		OK      bool `json:"ok"`
+		DryRun  bool `json:"dry_run"`
+		Total   int  `json:"total"`
+		Entries []struct {
+			Path   string `json:"path"`
+			Action string `json:"action"`
+		} `json:"entries"`
+	}
+
+	t.Run("init -dry-run -json nao cria arquivos", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		var stdout, stderr bytes.Buffer
+		exitCode := run([]string{"init", "-name", "app-dry", "-dir", tmpDir, "-no-git", "-dry-run", "-json"}, &stdout, &stderr)
+		if exitCode != 0 {
+			t.Fatalf("run(init -dry-run -json) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+		}
+
+		var res planJSON
+		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
+			t.Fatalf("stdout de init -dry-run -json não é JSON válido: %v\n%s", err, stdout.String())
+		}
+		if !res.OK {
+			t.Errorf("res.OK = false, esperado true")
+		}
+		if !res.DryRun {
+			t.Errorf("res.DryRun = false, esperado true")
+		}
+		if res.Total <= 0 || len(res.Entries) == 0 {
+			t.Errorf("esperava total > 0 e entries não vazio; obteve total=%d, len(entries)=%d", res.Total, len(res.Entries))
+		}
+
+		dirEntries, err := os.ReadDir(tmpDir)
+		if err != nil {
+			t.Fatalf("os.ReadDir(%s) falhou: %v", tmpDir, err)
+		}
+		if len(dirEntries) != 0 {
+			t.Errorf("init -dry-run criou %d itens em %s, esperado 0", len(dirEntries), tmpDir)
+		}
+	})
+
+	t.Run("sync -dry-run -json nao cria arquivos", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		var stdout, stderr bytes.Buffer
+		exitCode := run([]string{"sync", "-dir", tmpDir, "-dry-run", "-json"}, &stdout, &stderr)
+		if exitCode != 0 {
+			t.Fatalf("run(sync -dry-run -json) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+		}
+
+		var res planJSON
+		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
+			t.Fatalf("stdout de sync -dry-run -json não é JSON válido: %v\n%s", err, stdout.String())
+		}
+		if !res.OK {
+			t.Errorf("res.OK = false, esperado true")
+		}
+		if !res.DryRun {
+			t.Errorf("res.DryRun = false, esperado true")
+		}
+		if res.Total <= 0 || len(res.Entries) == 0 {
+			t.Errorf("esperava total > 0 e entries não vazio; obteve total=%d, len(entries)=%d", res.Total, len(res.Entries))
+		}
+
+		dirEntries, err := os.ReadDir(tmpDir)
+		if err != nil {
+			t.Fatalf("os.ReadDir(%s) falhou: %v", tmpDir, err)
+		}
+		if len(dirEntries) != 0 {
+			t.Errorf("sync -dry-run criou %d itens em %s, esperado 0", len(dirEntries), tmpDir)
+		}
+	})
+
+	t.Run("plugin install -dry-run -json nao cria diretorio destino", func(t *testing.T) {
+		targetDir := filepath.Join(t.TempDir(), "plugin-target")
+		srcDir := filepath.Join("..", "..", "plugin")
+		var stdout, stderr bytes.Buffer
+		exitCode := run([]string{"plugin", "install", "-src", srcDir, "-target", targetDir, "-dry-run", "-json"}, &stdout, &stderr)
+		if exitCode != 0 {
+			t.Fatalf("run(plugin install -dry-run -json) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+		}
+
+		var res planJSON
+		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
+			t.Fatalf("stdout de plugin install -dry-run -json não é JSON válido: %v\n%s", err, stdout.String())
+		}
+		if !res.OK {
+			t.Errorf("res.OK = false, esperado true")
+		}
+		if !res.DryRun {
+			t.Errorf("res.DryRun = false, esperado true")
+		}
+		if res.Total <= 0 || len(res.Entries) == 0 {
+			t.Errorf("esperava total > 0 e entries não vazio; obteve total=%d, len(entries)=%d", res.Total, len(res.Entries))
+		}
+
+		if _, err := os.Stat(targetDir); !os.IsNotExist(err) {
+			t.Errorf("plugin install -dry-run criou targetDir %s no disco (err = %v), esperado não existir", targetDir, err)
+		}
+	})
+
+	for _, cmdName := range []string{"init", "sync", "plugin"} {
+		t.Run("schema "+cmdName+" expoe flag dry-run", func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			exitCode := run([]string{"schema", cmdName}, &stdout, &stderr)
+			if exitCode != 0 {
+				t.Fatalf("run(schema %s) exitCode = %d, esperado 0; stderr:\n%s", cmdName, exitCode, stderr.String())
+			}
+
+			var cmd struct {
+				Name  string `json:"name"`
+				Flags []struct {
+					Name    string `json:"name"`
+					Type    string `json:"type"`
+					Default any    `json:"default"`
+				} `json:"flags"`
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &cmd); err != nil {
+				t.Fatalf("stdout de schema %s não é JSON válido: %v\n%s", cmdName, err, stdout.String())
+			}
+
+			var found bool
+			for _, f := range cmd.Flags {
+				if f.Name == "dry-run" {
+					found = true
+					if f.Type != "bool" {
+						t.Errorf("flag dry-run em %s: type = %q, esperado %q", cmdName, f.Type, "bool")
+					}
+					if f.Default != false && f.Default != "false" {
+						t.Errorf("flag dry-run em %s: default = %v (%T), esperado false", cmdName, f.Default, f.Default)
+					}
+					break
+				}
+			}
+			if !found {
+				t.Errorf("flag 'dry-run' não encontrada no schema do comando %q: %+v", cmdName, cmd.Flags)
+			}
+		})
+	}
+}

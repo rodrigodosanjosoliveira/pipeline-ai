@@ -12,15 +12,15 @@ A ferramenta central é a CLI unificada **`pipeline-ai`**, compilada estaticamen
 
 | Comando | Função |
 |---|---|
-| `pipeline-ai init` | Utilitário de *scaffolding* que inicializa novos projetos completos em 1 comando com templates embutidos, suporte a `-non-interactive` e `-json` (D-40). |
+| `pipeline-ai init` | Utilitário de *scaffolding* que inicializa novos projetos completos em 1 comando com templates embutidos, suporte a `-non-interactive`, `-dry-run` e `-json` (D-40, D-47). |
 | `pipeline-ai run` | Pipeline Runner determinístico que executa em lote `doctor` → `sensor` → `validate` com auto-detecção de delivery, *Bounded Output* (`-max-output-bytes`, `-verbose-output`) e telemetria (D-27, D-39). |
-| `pipeline-ai plugin` | Validador e instalador oficial do plugin do Antigravity (`verify`, `install`, `-json`) (DEL-023, D-40). |
+| `pipeline-ai plugin` | Validador e instalador oficial do plugin do Antigravity (`verify`, `install`, `-dry-run`, `-json`) (DEL-023, D-40, D-47). |
 | `pipeline-ai dashboard` | Gera dashboard HTML interativo e responsivo (Generative UI) com métricas DORA, esteira e entregas (DEL-022). |
 | `pipeline-ai metrics` | Motor de telemetria e observabilidade com cálculo determinístico das quatro métricas DORA (`summary`, `list`, `-json`) (DEL-020). |
 | `pipeline-ai handoff` | Parser e validador automatizado de contratos de transição entre skills (`validate`) com salvaguarda de Fuzzing (C12). |
 | `pipeline-ai hook` | Hook `PreToolUse` que impede edição direta em caminhos protegidos fora dos agents/skills autorizados (D-11). |
 | `pipeline-ai validate` | Valida o relatório de delivery antes do commit e abertura de PR, garantindo salvaguarda estrita de Git (D-14). Suporta flag `-json`. |
-| `pipeline-ai sync` | Sincroniza e atualiza skills (`.agents/skills`), regras e hooks em projetos existentes sem tocar em código de negócio (`-json`) (D-40). |
+| `pipeline-ai sync` | Sincroniza e atualiza skills (`.agents/skills`), regras e hooks em projetos existentes sem tocar em código de negócio (`-dry-run`, `-json`) (D-40, D-47). |
 | `pipeline-ai delivery` | Gerencia o ciclo da delivery ativa (`open`, `close`, `status`, `-json`), com suporte a TTL e governança temporal (D-21, D-40). |
 | `pipeline-ai sensor` | Executa sensores de qualidade (`fmt`, `vet`, `test`) com saída estruturada, *Bounded Output*, *Smart Test Filtering*, marcação de resultados parciais (`truncated`, `omitted_bytes`, `failed_tests`) e salvaguarda contra falsos positivos (`-json`, `-max-output-bytes`, `-verbose-output`) (D-24, D-39). |
 | `pipeline-ai module` | Gerencia módulos opcionais (`list`, `enable`, `disable`, `-json`) dinamicamente no `.pipeline-ai.json` (D-25, D-40). |
@@ -112,10 +112,11 @@ O utilitário guia você de forma interativa (ou via flags `-name`, `-type`, `-d
 - `AGENTS.md` e `GEMINI.md` com placeholders substituídos.
 - Estrutura completa de documentação e relatórios em `docs-ai/`.
 
-Para esteiras de CI e agentes de IA autônomos, utilize o modo não-interativo com saída JSON estruturada:
+Para esteiras de CI e agentes de IA autônomos, utilize o modo não-interativo com saída JSON estruturada (e `-dry-run` para pré-visualizar arquivos `create`/`overwrite` sem gravar em disco, D-47):
 
 ```bash
 pipeline-ai init -name meu-novo-app -type desktop -db postgres -non-interactive -json
+pipeline-ai init -name meu-novo-app -type desktop -db postgres -non-interactive -dry-run -json
 ```
 
 Consulte o [Guia de Criação de Projetos](docs-ai/GUIA-CRIACAO-PROJETOS.md) para detalhes.
@@ -280,10 +281,11 @@ pipeline-ai module disable release-ops # Desativa módulo opcional
 ```
 
 ### Sincronização de Skills e Hooks (`pipeline-ai sync`)
-Sincroniza e atualiza `.agents/skills`, regras e hooks do Antigravity a partir dos templates embutidos sem tocar em código de negócio (D-40):
+Sincroniza e atualiza `.agents/skills`, regras e hooks do Antigravity a partir dos templates embutidos sem tocar em código de negócio (D-40, D-47):
 ```bash
-pipeline-ai sync        # Atualiza skills e hooks exibindo resumo legível
-pipeline-ai sync -json  # Emite resultado da sincronização em JSON estruturado
+pipeline-ai sync               # Atualiza skills e hooks exibindo resumo legível
+pipeline-ai sync -json         # Emite resultado da sincronização em JSON estruturado
+pipeline-ai sync -dry-run -json # Pré-visualiza arquivos (create/overwrite) sem gravar em disco
 ```
 
 ### Agent Mode & Detecção de TTY (`-agent` / `PIPELINE_AGENT_MODE=1`)
@@ -381,8 +383,9 @@ O `pipeline-ai` é distribuído oficialmente como um plugin nativo do Antigravit
 # Instala o plugin oficial na configuração do usuário (~/.gemini/config/plugins/pipeline-ai):
 pipeline-ai plugin install
 
-# Ou especificando origem e destino customizados (com suporte a -json):
+# Ou especificando origem e destino customizados (com suporte a -dry-run e -json):
 pipeline-ai plugin install -src plugin -target ~/.gemini/config/plugins/pipeline-ai
+pipeline-ai plugin install -target ~/.gemini/config/plugins/pipeline-ai -dry-run -json
 pipeline-ai plugin install -target ~/.gemini/config/plugins/pipeline-ai -json
 ```
 

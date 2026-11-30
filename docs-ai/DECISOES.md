@@ -795,6 +795,22 @@ Padronização da experiência não-interativa e estruturada para orquestradores
 3. **Alternativas descartadas:**
    - Manter a atualização do guia interativo como tarefa manual esporádica: descartado por gerar drift entre o código/artigos e a experiência pública no GitHub Pages.
 
+---
+
+## 21. Preview Seguro Read-Only (`-dry-run`)
+
+### D-47 — Modo `-dry-run` Read-Only com Preview JSON (`init`, `sync`, `plugin install`) (DEL-048)
+
+1. **Contexto:**
+   - Agentes de IA e esteiras de CI precisam estimar o impacto de comandos que escrevem arquivos no disco antes de executá-los, evitando sobrescritas inesperadas ou criação indesejada de diretórios.
+
+2. **Decisão:**
+   - Implementar funções puramente read-only `scaffold.PlanInit`, `scaffold.PlanSync` e `plugin.PlanInstallToDir` retornando `PlanResult` (`dry_run: true`, `entries` ordenadas com `action: "create" | "overwrite"`, `total`), expostas via flag `-dry-run` em `init`, `sync` e `plugin install` (e registradas em `cmd/pipeline-ai/schema.go`), garantindo zero escritas e zero criação de diretórios no disco.
+
+3. **Alternativas descartadas:**
+   - Escrever em diretório temporário e comparar via diff: descartado por ser mais lento e desnecessário quando os templates já são conhecidos em memória/fs.
+
+
 
 
 

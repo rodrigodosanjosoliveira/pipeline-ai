@@ -7,8 +7,24 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 )
+
+// PlanEntry representa um arquivo que seria criado ou sobrescrito na instalação dry-run do plugin.
+type PlanEntry struct {
+	Path   string `json:"path"`
+	Action string `json:"action"` // "create" ou "overwrite"
+}
+
+// PlanResult consolida o plano de arquivos de uma instalação dry-run do plugin.
+type PlanResult struct {
+	DryRun    bool        `json:"dry_run"`
+	SrcDir    string      `json:"src_dir"`
+	TargetDir string      `json:"target_dir"`
+	Entries   []PlanEntry `json:"entries"`
+	Total     int         `json:"total"`
+}
 
 // Manifest representa o manifesto do plugin (plugin.json) de acordo com a especificação do Antigravity.
 type Manifest struct {
@@ -108,6 +124,56 @@ func VerifyBundle(dir string) error {
 	}
 
 	return nil
+}
+
+// PlanInstallToDir calcula os arquivos que InstallToDir criaria ou sobrescreveria em targetDir
+// sem criar targetDir nem escrever arquivos no disco.
+func PlanInstallToDir(srcDir, targetDir string) (*PlanResult, error) {
+	if err := VerifyBundle(srcDir); err != nil {
+		return nil, fmt.Errorf("não é possível instalar bundle inválido: %w", err)
+	}
+
+	var entries []PlanEntry
+	err := filepath.WalkDir(srcDir, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+
+		rel, err := filepath.Rel(srcDir, path)
+		if err != nil {
+			return err
+		}
+
+		slashPath := filepath.ToSlash(rel)
+		dest := filepath.Join(targetDir, rel)
+		action := "create"
+		if _, statErr := os.Stat(dest); statErr == nil {
+			action = "overwrite"
+		}
+		entries = append(entries, PlanEntry{
+			Path:   slashPath,
+			Action: action,
+		})
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	sort.Slice(entries, func(i, j int) bool {
+		return entries[i].Path < entries[j].Path
+	})
+
+	return &PlanResult{
+		DryRun:    true,
+		SrcDir:    srcDir,
+		TargetDir: targetDir,
+		Entries:   entries,
+		Total:     len(entries),
+	}, nil
 }
 
 // InstallToDir instala os arquivos do bundle no diretório de destino de forma idempotente.

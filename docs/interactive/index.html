@@ -1200,7 +1200,7 @@
             enUrl: `${REPO_BLOB}/docs-ai/artigos/article-gemini-4-hydrogen-pipeline-ai-devto.md`
           },
           {
-            title: "Decisões D-40, D-42 e D-43 (Agent Mode, Schema & Helpful Errors)",
+            title: "Decisões D-40, D-42, D-43 e D-47 (Agent Mode, Schema, Helpful Errors & Dry-Run)",
             url: `${REPO_BLOB}/docs-ai/DECISOES.md`
           }
         ],
@@ -1419,7 +1419,7 @@
           checklist: [
             "Por que prompts interativos travam agentes autônomos em stdin",
             "Detecção automática de TTY e ativação via -agent / PIPELINE_AGENT_MODE=1",
-            "Introspecção declarativa com --schema sem efeitos colaterais",
+            "Introspecção declarativa com --schema e preview read-only via -dry-run",
             "Helpful Errors estruturados com cause, hint e fix_command"
           ],
           steps: [
@@ -1464,8 +1464,8 @@
             {
               short: "--schema",
               badge: "TECHNIQUE",
-              heading: "Introspecção --schema sem efeitos colaterais",
-              body: "Antes de executar qualquer comando, o agente pode chamar <code>pipeline-ai &lt;cmd&gt; --schema</code> (ou <code>pipeline-ai schema</code>) para descobrir flags, tipos, defaults e exemplos em JSON — sem tocar em disco ou rede.",
+              heading: "Introspecção --schema e preview -dry-run sem efeitos colaterais",
+              body: "Antes de executar qualquer comando, o agente pode chamar <code>pipeline-ai &lt;cmd&gt; --schema</code> para descobrir flags e defaults em JSON, e usar <code>-dry-run -json</code> em <code>init</code>, <code>sync</code> e <code>plugin install</code> para pré-visualizar arquivos (<code>create</code>/<code>overwrite</code>) antes de gravar no disco (D-47).",
               keyIdea: "Agentes não precisam adivinhar flags a partir de --help em texto livre quando existe um contrato --schema.",
               diff: [
                 { t: "add", text: "pipeline-ai sensor --schema -> JSON declarativo" },

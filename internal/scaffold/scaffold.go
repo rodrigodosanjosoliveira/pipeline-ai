@@ -9,8 +9,23 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 )
+
+// PlanEntry representa um arquivo que seria criado ou sobrescrito em uma operação dry-run.
+type PlanEntry struct {
+	Path   string `json:"path"`
+	Action string `json:"action"` // "create" ou "overwrite"
+}
+
+// PlanResult consolida o plano de arquivos de uma simulação dry-run sem efeitos colaterais.
+type PlanResult struct {
+	DryRun  bool        `json:"dry_run"`
+	Dir     string      `json:"dir"`
+	Entries []PlanEntry `json:"entries"`
+	Total   int         `json:"total"`
+}
 
 //go:embed all:templates
 var templateFS embed.FS
@@ -78,6 +93,86 @@ func (o *Options) Normalize() error {
 	}
 
 	return nil
+}
+
+// PlanInit calcula todos os arquivos que Scaffold criaria ou sobrescreveria em opts.TargetDir
+// sem criar diretórios nem escrever no disco.
+func PlanInit(opts Options) (*PlanResult, error) {
+	if err := opts.Normalize(); err != nil {
+		return nil, err
+	}
+
+	absTarget, err := filepath.Abs(opts.TargetDir)
+	if err != nil {
+		return nil, fmt.Errorf("caminho de destino inválido: %w", err)
+	}
+
+	var entries []PlanEntry
+	addEntry := func(relPath string) {
+		slashPath := filepath.ToSlash(relPath)
+		dest := filepath.Join(absTarget, filepath.FromSlash(slashPath))
+		action := "create"
+		if _, statErr := os.Stat(dest); statErr == nil {
+			action = "overwrite"
+		}
+		entries = append(entries, PlanEntry{
+			Path:   slashPath,
+			Action: action,
+		})
+	}
+
+	walkEmbedded := func(srcDir, destPrefix string) error {
+		return fs.WalkDir(templateFS, srcDir, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() {
+				return nil
+			}
+			rel, err := filepath.Rel(srcDir, path)
+			if err != nil {
+				return err
+			}
+			addEntry(filepath.Join(destPrefix, rel))
+			return nil
+		})
+	}
+
+	if err := walkEmbedded("templates/agents", ".agents"); err != nil {
+		return nil, fmt.Errorf("falha ao planejar .agents: %w", err)
+	}
+	if err := walkEmbedded("templates/docs-ai", "docs-ai"); err != nil {
+		return nil, fmt.Errorf("falha ao planejar docs-ai: %w", err)
+	}
+
+	addEntry(".pipeline-ai.json")
+	addEntry(".gitignore")
+	addEntry(".githooks/pre-push")
+	addEntry("go.mod")
+	addEntry("Taskfile.yml")
+
+	switch opts.Type {
+	case "desktop":
+		addEntry("main.go")
+	case "api":
+		addEntry("cmd/api/main.go")
+	case "cli":
+		addEntry(filepath.Join("cmd", opts.Name, "main.go"))
+	}
+
+	addEntry("AGENTS.md")
+	addEntry("GEMINI.md")
+
+	sort.Slice(entries, func(i, j int) bool {
+		return entries[i].Path < entries[j].Path
+	})
+
+	return &PlanResult{
+		DryRun:  true,
+		Dir:     opts.TargetDir,
+		Entries: entries,
+		Total:   len(entries),
+	}, nil
 }
 
 // Scaffold gera todo o projeto a partir dos templates embutidos.
