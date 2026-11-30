@@ -1,0 +1,32 @@
+Documentação Estática vs Guia Interativo Step-by-Step
+
+Quando explicamos arquitetura de agentes de IA só com um README gigante, quem lê raramente consegue visualizar onde a janela de contexto explode ou onde o agente trava no terminal.
+
+Com o 𝗚𝘂𝗶𝗮 𝗜𝗻𝘁𝗲𝗿𝗮𝘁𝗶𝘃𝗼 do 𝗽𝗶𝗽𝗲𝗹𝗶𝗻𝗲-𝗮𝗶, cada dor real vira uma lição passo a passo com diagramas SVG animados e métricas ao vivo no navegador.
+
+Qual a diferença na prática?
+
+Em clareza visual, em vez de paredes de texto, você acompanha o hook PreToolUse barrando edições diretas e a saída do sensor de testes cair de 84 KB para 1 KB com 𝗕𝗼𝘂𝗻𝗱𝗲𝗱 𝗢𝘂𝘁𝗽𝘂𝘁.
+
+Em arquitetura, todo o site é um único arquivo HTML, CSS, JS e SVG puro, sem etapa de build, sem dependências externas e publicado automaticamente no 𝗚𝗶𝘁𝗛𝘂𝗯 𝗣𝗮𝗴𝗲𝘀.
+
+Em manutenção, a regra D-46 da esteira obriga que toda nova funcionalidade relevante (como o novo modo dry-run) ou artigo técnico atualize o guia automaticamente, evitando documentação obsoleta.
+
+Use documentação estática como referência de API, flags e contratos detalhados.
+
+Use um 𝗚𝘂𝗶𝗮 𝗜𝗻𝘁𝗲𝗿𝗮𝘁𝗶𝘃𝗼 quando quiser que colegas, times e novos contribuidores entendam o porquê da arquitetura em menos de 3 minutos.
+
+O guia já traz 5 lições completas cobrindo governança determinística, 𝗗𝘂𝗮𝗹-𝗔𝘂𝗱𝗶𝗲𝗻𝗰𝗲 𝗖𝗟𝗜, 𝗚𝗲𝗺𝗶𝗻𝗶 𝟰 𝗛𝘆𝗱𝗿𝗼𝗴𝗲𝗻, govulncheck e métricas DORA, com modo claro/escuro e navegação pelo teclado.
+
+Qual parte da sua documentação hoje funcionaria muito melhor como um passo a passo visual?
+
+——
+
+👋 PS: Acesse o 𝗚𝘂𝗶𝗮 𝗜𝗻𝘁𝗲𝗿𝗮𝘁𝗶𝘃𝗼 agora → https://rodrigodosanjosoliveira.github.io/pipeline-ai/
+
+Código open-source (MIT) no GitHub → https://github.com/rodrigodosanjosoliveira/pipeline-ai
+
+——
+
+♻️ Compartilhe este post se ele ajudou você.
+➕ Siga para mais engenharia prática de agentes de IA em 𝗚𝗼 𝗽𝘂𝗿𝗼.
