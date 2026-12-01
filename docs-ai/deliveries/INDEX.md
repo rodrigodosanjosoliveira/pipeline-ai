@@ -7,6 +7,7 @@ Ordem: mais recente primeiro.
 
 | ID | Task | Título | Tipo | Data | Status |
 |---|---|---|---|---|---|
+| DEL-052 | TASK-052 | Release v0.13.0 — Gemini 4 Hydrogen, Supply Chain Auto-Vuln, Dry-Run & Interactive Guide | chore | 2026-12-01 | concluida |
 | DEL-051 | TASK-051 | Runner — Auto-trigger de govulncheck quando go.mod/go.sum mudarem | feat | 2026-12-01 | concluida |
 | DEL-050 | TASK-050 | Dashboard Generative UI — Breakdown Semântico por Provider e Modelo | feat | 2026-12-01 | concluida |
 | DEL-049 | TASK-049 | 7º Artigo Técnico: Guia Interativo Step-by-Step no GitHub Pages (PT/EN), post LinkedIn e infográfico | docs | 2026-11-30 | draft |
