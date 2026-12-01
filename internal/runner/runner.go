@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -141,10 +142,16 @@ func Run(opts Options) (*Result, error) {
 
 	// 2. sensor
 	sensorStart := time.Now()
+	includeVuln := opts.IncludeVuln
+	autoVulnTriggered := false
+	if !includeVuln && hasGoModChanges(absRoot) {
+		includeVuln = true
+		autoVulnTriggered = true
+	}
 	sensorRes, err := sensor.RunWithOptions(absRoot, sensor.Options{
 		MaxOutputBytes: opts.MaxOutputBytes,
 		VerboseOutput:  opts.VerboseOutput,
-		IncludeVuln:    opts.IncludeVuln,
+		IncludeVuln:    includeVuln,
 	})
 	sensorDur := time.Since(sensorStart)
 	sensorStep := StepResult{
@@ -164,6 +171,9 @@ func Run(opts Options) (*Result, error) {
 	} else {
 		sensorStep.Status = StatusPass
 		sensorStep.Message = fmt.Sprintf("sensores aprovados (%d testes executados)", sensorRes.TestsRun)
+	}
+	if autoVulnTriggered {
+		sensorStep.Message += " (govulncheck acionado automaticamente por alteração em go.mod/go.sum)"
 	}
 	steps = append(steps, sensorStep)
 	_ = metrics.RecordStageDuration(absRoot, deliveryID, "sensor", sensorDur, sensorStep.Status == StatusPass)
@@ -408,4 +418,31 @@ func redactSecrets(msg string, secrets ...string) string {
 		}
 	}
 	return out
+}
+
+func hasGoModChanges(rootDir string) bool {
+	ctxStatus, cancelStatus := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelStatus()
+
+	statusCmd := exec.CommandContext(ctxStatus, "git", "status", "--porcelain", "--", "go.mod", "go.sum")
+	statusCmd.Dir = rootDir
+	out, err := statusCmd.Output()
+	if err != nil {
+		return false
+	}
+	if strings.TrimSpace(string(out)) != "" {
+		return true
+	}
+
+	ctxDiff, cancelDiff := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelDiff()
+
+	diffCmd := exec.CommandContext(ctxDiff, "git", "diff", "--name-only", "main...HEAD", "--", "go.mod", "go.sum")
+	diffCmd.Dir = rootDir
+	diffOut, diffErr := diffCmd.Output()
+	if diffErr == nil && strings.TrimSpace(string(diffOut)) != "" {
+		return true
+	}
+
+	return false
 }

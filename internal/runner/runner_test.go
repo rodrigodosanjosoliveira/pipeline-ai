@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -547,5 +548,164 @@ func TestRunnerIncludeVulnOption(t *testing.T) {
 	}
 	if !foundVuln {
 		t.Errorf("check 'vuln' não encontrado no detalhe do step 'sensor': %+v", sensorRes.Sensors)
+	}
+}
+
+func runGit(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v falhou em %s: %v\n%s", args, dir, err, string(out))
+	}
+}
+
+func initGitRepo(t *testing.T, dir string) {
+	t.Helper()
+	runGit(t, dir, "init", "-b", "main")
+	runGit(t, dir, "config", "user.email", "test@example.com")
+	runGit(t, dir, "config", "user.name", "Test User")
+	runGit(t, dir, "config", "commit.gpgsign", "false")
+}
+
+func TestHasGoModChanges(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(t *testing.T, dir string)
+		want  bool
+	}{
+		{
+			name: "diretorio_sem_git",
+			setup: func(t *testing.T, dir string) {
+				writeFile(t, filepath.Join(dir, "go.mod"), "module sampleapp\n\ngo 1.24\n")
+			},
+			want: false,
+		},
+		{
+			name: "repo_git_limpo",
+			setup: func(t *testing.T, dir string) {
+				initGitRepo(t, dir)
+				writeFile(t, filepath.Join(dir, "go.mod"), "module sampleapp\n\ngo 1.24\n")
+				writeFile(t, filepath.Join(dir, "main.go"), "package main\n\nfunc main() {}\n")
+				runGit(t, dir, "add", ".")
+				runGit(t, dir, "commit", "-m", "initial commit")
+			},
+			want: false,
+		},
+		{
+			name: "apenas_main_go_modificado",
+			setup: func(t *testing.T, dir string) {
+				initGitRepo(t, dir)
+				writeFile(t, filepath.Join(dir, "go.mod"), "module sampleapp\n\ngo 1.24\n")
+				writeFile(t, filepath.Join(dir, "main.go"), "package main\n\nfunc main() {}\n")
+				runGit(t, dir, "add", ".")
+				runGit(t, dir, "commit", "-m", "initial commit")
+				writeFile(t, filepath.Join(dir, "main.go"), "package main\n\nfunc main() { println(\"hi\") }\n")
+			},
+			want: false,
+		},
+		{
+			name: "go_mod_modificado_unstaged",
+			setup: func(t *testing.T, dir string) {
+				initGitRepo(t, dir)
+				writeFile(t, filepath.Join(dir, "go.mod"), "module sampleapp\n\ngo 1.24\n")
+				writeFile(t, filepath.Join(dir, "main.go"), "package main\n\nfunc main() {}\n")
+				runGit(t, dir, "add", ".")
+				runGit(t, dir, "commit", "-m", "initial commit")
+				writeFile(t, filepath.Join(dir, "go.mod"), "module sampleapp\n\ngo 1.24\n\n// updated\n")
+			},
+			want: true,
+		},
+		{
+			name: "go_sum_criado_staged",
+			setup: func(t *testing.T, dir string) {
+				initGitRepo(t, dir)
+				writeFile(t, filepath.Join(dir, "go.mod"), "module sampleapp\n\ngo 1.24\n")
+				writeFile(t, filepath.Join(dir, "main.go"), "package main\n\nfunc main() {}\n")
+				runGit(t, dir, "add", ".")
+				runGit(t, dir, "commit", "-m", "initial commit")
+				writeFile(t, filepath.Join(dir, "go.sum"), "example.com/dep v1.0.0 h1:abc=\n")
+				runGit(t, dir, "add", "go.sum")
+			},
+			want: true,
+		},
+		{
+			name: "branch_feat_dep_com_commit_alterando_go_mod",
+			setup: func(t *testing.T, dir string) {
+				initGitRepo(t, dir)
+				writeFile(t, filepath.Join(dir, "go.mod"), "module sampleapp\n\ngo 1.24\n")
+				writeFile(t, filepath.Join(dir, "main.go"), "package main\n\nfunc main() {}\n")
+				runGit(t, dir, "add", ".")
+				runGit(t, dir, "commit", "-m", "initial commit")
+				runGit(t, dir, "checkout", "-b", "feat/dep")
+				writeFile(t, filepath.Join(dir, "go.mod"), "module sampleapp\n\ngo 1.24\n\n// branch dep update\n")
+				runGit(t, dir, "add", "go.mod")
+				runGit(t, dir, "commit", "-m", "chore: update go.mod")
+			},
+			want: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			tt.setup(t, dir)
+
+			got := hasGoModChanges(dir)
+			if got != tt.want {
+				t.Errorf("hasGoModChanges(%q) = %v, esperado %v", dir, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRunnerAutoVulnOnGoModChange(t *testing.T) {
+	tmpDir := setupBaseWorkspace(t)
+	// Remove o .git falso criado por setupBaseWorkspace para inicializar um repo git real.
+	if err := os.RemoveAll(filepath.Join(tmpDir, ".git")); err != nil {
+		t.Fatalf("falha ao remover .git inicial: %v", err)
+	}
+	initGitRepo(t, tmpDir)
+	runGit(t, tmpDir, "add", ".")
+	runGit(t, tmpDir, "commit", "-m", "initial commit")
+
+	// Altera go.mod para acionar govulncheck automaticamente mesmo com IncludeVuln=false.
+	writeFile(t, filepath.Join(tmpDir, "go.mod"), "module sampleapp\n\ngo 1.24\n\n// auto-vuln trigger\n")
+
+	res, err := Run(Options{
+		Dir:         tmpDir,
+		IncludeVuln: false,
+	})
+	if err != nil {
+		t.Fatalf("Run retornou erro inesperado: %v", err)
+	}
+	if res == nil {
+		t.Fatal("res retornado é nil")
+	}
+
+	sensorStep := findStep(res.Steps, "sensor")
+	if sensorStep == nil {
+		t.Fatal("sensorStep ausente em res.Steps")
+	}
+
+	sensorRes, ok := sensorStep.Details.(*sensor.Result)
+	if !ok || sensorRes == nil {
+		t.Fatalf("sensorStep.Details não é *sensor.Result válido: %T", sensorStep.Details)
+	}
+
+	var foundVuln bool
+	for _, chk := range sensorRes.Sensors {
+		if chk.Name == "vuln" {
+			foundVuln = true
+			break
+		}
+	}
+	if !foundVuln {
+		t.Errorf("check 'vuln' não encontrado no detalhe do step 'sensor' mesmo com go.mod alterado: %+v", sensorRes.Sensors)
+	}
+
+	if !strings.Contains(sensorStep.Message, "go.mod") {
+		t.Errorf("sensorStep.Message = %q, esperado mencionar acionamento automático por alteração em go.mod/go.sum", sensorStep.Message)
 	}
 }
