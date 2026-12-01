@@ -2,6 +2,17 @@
 
 Todas as mudanças notáveis neste projeto são documentadas neste arquivo, seguindo o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [0.13.0] - 2026-12-01
+
+### Adicionado
+- **Ciclo Gemini 4 Hydrogen & Telemetria por Provider/Modelo (`DEL-043`, `DEL-050`):** `RecordSemanticEvalWithProvider`, agregação `ByProvider`/`ByModel`, gate semântico advisory (`-semantic-gate`), resource MCP `pipeline://routing` e cards de breakdown determinístico por Provider e Modelo no Dashboard Generative UI.
+- **Supply Chain Security (`DEL-045`, `DEL-051`):** Sensor nativo `govulncheck` (`-vuln` / `include_vuln`, `StatusSkip` gracioso, `BoundOutput`) e auto-trigger automático no `runner` quando `go.mod` ou `go.sum` mudarem no working tree ou no diff contra `main`.
+- **Modo Read-Only `-dry-run` (`DEL-048`, D-47):** Preview JSON não-destrutivo em `init`, `sync` e `plugin install` (`PlanInit`, `PlanSync`, `PlanInstallToDir`).
+- **Community Standards:** Adicionados `CODE_OF_CONDUCT.md`, `SECURITY.md` e `ACCESSIBILITY.md`.
+
+### Documentação
+- **Guia Interativo & Documentação Viva (`DEL-046`, `DEL-047`, `DEL-044`, `DEL-049`):** Guia passo a passo autocontido em `docs/interactive/index.html` publicado em GitHub Pages (`deploy-pages.yml`), regra D-46 em `docs-update`, e artigos técnicos/infográficos (Gemini 4 Hydrogen e Guia Interativo).
+
 ## [0.12.0] - 2026-11-26
 
 ### Adicionado

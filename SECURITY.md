@@ -6,8 +6,8 @@ Mantemos correções de segurança para a versão estável mais recente da linha
 
 | Versão | Suportada |
 | --- | --- |
-| `v0.12.x` / `main` | :white_check_mark: Sim |
-| `< v0.12.0` | :x: Não |
+| `v0.13.x` / `main` | :white_check_mark: Sim |
+| `< v0.13.0` | :x: Não |
 
 ## Como Reportar uma Vulnerabilidade
 
