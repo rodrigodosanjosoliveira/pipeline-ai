@@ -447,6 +447,32 @@ func buildCLISchema() CLISchema {
 				},
 			},
 			{
+				Name:         "triage",
+				Description:  "Classifica demandas deterministicamente (zero-token) quanto a tipo, segurança, módulos e clareza",
+				Usage:        "pipeline-ai triage classify [-text <desc>] [-paths <a,b>] [-labels <x,y>] [-dir <caminho>] [-json]",
+				SupportsJSON: true,
+				Flags: []FlagSchema{
+					{Name: "text", Type: "string", Default: "", Description: "Descrição textual da demanda"},
+					{Name: "paths", Type: "string", Default: "", Description: "Lista de caminhos afetados separados por vírgula"},
+					{Name: "labels", Type: "string", Default: "", Description: "Lista de labels separados por vírgula"},
+					{Name: "dir", Type: "string", Default: ".", Description: "Diretório raiz do projeto para carregar .pipeline-ai.json"},
+					{Name: "json", Type: "bool", Default: false, Description: "Emite a classificação estruturada em formato JSON"},
+				},
+				OutputSchema: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"type":              map[string]any{"type": "string"},
+						"require_security":  map[string]any{"type": "boolean"},
+						"security_reasons":  map[string]any{"type": "array"},
+						"suggested_modules": map[string]any{"type": "array"},
+						"suggested_skills":  map[string]any{"type": "array"},
+						"clarity_gate":      map[string]any{"type": "object"},
+						"needs_llm":         map[string]any{"type": "boolean"},
+						"matched_rules":     map[string]any{"type": "array"},
+					},
+				},
+			},
+			{
 				Name:         "schema",
 				Description:  "Emite o schema JSON de introspecção da CLI ou de um comando específico",
 				Usage:        "pipeline-ai schema [comando]",
