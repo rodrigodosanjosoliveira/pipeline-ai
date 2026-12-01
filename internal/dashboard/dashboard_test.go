@@ -354,3 +354,142 @@ func TestRenderHTML(t *testing.T) {
 		})
 	}
 }
+
+func TestRenderHTMLSemanticBreakdown(t *testing.T) {
+	tests := []struct {
+		name            string
+		semantic        metrics.SemanticSummary
+		wantContains    []string
+		wantNotContains []string
+		wantOrder       [][2]string
+	}{
+		{
+			name: "breakdown por provider e modelo ordenado por contagem decrescente",
+			semantic: metrics.SemanticSummary{
+				TotalEvaluations: 10,
+				ApprovedTotal:    9,
+				RejectedTotal:    1,
+				ByProvider: map[string]int{
+					"ollama": 2,
+					"gemini": 8,
+				},
+				ByModel: map[string]int{
+					"llama3.2":          2,
+					"gemini-4-hydrogen": 8,
+				},
+			},
+			wantContains: []string{
+				"Distribuição por Provider",
+				"Distribuição por Modelo",
+				"gemini",
+				"ollama",
+				"gemini-4-hydrogen",
+				"llama3.2",
+				"8",
+				"2",
+			},
+			wantOrder: [][2]string{
+				{"gemini", "ollama"},
+				{"gemini-4-hydrogen", "llama3.2"},
+			},
+		},
+		{
+			name: "desempate alfabético determinístico quando contagens são iguais",
+			semantic: metrics.SemanticSummary{
+				TotalEvaluations: 4,
+				ByProvider: map[string]int{
+					"ollama": 2,
+					"gemini": 2,
+				},
+				ByModel: map[string]int{
+					"llama3.2":          2,
+					"gemini-4-hydrogen": 2,
+				},
+			},
+			wantContains: []string{
+				"Distribuição por Provider",
+				"Distribuição por Modelo",
+			},
+			wantOrder: [][2]string{
+				{"gemini", "ollama"},
+				{"gemini-4-hydrogen", "llama3.2"},
+			},
+		},
+		{
+			name: "fallback limpo quando ByProvider e ByModel são vazios ou nil",
+			semantic: metrics.SemanticSummary{
+				TotalEvaluations: 0,
+				ByProvider:       nil,
+				ByModel:          map[string]int{},
+			},
+			wantContains: []string{
+				"Distribuição por Provider",
+				"Distribuição por Modelo",
+				"Nenhum provider registrado",
+				"Nenhum modelo registrado",
+			},
+		},
+		{
+			name: "escape HTML seguro para nomes de provider e modelo com payload XSS",
+			semantic: metrics.SemanticSummary{
+				TotalEvaluations: 2,
+				ByProvider: map[string]int{
+					"<script>alert(1)</script>": 1,
+				},
+				ByModel: map[string]int{
+					"<script>alert('model')</script>": 1,
+				},
+			},
+			wantContains: []string{
+				"&lt;script&gt;alert(1)&lt;/script&gt;",
+				"&lt;script&gt;alert(&#39;model&#39;)&lt;/script&gt;",
+			},
+			wantNotContains: []string{
+				"<script>alert(1)</script>",
+				"<script>alert('model')</script>",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			data := &dashboard.DashboardData{
+				ProjectName: "pipeline-ai",
+				ProjectType: "api",
+				GeneratedAt: time.Date(2026, 12, 1, 18, 0, 0, 0, time.UTC),
+				DORA: metrics.DORAMetrics{
+					Semantic: tt.semantic,
+				},
+			}
+
+			html, err := dashboard.RenderHTML(data)
+			if err != nil {
+				t.Fatalf("RenderHTML() retornou erro inesperado: %v", err)
+			}
+
+			for _, expected := range tt.wantContains {
+				if !strings.Contains(html, expected) {
+					t.Errorf("HTML renderizado não contém %q", expected)
+				}
+			}
+
+			for _, forbidden := range tt.wantNotContains {
+				if strings.Contains(html, forbidden) {
+					t.Errorf("HTML renderizado contém payload não escapado %q", forbidden)
+				}
+			}
+
+			for _, pair := range tt.wantOrder {
+				idxFirst := strings.Index(html, pair[0])
+				idxSecond := strings.Index(html, pair[1])
+				if idxFirst == -1 || idxSecond == -1 {
+					t.Errorf("não foi possível verificar ordem entre %q (idx=%d) e %q (idx=%d)", pair[0], idxFirst, pair[1], idxSecond)
+					continue
+				}
+				if idxFirst >= idxSecond {
+					t.Errorf("esperava %q (idx=%d) antes de %q (idx=%d) no HTML", pair[0], idxFirst, pair[1], idxSecond)
+				}
+			}
+		})
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -43,6 +44,42 @@ type SkillInfo struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Optional    bool   `json:"optional"`
+}
+
+// BreakdownItem representa um item ordenado de distribuição (ex.: por provider ou modelo).
+type BreakdownItem struct {
+	Name    string  `json:"name"`
+	Count   int     `json:"count"`
+	Percent float64 `json:"percent"`
+}
+
+func sortedBreakdown(m map[string]int) []BreakdownItem {
+	if len(m) == 0 {
+		return []BreakdownItem{}
+	}
+	total := 0
+	for _, count := range m {
+		total += count
+	}
+	items := make([]BreakdownItem, 0, len(m))
+	for name, count := range m {
+		pct := 0.0
+		if total > 0 {
+			pct = float64(count) * 100.0 / float64(total)
+		}
+		items = append(items, BreakdownItem{
+			Name:    name,
+			Count:   count,
+			Percent: pct,
+		})
+	}
+	sort.Slice(items, func(i, j int) bool {
+		if items[i].Count != items[j].Count {
+			return items[i].Count > items[j].Count
+		}
+		return items[i].Name < items[j].Name
+	})
+	return items
 }
 
 // DashboardData agrega todas as informações necessárias para renderizar o dashboard HTML.
@@ -403,6 +440,60 @@ const dashboardHTMLTemplate = `<!DOCTYPE html>
             <p class="text-xs text-slate-400">Contagem acumulada por primitiva</p>
           </div>
         </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Distribuição por Provider -->
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Distribuição por Provider</span>
+              <span class="px-2 py-0.5 text-xs rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-medium">Providers</span>
+            </div>
+            {{$providers := sortedBreakdown .DORA.Semantic.ByProvider}}
+            {{if $providers}}
+            <div class="space-y-3">
+              {{range $providers}}
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-mono font-medium text-slate-200">{{.Name}}</span>
+                  <span class="font-mono text-slate-400"><strong class="text-slate-200">{{.Count}}</strong> ({{printf "%.1f" .Percent}}%)</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div class="h-full bg-indigo-500 rounded-full" style="width: {{printf "%.1f" .Percent}}%"></div>
+                </div>
+              </div>
+              {{end}}
+            </div>
+            {{else}}
+            <p class="text-xs text-slate-500">Nenhum provider registrado</p>
+            {{end}}
+          </div>
+
+          <!-- Distribuição por Modelo -->
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Distribuição por Modelo</span>
+              <span class="px-2 py-0.5 text-xs rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">Modelos</span>
+            </div>
+            {{$models := sortedBreakdown .DORA.Semantic.ByModel}}
+            {{if $models}}
+            <div class="space-y-3">
+              {{range $models}}
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-mono font-medium text-slate-200">{{.Name}}</span>
+                  <span class="font-mono text-slate-400"><strong class="text-slate-200">{{.Count}}</strong> ({{printf "%.1f" .Percent}}%)</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div class="h-full bg-emerald-500 rounded-full" style="width: {{printf "%.1f" .Percent}}%"></div>
+                </div>
+              </div>
+              {{end}}
+            </div>
+            {{else}}
+            <p class="text-xs text-slate-500">Nenhum modelo registrado</p>
+            {{end}}
+          </div>
+        </div>
       </div>
 
       <!-- Atalhos Deliberados (Shortcuts / Debt Ledger) -->
@@ -637,6 +728,7 @@ var parsedTemplate = template.Must(template.New("dashboard").Funcs(template.Func
 		}
 		return m[k]
 	},
+	"sortedBreakdown": sortedBreakdown,
 }).Parse(dashboardHTMLTemplate))
 
 // RenderHTML renderiza a página HTML interativa autocontida com TailwindCSS a partir dos dados agregados.
