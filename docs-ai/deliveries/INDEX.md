@@ -7,7 +7,8 @@ Ordem: mais recente primeiro.
 
 | ID | Task | Título | Tipo | Data | Status |
 |---|---|---|---|---|---|
-| DEL-048 | TASK-048 | Modo -dry-run com Preview JSON em init, sync e plugin install | feat | 2026-11-28 | draft |
+| DEL-049 | TASK-049 | 7º Artigo Técnico: Guia Interativo Step-by-Step no GitHub Pages (PT/EN), post LinkedIn e infográfico | docs | 2026-11-30 | draft |
+| DEL-048 | TASK-048 | Modo -dry-run com Preview JSON em init, sync e plugin install | feat | 2026-11-28 | merged |
 | DEL-047 | TASK-047 | Workflow de Deploy do Guia Interativo no GitHub Pages | ci | 2026-11-27 | merged |
 | DEL-046 | TASK-046 | Guia Interativo Step-by-Step do pipeline-ai (docs/interactive/index.html) | docs | 2026-11-27 | merged |
 | DEL-045 | TASK-045 | Sensor Nativo de Supply Chain (govulncheck) com StatusSkip e Bounded Output | feat | 2026-11-27 | merged |
