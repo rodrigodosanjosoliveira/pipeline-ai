@@ -41,6 +41,7 @@ import (
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/sensor"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/sensor/semantic"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/state"
+	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/triage"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/validate"
 )
 
@@ -223,6 +224,9 @@ func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) int 
 	case "debt":
 		return runDebt(cmdArgs, agentMode, stdout, stderr)
 
+	case "triage":
+		return runTriage(cmdArgs, agentMode, stdout, stderr)
+
 	case "schema":
 		return runSchema(cmdArgs, stdout, stderr)
 
@@ -243,7 +247,7 @@ func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) int 
 var knownCommands = []string{
 	"init", "doctor", "validate", "handoff", "run", "sync",
 	"delivery", "module", "sensor", "metrics", "dashboard", "mcp",
-	"plugin", "eval", "debt", "schema", "version", "help",
+	"plugin", "eval", "debt", "triage", "schema", "version", "help",
 }
 
 func suggestCommand(input string) string {
@@ -368,6 +372,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  mcp        Executa o servidor MCP sobre stdio (JSON-RPC 2.0)")
 	fmt.Fprintln(w, "  eval       Submete uma avaliação semântica calibrada (System One / Jev)")
 	fmt.Fprintln(w, "  debt       Lista atalhos deliberados (// shortcut:) com limites e gatilhos de evolução")
+	fmt.Fprintln(w, "  triage     Classifica demandas deterministicamente (classify [-text] [-paths] [-labels] [-json])")
 	fmt.Fprintln(w, "  plugin     Gerencia o bundle e instalação do plugin Antigravity (verify, install [-json])")
 	fmt.Fprintln(w, "  schema     Emite o schema JSON de introspecção da CLI ou de um comando [comando]")
 	fmt.Fprintln(w, "  version    Exibe a versão do pipeline-ai (-json)")
@@ -1931,6 +1936,108 @@ func redactSecrets(msg string, secrets ...string) string {
 		s = strings.TrimSpace(s)
 		if s != "" && strings.Contains(out, s) {
 			out = strings.ReplaceAll(out, s, "[REDACTED]")
+		}
+	}
+	return out
+}
+
+func runTriage(args []string, agentMode bool, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		return writeCLIError(
+			stdout, stderr, agentMode,
+			"triage: subcomando obrigatório ausente",
+			"O comando 'triage' requer um subcomando (ex: classify).",
+			"Use 'pipeline-ai triage classify -text \"...\"' para classificar uma demanda.",
+			"pipeline-ai triage classify -text \"adicionar endpoint de saúde\" -json",
+		)
+	}
+
+	sub := strings.ToLower(strings.TrimSpace(args[0]))
+	if sub != "classify" {
+		return writeCLIError(
+			stdout, stderr, agentMode,
+			fmt.Sprintf("triage: subcomando desconhecido: %q", sub),
+			"Apenas o subcomando 'classify' é suportado atualmente.",
+			"Use 'pipeline-ai triage classify' para classificar uma demanda.",
+			"pipeline-ai triage classify -text \"...\" -json",
+		)
+	}
+
+	fs := flag.NewFlagSet("triage classify", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+
+	textFlag := fs.String("text", "", "descrição textual da demanda")
+	pathsFlag := fs.String("paths", "", "lista de caminhos afetados separados por vírgula")
+	labelsFlag := fs.String("labels", "", "lista de labels separados por vírgula")
+	dirFlag := fs.String("dir", ".", "diretório raiz do projeto")
+	asJSON := fs.Bool("json", false, "emite o resultado estruturado em JSON")
+
+	if err := fs.Parse(args[1:]); err != nil {
+		return 1
+	}
+
+	isJSON := *asJSON || agentMode
+	text := strings.TrimSpace(*textFlag)
+	paths := splitCSV(*pathsFlag)
+	labels := splitCSV(*labelsFlag)
+
+	if text == "" && len(paths) == 0 && len(labels) == 0 {
+		return writeCLIError(
+			stdout, stderr, isJSON,
+			"triage classify: informe ao menos -text, -paths ou -labels",
+			"Nenhum dado de entrada foi fornecido para classificação determinística.",
+			"Passe a descrição da demanda em -text, arquivos em -paths ou etiquetas em -labels.",
+			"pipeline-ai triage classify -text \"corrigir bug no parser\" -paths \"internal/parser/parser.go\" -json",
+		)
+	}
+
+	cfg, err := config.Load(*dirFlag)
+	if err != nil {
+		cfg = nil
+	}
+
+	res := triage.Classify(triage.Input{
+		Text:   text,
+		Paths:  paths,
+		Labels: labels,
+	}, cfg)
+
+	if isJSON {
+		enc := json.NewEncoder(stdout)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(res); err != nil {
+			fmt.Fprintf(stderr, "triage classify: erro ao serializar JSON: %v\n", err)
+			return 1
+		}
+		return 0
+	}
+
+	fmt.Fprintf(stdout, "Tipo: %s\n", res.Type)
+	fmt.Fprintf(stdout, "Segurança requerida: %v\n", res.RequireSecurity)
+	if len(res.SecurityReasons) > 0 {
+		fmt.Fprintf(stdout, "Motivos de segurança: %s\n", strings.Join(res.SecurityReasons, "; "))
+	}
+	if len(res.SuggestedModules) > 0 {
+		fmt.Fprintf(stdout, "Módulos sugeridos: %s\n", strings.Join(res.SuggestedModules, ", "))
+	}
+	fmt.Fprintf(stdout, "Skills sugeridas: %s\n", strings.Join(res.SuggestedSkills, " -> "))
+	fmt.Fprintf(stdout, "Clareza OK: %v\n", res.ClarityGate.Clear)
+	if len(res.ClarityGate.Warnings) > 0 {
+		fmt.Fprintf(stdout, "Avisos de clareza: %s\n", strings.Join(res.ClarityGate.Warnings, "; "))
+	}
+	fmt.Fprintf(stdout, "Necessita LLM: %v\n", res.NeedsLLM)
+	return 0
+}
+
+func splitCSV(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	var out []string
+	for _, p := range parts {
+		if t := strings.TrimSpace(p); t != "" {
+			out = append(out, t)
 		}
 	}
 	return out

@@ -2772,3 +2772,62 @@ func TestCLIDryRunPreviewJSON(t *testing.T) {
 		})
 	}
 }
+
+func TestCLITriageClassify(t *testing.T) {
+	t.Run("triage classify com text paths e json", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		args := []string{
+			"triage", "classify",
+			"-text", "corrigir bug de auth em internal/auth/jwt.go",
+			"-paths", "internal/auth/jwt.go",
+			"-json",
+		}
+		exitCode := run(args, &stdout, &stderr)
+		if exitCode != 0 {
+			t.Fatalf("run(%v) exitCode = %d, esperado 0; stderr:\n%s", args, exitCode, stderr.String())
+		}
+
+		var res struct {
+			Type            string `json:"type"`
+			RequireSecurity bool   `json:"require_security"`
+		}
+		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
+			t.Fatalf("stdout de triage classify -json não é JSON válido: %v\n%s", err, stdout.String())
+		}
+		if res.Type != "fix" {
+			t.Errorf("res.Type = %q, esperado %q", res.Type, "fix")
+		}
+		if !res.RequireSecurity {
+			t.Errorf("res.RequireSecurity = false, esperado true")
+		}
+	})
+
+	t.Run("triage classify sem argumentos falha com erro útil", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		exitCode := run([]string{"triage", "classify"}, &stdout, &stderr)
+		if exitCode != 1 {
+			t.Errorf("run(triage classify) exitCode = %d, esperado 1; stdout:\n%s", exitCode, stdout.String())
+		}
+		if strings.TrimSpace(stderr.String()) == "" {
+			t.Errorf("stderr vazio ao chamar triage classify sem flags, esperado mensagem de erro útil")
+		}
+	})
+
+	t.Run("schema triage retorna comando triage", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		exitCode := run([]string{"schema", "triage"}, &stdout, &stderr)
+		if exitCode != 0 {
+			t.Fatalf("run(schema triage) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+		}
+
+		var cmd struct {
+			Name string `json:"name"`
+		}
+		if err := json.Unmarshal(stdout.Bytes(), &cmd); err != nil {
+			t.Fatalf("stdout de schema triage não é JSON válido: %v\n%s", err, stdout.String())
+		}
+		if cmd.Name != "triage" {
+			t.Errorf("schema triage: name = %q, esperado %q", cmd.Name, "triage")
+		}
+	})
+}
