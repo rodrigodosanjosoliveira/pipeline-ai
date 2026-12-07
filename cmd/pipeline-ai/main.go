@@ -36,6 +36,7 @@ import (
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/mcp"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/metrics"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/plugin"
+	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/pr"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/runner"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/scaffold"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/sensor"
@@ -227,6 +228,9 @@ func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) int 
 	case "triage":
 		return runTriage(cmdArgs, agentMode, stdout, stderr)
 
+	case "pr":
+		return runPR(cmdArgs, agentMode, stdout, stderr)
+
 	case "schema":
 		return runSchema(cmdArgs, stdout, stderr)
 
@@ -247,7 +251,7 @@ func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) int 
 var knownCommands = []string{
 	"init", "doctor", "validate", "handoff", "run", "sync",
 	"delivery", "module", "sensor", "metrics", "dashboard", "mcp",
-	"plugin", "eval", "debt", "triage", "schema", "version", "help",
+	"plugin", "eval", "debt", "triage", "pr", "schema", "version", "help",
 }
 
 func suggestCommand(input string) string {
@@ -373,6 +377,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  eval       Submete uma avaliação semântica calibrada (System One / Jev)")
 	fmt.Fprintln(w, "  debt       Lista atalhos deliberados (// shortcut:) com limites e gatilhos de evolução")
 	fmt.Fprintln(w, "  triage     Classifica demandas deterministicamente (classify [-text] [-paths] [-labels] [-json])")
+	fmt.Fprintln(w, "  pr         Coleta e classifica comentários e checks de Pull Request (comments [-pr] [-dir] [-json])")
 	fmt.Fprintln(w, "  plugin     Gerencia o bundle e instalação do plugin Antigravity (verify, install [-json])")
 	fmt.Fprintln(w, "  schema     Emite o schema JSON de introspecção da CLI ou de um comando [comando]")
 	fmt.Fprintln(w, "  version    Exibe a versão do pipeline-ai (-json)")
@@ -2041,4 +2046,85 @@ func splitCSV(raw string) []string {
 		}
 	}
 	return out
+}
+
+func runPR(args []string, agentMode bool, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		return writeCLIError(
+			stdout, stderr, agentMode,
+			"pr: subcomando obrigatório ausente",
+			"O comando 'pr' requer um subcomando (ex: comments).",
+			"Use 'pipeline-ai pr comments [-pr <num>] [-dir .] [-json]' para coletar comentários e checks do PR.",
+			"pipeline-ai pr comments -json",
+		)
+	}
+
+	sub := strings.ToLower(strings.TrimSpace(args[0]))
+	if sub != "comments" {
+		return writeCLIError(
+			stdout, stderr, agentMode,
+			fmt.Sprintf("pr: subcomando desconhecido: %q", sub),
+			"Apenas o subcomando 'comments' é suportado atualmente.",
+			"Use 'pipeline-ai pr comments' para coletar e classificar comentários do Pull Request.",
+			"pipeline-ai pr comments -json",
+		)
+	}
+
+	fs := flag.NewFlagSet("pr comments", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+
+	prNumber := fs.Int("pr", 0, "número do Pull Request (opcional; padrão: PR da branch atual)")
+	dirFlag := fs.String("dir", ".", "diretório raiz do repositório")
+	maxBodyChars := fs.Int("max-body-chars", pr.DefaultMaxBodyChars, "limite máximo de caracteres por comentário")
+	asJSON := fs.Bool("json", false, "emite o relatório estruturado em JSON")
+
+	if err := fs.Parse(args[1:]); err != nil {
+		return 1
+	}
+
+	isJSON := *asJSON || agentMode
+	report, err := pr.Collect(context.Background(), pr.Options{
+		Dir:          *dirFlag,
+		PRNumber:     *prNumber,
+		MaxBodyChars: *maxBodyChars,
+	})
+	if err != nil {
+		return writeCLIError(
+			stdout, stderr, isJSON,
+			fmt.Sprintf("pr comments: %v", err),
+			"Não foi possível coletar os dados do Pull Request via gh CLI.",
+			"Verifique se o 'gh' está autenticado (gh auth status) e se há um PR aberto para a branch ou número informado.",
+			"gh auth status",
+		)
+	}
+
+	if isJSON {
+		enc := json.NewEncoder(stdout)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(report); err != nil {
+			fmt.Fprintf(stderr, "pr comments: erro ao serializar JSON: %v\n", err)
+			return 1
+		}
+		return 0
+	}
+
+	fmt.Fprintf(stdout, "PR #%d: %s\n", report.PRNumber, report.Title)
+	if report.URL != "" {
+		fmt.Fprintf(stdout, "URL: %s\n", report.URL)
+	}
+	fmt.Fprintf(stdout, "Comentários: %d (blockers=%d, suggestions=%d, questions=%d, nitpicks=%d)\n",
+		report.TotalComments, report.Blockers, report.Suggestions, report.Questions, report.Nitpicks)
+	fmt.Fprintf(stdout, "Checks falhando: %d\n", report.FailingChecks)
+	for _, c := range report.Comments {
+		loc := ""
+		if c.Path != "" {
+			if c.Line > 0 {
+				loc = fmt.Sprintf(" [%s:%d]", c.Path, c.Line)
+			} else {
+				loc = fmt.Sprintf(" [%s]", c.Path)
+			}
+		}
+		fmt.Fprintf(stdout, "- (%s/%s) @%s%s: %s\n", c.Severity, c.Category, c.Author, loc, c.Body)
+	}
+	return 0
 }
