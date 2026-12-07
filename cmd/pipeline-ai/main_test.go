@@ -2862,3 +2862,19 @@ func TestCLIPRSchemaAndUsage(t *testing.T) {
 		}
 	})
 }
+
+func TestCLIDeliveryWorktreeSchema(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	exitCode := run([]string{"schema", "delivery"}, &stdout, &stderr)
+	if exitCode != 0 {
+		t.Fatalf("run(schema delivery) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+	}
+
+	out := stdout.String()
+	if !strings.Contains(out, `"worktree"`) {
+		t.Errorf("schema delivery não lista a flag worktree:\n%s", out)
+	}
+	if !strings.Contains(out, `"remove-worktree"`) {
+		t.Errorf("schema delivery não lista a flag remove-worktree:\n%s", out)
+	}
+}

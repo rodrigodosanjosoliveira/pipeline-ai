@@ -26,45 +26,55 @@ var (
 
 // ActiveDelivery representa os metadados da entrega em andamento.
 type ActiveDelivery struct {
-	DeliveryID string    `json:"delivery_id"`
-	TaskCode   string    `json:"task_code,omitempty"`
-	OpenedAt   time.Time `json:"opened_at"`
-	ExpiresAt  time.Time `json:"expires_at"`
+	DeliveryID   string    `json:"delivery_id"`
+	TaskCode     string    `json:"task_code,omitempty"`
+	OpenedAt     time.Time `json:"opened_at"`
+	ExpiresAt    time.Time `json:"expires_at"`
+	WorktreePath string    `json:"worktree_path,omitempty"`
+	Branch       string    `json:"branch,omitempty"`
 }
 
 // Open registra uma nova delivery ativa com o TTL especificado.
 func Open(rootDir, deliveryID, taskCode string, ttl time.Duration) error {
+	_, err := OpenWithWorktree(rootDir, deliveryID, taskCode, ttl, "", "")
+	return err
+}
+
+// OpenWithWorktree registra uma nova delivery ativa com metadados opcionais de worktree e branch.
+func OpenWithWorktree(rootDir, deliveryID, taskCode string, ttl time.Duration, worktreePath, branch string) (*ActiveDelivery, error) {
 	if strings.TrimSpace(deliveryID) == "" {
-		return fmt.Errorf("%w: delivery_id é obrigatório", ErrInvalidParams)
+		return nil, fmt.Errorf("%w: delivery_id é obrigatório", ErrInvalidParams)
 	}
 	if ttl <= 0 {
-		return fmt.Errorf("%w: ttl deve ser positivo", ErrInvalidParams)
+		return nil, fmt.Errorf("%w: ttl deve ser positivo", ErrInvalidParams)
 	}
 
 	now := time.Now().UTC()
 	active := ActiveDelivery{
-		DeliveryID: strings.TrimSpace(deliveryID),
-		TaskCode:   strings.TrimSpace(taskCode),
-		OpenedAt:   now,
-		ExpiresAt:  now.Add(ttl),
+		DeliveryID:   strings.TrimSpace(deliveryID),
+		TaskCode:     strings.TrimSpace(taskCode),
+		OpenedAt:     now,
+		ExpiresAt:    now.Add(ttl),
+		WorktreePath: strings.TrimSpace(worktreePath),
+		Branch:       strings.TrimSpace(branch),
 	}
 
 	stateDir := filepath.Join(rootDir, DirName)
 	if err := os.MkdirAll(stateDir, 0o755); err != nil {
-		return fmt.Errorf("state: falha ao criar diretório %s: %w", stateDir, err)
+		return nil, fmt.Errorf("state: falha ao criar diretório %s: %w", stateDir, err)
 	}
 
 	data, err := json.MarshalIndent(active, "", "  ")
 	if err != nil {
-		return fmt.Errorf("state: falha ao serializar json: %w", err)
+		return nil, fmt.Errorf("state: falha ao serializar json: %w", err)
 	}
 
 	stateFile := filepath.Join(stateDir, FileName)
 	if err := os.WriteFile(stateFile, data, 0o644); err != nil {
-		return fmt.Errorf("state: falha ao escrever %s: %w", stateFile, err)
+		return nil, fmt.Errorf("state: falha ao escrever %s: %w", stateFile, err)
 	}
 
-	return nil
+	return &active, nil
 }
 
 // Get lê e decodifica a delivery ativa em rootDir.

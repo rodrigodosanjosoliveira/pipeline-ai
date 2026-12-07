@@ -877,8 +877,8 @@ func printDeliveryUsage(w io.Writer) {
 	fmt.Fprintln(w, "Uso: pipeline-ai delivery <open|close|status> [opções]")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Subcomandos:")
-	fmt.Fprintln(w, "  open <DEL-ID> [-task <TASK_CODE>] [-ttl <duration>] [-dir <dir>]")
-	fmt.Fprintln(w, "  close [-dir <dir>]")
+	fmt.Fprintln(w, "  open <DEL-ID> [-task <TASK_CODE>] [-ttl <duration>] [-dir <dir>] [-worktree]")
+	fmt.Fprintln(w, "  close [-dir <dir>] [-remove-worktree]")
 	fmt.Fprintln(w, "  status [-dir <dir>] [-json]")
 }
 
@@ -889,6 +889,12 @@ func runDeliveryOpen(args []string, stdout, stderr io.Writer) int {
 	task := fs.String("task", "", "código da tarefa (opcional)")
 	ttlStr := fs.String("ttl", "168h", "tempo de validade (TTL), ex: 2h, 48h, 7d")
 	dir := fs.String("dir", ".", "diretório raiz do projeto")
+	useWorktree := fs.Bool("worktree", false, "cria um git worktree isolado para a delivery")
+
+	boolFlags := map[string]bool{
+		"-worktree":  true,
+		"--worktree": true,
+	}
 
 	// Reorganiza argumentos para permitir flags antes ou depois do delivery_id
 	var flagArgs []string
@@ -897,7 +903,7 @@ func runDeliveryOpen(args []string, stdout, stderr io.Writer) int {
 		arg := args[i]
 		if strings.HasPrefix(arg, "-") {
 			flagArgs = append(flagArgs, arg)
-			if !strings.Contains(arg, "=") && i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+			if !boolFlags[arg] && !strings.Contains(arg, "=") && i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
 				i++
 				flagArgs = append(flagArgs, args[i])
 			}
@@ -923,6 +929,22 @@ func runDeliveryOpen(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
+	if *useWorktree {
+		wtPath, branch, err := state.CreateWorktree(*dir, delivID, *task)
+		if err != nil {
+			fmt.Fprintf(stderr, "ERRO ao criar worktree: %v\n", err)
+			return 1
+		}
+		if _, err := state.OpenWithWorktree(*dir, delivID, *task, ttl, wtPath, branch); err != nil {
+			fmt.Fprintf(stderr, "ERRO ao abrir delivery: %v\n", err)
+			return 1
+		}
+		fmt.Fprintf(stdout, "Delivery %s aberta com sucesso (TTL: %v).\n", delivID, ttl)
+		fmt.Fprintf(stdout, "Worktree: %s\n", wtPath)
+		fmt.Fprintf(stdout, "Branch:   %s\n", branch)
+		return 0
+	}
+
 	if err := state.Open(*dir, delivID, *task, ttl); err != nil {
 		fmt.Fprintf(stderr, "ERRO ao abrir delivery: %v\n", err)
 		return 1
@@ -937,11 +959,19 @@ func runDeliveryClose(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 
 	dir := fs.String("dir", ".", "diretório raiz do projeto")
+	removeWorktree := fs.Bool("remove-worktree", false, "remove o git worktree associado à delivery ativa")
 	if err := fs.Parse(args); err != nil {
 		return 1
 	}
 
 	d, _ := state.Get(*dir)
+
+	if *removeWorktree && d != nil && strings.TrimSpace(d.WorktreePath) != "" {
+		if err := state.RemoveWorktree(*dir, d.WorktreePath); err != nil {
+			fmt.Fprintf(stderr, "ERRO ao remover worktree: %v\n", err)
+			return 1
+		}
+	}
 
 	if err := state.Close(*dir); err != nil {
 		fmt.Fprintf(stderr, "ERRO ao fechar delivery: %v\n", err)
@@ -997,6 +1027,12 @@ func runDeliveryStatus(args []string, agentMode bool, stdout, stderr io.Writer) 
 			"opened_at":   d.OpenedAt,
 			"expires_at":  d.ExpiresAt,
 		}
+		if d.WorktreePath != "" {
+			res["worktree_path"] = d.WorktreePath
+		}
+		if d.Branch != "" {
+			res["branch"] = d.Branch
+		}
 		enc := json.NewEncoder(stdout)
 		_ = enc.Encode(res)
 		return 0
@@ -1008,6 +1044,12 @@ func runDeliveryStatus(args []string, agentMode bool, stdout, stderr io.Writer) 
 			if d.TaskCode != "" {
 				fmt.Fprintf(stdout, "Task:           %s\n", d.TaskCode)
 			}
+			if d.WorktreePath != "" {
+				fmt.Fprintf(stdout, "Worktree:       %s\n", d.WorktreePath)
+			}
+			if d.Branch != "" {
+				fmt.Fprintf(stdout, "Branch:         %s\n", d.Branch)
+			}
 			return 0
 		}
 		fmt.Fprintln(stdout, "nenhuma delivery ativa")
@@ -1017,6 +1059,12 @@ func runDeliveryStatus(args []string, agentMode bool, stdout, stderr io.Writer) 
 	fmt.Fprintf(stdout, "Delivery ativa: %s\n", d.DeliveryID)
 	if d.TaskCode != "" {
 		fmt.Fprintf(stdout, "Task:           %s\n", d.TaskCode)
+	}
+	if d.WorktreePath != "" {
+		fmt.Fprintf(stdout, "Worktree:       %s\n", d.WorktreePath)
+	}
+	if d.Branch != "" {
+		fmt.Fprintf(stdout, "Branch:         %s\n", d.Branch)
 	}
 	fmt.Fprintf(stdout, "Aberta em:      %s\n", d.OpenedAt.Format(time.RFC3339))
 	fmt.Fprintf(stdout, "Expira em:      %s\n", d.ExpiresAt.Format(time.RFC3339))
