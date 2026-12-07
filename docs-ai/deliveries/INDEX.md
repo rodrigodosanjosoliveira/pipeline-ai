@@ -7,6 +7,7 @@ Ordem: mais recente primeiro.
 
 | ID | Task | Título | Tipo | Data | Status |
 |---|---|---|---|---|---|
+| DEL-055 | TASK-055 | Isolamento via git worktree em delivery open e delivery close | feat | 2026-12-07 | concluida |
 | DEL-054 | TASK-054 | PR Review Resolver — pipeline-ai pr comments e Skill pr-resolver | feat | 2026-12-07 | concluida |
 | DEL-053 | TASK-053 | Classificador Híbrido Determinístico (pipeline-ai triage classify) | feat | 2026-12-01 | concluida |
 | DEL-052 | TASK-052 | Release v0.13.0 — Gemini 4 Hydrogen, Supply Chain Auto-Vuln, Dry-Run & Interactive Guide | chore | 2026-12-01 | concluida |
