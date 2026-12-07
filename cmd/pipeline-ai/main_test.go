@@ -2878,3 +2878,94 @@ func TestCLIDeliveryWorktreeSchema(t *testing.T) {
 		t.Errorf("schema delivery não lista a flag remove-worktree:\n%s", out)
 	}
 }
+
+func TestCLIQueue(t *testing.T) {
+	t.Run("fluxo add -> next -claim -json -> done -json -> list -json", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		var stdout, stderr bytes.Buffer
+
+		// 1. queue add
+		exitCode := run([]string{"queue", "add", "-dir", tmpDir, "-id", "DEL-056-T1", "-title", "Implementar fila", "-kind", "implement"}, &stdout, &stderr)
+		if exitCode != 0 {
+			t.Fatalf("run(queue add) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+		}
+
+		// 2. queue next -claim -json
+		stdout.Reset()
+		stderr.Reset()
+		exitCode = run([]string{"queue", "next", "-dir", tmpDir, "-claim", "-json"}, &stdout, &stderr)
+		if exitCode != 0 {
+			t.Fatalf("run(queue next -claim -json) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+		}
+		var nextTask struct {
+			ID     string `json:"id"`
+			Status string `json:"status"`
+		}
+		if err := json.Unmarshal(stdout.Bytes(), &nextTask); err != nil {
+			t.Fatalf("stdout de queue next -json não é JSON válido: %v\n%s", err, stdout.String())
+		}
+		if nextTask.ID != "DEL-056-T1" || nextTask.Status != "in_progress" {
+			t.Errorf("nextTask = %+v, esperado id=DEL-056-T1 status=in_progress", nextTask)
+		}
+
+		// 3. queue done -json
+		stdout.Reset()
+		stderr.Reset()
+		exitCode = run([]string{"queue", "done", "-dir", tmpDir, "-id", "DEL-056-T1", "-json"}, &stdout, &stderr)
+		if exitCode != 0 {
+			t.Fatalf("run(queue done -json) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+		}
+		var doneTask struct {
+			ID     string `json:"id"`
+			Status string `json:"status"`
+		}
+		if err := json.Unmarshal(stdout.Bytes(), &doneTask); err != nil {
+			t.Fatalf("stdout de queue done -json não é JSON válido: %v\n%s", err, stdout.String())
+		}
+		if doneTask.ID != "DEL-056-T1" || doneTask.Status != "done" {
+			t.Errorf("doneTask = %+v, esperado id=DEL-056-T1 status=done", doneTask)
+		}
+
+		// 4. queue list -json
+		stdout.Reset()
+		stderr.Reset()
+		exitCode = run([]string{"queue", "list", "-dir", tmpDir, "-json"}, &stdout, &stderr)
+		if exitCode != 0 {
+			t.Fatalf("run(queue list -json) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+		}
+		var listOut struct {
+			Tasks []struct {
+				ID     string `json:"id"`
+				Status string `json:"status"`
+			} `json:"tasks"`
+			Stats struct {
+				Total int `json:"total"`
+				Done  int `json:"done"`
+			} `json:"stats"`
+		}
+		if err := json.Unmarshal(stdout.Bytes(), &listOut); err != nil {
+			t.Fatalf("stdout de queue list -json não é JSON válido: %v\n%s", err, stdout.String())
+		}
+		if listOut.Stats.Total != 1 || listOut.Stats.Done != 1 || len(listOut.Tasks) != 1 {
+			t.Errorf("listOut inesperado: %+v", listOut)
+		}
+	})
+
+	t.Run("schema queue retorna comando queue", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		exitCode := run([]string{"schema", "queue"}, &stdout, &stderr)
+		if exitCode != 0 {
+			t.Fatalf("run(schema queue) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+		}
+
+		var cmd struct {
+			Name string `json:"name"`
+		}
+		if err := json.Unmarshal(stdout.Bytes(), &cmd); err != nil {
+			t.Fatalf("stdout de schema queue não é JSON válido: %v\n%s", err, stdout.String())
+		}
+		if cmd.Name != "queue" {
+			t.Errorf("schema queue: name = %q, esperado %q", cmd.Name, "queue")
+		}
+	})
+}
