@@ -2831,3 +2831,34 @@ func TestCLITriageClassify(t *testing.T) {
 		}
 	})
 }
+
+func TestCLIPRSchemaAndUsage(t *testing.T) {
+	t.Run("schema pr retorna comando pr", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		exitCode := run([]string{"schema", "pr"}, &stdout, &stderr)
+		if exitCode != 0 {
+			t.Fatalf("run(schema pr) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+		}
+
+		var cmd struct {
+			Name string `json:"name"`
+		}
+		if err := json.Unmarshal(stdout.Bytes(), &cmd); err != nil {
+			t.Fatalf("stdout de schema pr não é JSON válido: %v\n%s", err, stdout.String())
+		}
+		if cmd.Name != "pr" {
+			t.Errorf("schema pr: name = %q, esperado %q", cmd.Name, "pr")
+		}
+	})
+
+	t.Run("pr sem subcomando falha com mensagem util", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		exitCode := run([]string{"pr"}, &stdout, &stderr)
+		if exitCode != 1 {
+			t.Errorf("run(pr) exitCode = %d, esperado 1; stdout:\n%s", exitCode, stdout.String())
+		}
+		if strings.TrimSpace(stderr.String()) == "" {
+			t.Errorf("stderr vazio ao chamar pr sem subcomando, esperado mensagem útil")
+		}
+	})
+}
