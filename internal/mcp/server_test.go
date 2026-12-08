@@ -1819,3 +1819,53 @@ func TestMCPIncludeVulnSchema(t *testing.T) {
 		}
 	}
 }
+
+func TestMCPRoutingResourceWithNeonProfile(t *testing.T) {
+	tmpDir := t.TempDir()
+	cfgBody := `{
+  "version": 1,
+  "project_type": "api",
+  "protected_paths": ["internal/"],
+  "routing_profile": "neon"
+}`
+	if err := os.WriteFile(filepath.Join(tmpDir, ".pipeline-ai.json"), []byte(cfgBody), 0o644); err != nil {
+		t.Fatalf("erro ao criar .pipeline-ai.json: %v", err)
+	}
+
+	s := NewServer(tmpDir)
+	req := `{"jsonrpc":"2.0","id":320,"method":"resources/read","params":{"uri":"pipeline://routing"}}`
+	res := runRPC(t, s, req)
+
+	result, ok := res["result"].(map[string]any)
+	if !ok {
+		t.Fatalf("result ausente em resources/read pipeline://routing: %v", res)
+	}
+	contents, ok := result["contents"].([]any)
+	if !ok || len(contents) == 0 {
+		t.Fatalf("contents vazio em pipeline://routing: %v", result)
+	}
+	first, ok := contents[0].(map[string]any)
+	if !ok {
+		t.Fatalf("formato de content inválido: %v", contents)
+	}
+	text, _ := first["text"].(string)
+
+	var routing struct {
+		RoutingProfile string            `json:"routing_profile"`
+		DefaultModel   string            `json:"default_model"`
+		Skills         map[string]string `json:"skills"`
+	}
+	if err := json.Unmarshal([]byte(text), &routing); err != nil {
+		t.Fatalf("texto de pipeline://routing não é JSON válido: %v\nraw:\n%s", err, text)
+	}
+
+	if routing.RoutingProfile != "neon" {
+		t.Errorf("routing_profile = %q, esperado %q", routing.RoutingProfile, "neon")
+	}
+	if routing.Skills["dev-implementation"] != "gemini-4-neon" {
+		t.Errorf("skills[\"dev-implementation\"] = %q, esperado %q", routing.Skills["dev-implementation"], "gemini-4-neon")
+	}
+	if routing.Skills["pr-resolver"] != "gemini-4-neon" {
+		t.Errorf("skills[\"pr-resolver\"] = %q, esperado %q", routing.Skills["pr-resolver"], "gemini-4-neon")
+	}
+}

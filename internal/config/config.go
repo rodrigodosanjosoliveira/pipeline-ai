@@ -76,6 +76,9 @@ type Config struct {
 	// RequireRollback indica se a política de rollback é mandatória em deliveries (C16).
 	RequireRollback *bool `json:"require_rollback,omitempty"`
 
+	// RoutingProfile define o perfil de roteamento de modelos (ex: "hydrogen", "neon", "carbon").
+	RoutingProfile string `json:"routing_profile,omitempty"`
+
 	// ModelRouting mapeia skill -> modelo recomendado.
 	ModelRouting map[string]string `json:"model_routing,omitempty"`
 
@@ -439,6 +442,7 @@ func DefaultModelRouting() map[string]string {
 		"pm-triage":               "gemini-4-hydrogen-medium",
 		"test-writer":             "gemini-4-hydrogen-medium",
 		"dev-implementation":      "gemini-4-hydrogen-medium",
+		"pr-resolver":             "gemini-4-hydrogen-medium",
 		"qa-validation":           "gemini-4-hydrogen-medium",
 		"release-ops":             "gemini-4-hydrogen-medium",
 		"architecture-guardrails": "gemini-4-hydrogen-high",
@@ -452,9 +456,61 @@ func DefaultModelRouting() map[string]string {
 	}
 }
 
+// ModelRoutingForProfile retorna uma cópia do mapeamento de skills para modelos
+// de acordo com o perfil informado ("hydrogen", "neon", "carbon").
+// Perfis vazios ou desconhecidos usam DefaultModelRouting ("hydrogen").
+func ModelRoutingForProfile(profile string) map[string]string {
+	switch strings.ToLower(strings.TrimSpace(profile)) {
+	case "neon":
+		return map[string]string{
+			"docs-update":             "gemini-4-hydrogen-low",
+			"git-delivery":            "gemini-4-hydrogen-low",
+			"context-loader":          "gemini-4-hydrogen-low",
+			"pm-triage":               "gemini-4-neon",
+			"test-writer":             "gemini-4-neon",
+			"dev-implementation":      "gemini-4-neon",
+			"pr-resolver":             "gemini-4-neon",
+			"qa-validation":           "gemini-4-neon",
+			"release-ops":             "gemini-4-neon",
+			"architecture-guardrails": "gemini-4-neon-high",
+			"code-reviewer":           "gemini-4-neon-high",
+			"security-review":         "gemini-4-neon-high",
+			"supply-chain-review":     "gemini-4-neon-high",
+			"migration-reviewer":      "gemini-4-neon-high",
+			"query-performance":       "gemini-4-neon-high",
+			"data-model":              "gemini-4-neon-high",
+			"agent-auditor":           "gemini-4-neon-high",
+		}
+	case "carbon":
+		return map[string]string{
+			"docs-update":             "gemini-4-hydrogen-low",
+			"git-delivery":            "gemini-4-hydrogen-low",
+			"context-loader":          "gemini-4-hydrogen-low",
+			"pm-triage":               "gemini-4-neon",
+			"test-writer":             "gemini-4-neon",
+			"dev-implementation":      "gemini-4-neon",
+			"pr-resolver":             "gemini-4-neon",
+			"qa-validation":           "gemini-4-neon",
+			"release-ops":             "gemini-4-neon",
+			"architecture-guardrails": "gemini-4-carbon",
+			"code-reviewer":           "gemini-4-carbon",
+			"security-review":         "gemini-4-carbon",
+			"supply-chain-review":     "gemini-4-carbon",
+			"migration-reviewer":      "gemini-4-carbon",
+			"query-performance":       "gemini-4-carbon",
+			"data-model":              "gemini-4-carbon",
+			"agent-auditor":           "gemini-4-carbon",
+		}
+	default:
+		return DefaultModelRouting()
+	}
+}
+
 // ResolveSkillModel retorna o modelo configurado para a skill informada.
-// Caso a skill não esteja no ModelRouting configurado, usa o DefaultModelRouting.
-// Se ainda assim não encontrar, retorna "gemini-4-hydrogen-medium".
+// Primeiro verifica sobrescritas explícitas em ModelRouting; depois usa o perfil
+// configurado em RoutingProfile via ModelRoutingForProfile.
+// Para skills desconhecidas, retorna "gemini-4-neon" nos perfis "neon"/"carbon"
+// e "gemini-4-hydrogen-medium" nos demais casos.
 func (c *Config) ResolveSkillModel(skill string) string {
 	trimmed := strings.TrimSpace(skill)
 	if c != nil && c.ModelRouting != nil {
@@ -462,9 +518,16 @@ func (c *Config) ResolveSkillModel(skill string) string {
 			return strings.TrimSpace(m)
 		}
 	}
-	defaults := DefaultModelRouting()
+	profile := ""
+	if c != nil {
+		profile = strings.ToLower(strings.TrimSpace(c.RoutingProfile))
+	}
+	defaults := ModelRoutingForProfile(profile)
 	if m, ok := defaults[trimmed]; ok && strings.TrimSpace(m) != "" {
 		return strings.TrimSpace(m)
+	}
+	if profile == "neon" || profile == "carbon" {
+		return "gemini-4-neon"
 	}
 	return "gemini-4-hydrogen-medium"
 }

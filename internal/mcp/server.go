@@ -246,20 +246,34 @@ func (s *Server) handleResourcesRead(req *Request, out io.Writer) {
 		})
 
 	case "pipeline://routing":
-		skills := config.DefaultModelRouting()
-		if cfg, err := config.Load(s.RootDir); err == nil && cfg != nil {
+		effectiveProfile := "hydrogen"
+		var cfg *config.Config
+		if loaded, err := config.Load(s.RootDir); err == nil && loaded != nil {
+			cfg = loaded
+			if p := strings.ToLower(strings.TrimSpace(cfg.RoutingProfile)); p != "" {
+				effectiveProfile = p
+			}
+		}
+		skills := config.ModelRoutingForProfile(effectiveProfile)
+		if cfg != nil {
 			for k, v := range cfg.ModelRouting {
 				if trimmed := strings.TrimSpace(v); trimmed != "" {
 					skills[k] = trimmed
 				}
 			}
 		}
+		defaultModel := "gemini-4-hydrogen-medium"
+		if effectiveProfile == "neon" || effectiveProfile == "carbon" {
+			defaultModel = "gemini-4-neon"
+		}
 		payload := struct {
-			DefaultModel string            `json:"default_model"`
-			Skills       map[string]string `json:"skills"`
+			RoutingProfile string            `json:"routing_profile"`
+			DefaultModel   string            `json:"default_model"`
+			Skills         map[string]string `json:"skills"`
 		}{
-			DefaultModel: "gemini-4-hydrogen-medium",
-			Skills:       skills,
+			RoutingProfile: effectiveProfile,
+			DefaultModel:   defaultModel,
+			Skills:         skills,
 		}
 		data, _ := json.MarshalIndent(payload, "", "  ")
 		s.sendResult(out, req.ID, ReadResourceResult{
