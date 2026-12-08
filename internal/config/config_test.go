@@ -1206,3 +1206,120 @@ func TestModelRoutingAndResolveSkillModel(t *testing.T) {
 		}
 	})
 }
+
+func TestModelRoutingForProfile(t *testing.T) {
+	tests := []struct {
+		name    string
+		profile string
+		want    map[string]string
+	}{
+		{
+			name:    "profile vazio usa hydrogen (default retrocompatível)",
+			profile: "",
+			want: map[string]string{
+				"docs-update":        "gemini-4-hydrogen-low",
+				"dev-implementation": "gemini-4-hydrogen-medium",
+				"pr-resolver":        "gemini-4-hydrogen-medium",
+				"security-review":    "gemini-4-hydrogen-high",
+			},
+		},
+		{
+			name:    "profile hydrogen",
+			profile: "hydrogen",
+			want: map[string]string{
+				"docs-update":        "gemini-4-hydrogen-low",
+				"dev-implementation": "gemini-4-hydrogen-medium",
+				"pr-resolver":        "gemini-4-hydrogen-medium",
+				"security-review":    "gemini-4-hydrogen-high",
+			},
+		},
+		{
+			name:    "profile neon",
+			profile: "neon",
+			want: map[string]string{
+				"docs-update":        "gemini-4-hydrogen-low",
+				"dev-implementation": "gemini-4-neon",
+				"pr-resolver":        "gemini-4-neon",
+				"security-review":    "gemini-4-neon-high",
+			},
+		},
+		{
+			name:    "profile carbon",
+			profile: "carbon",
+			want: map[string]string{
+				"docs-update":        "gemini-4-hydrogen-low",
+				"dev-implementation": "gemini-4-neon",
+				"security-review":    "gemini-4-carbon",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ModelRoutingForProfile(tt.profile)
+			for skill, wantModel := range tt.want {
+				if got[skill] != wantModel {
+					t.Errorf("ModelRoutingForProfile(%q)[%q] = %q, quer %q", tt.profile, skill, got[skill], wantModel)
+				}
+			}
+		})
+	}
+}
+
+func TestResolveSkillModelWithProfileAndOverride(t *testing.T) {
+	tests := []struct {
+		name  string
+		cfg   *Config
+		skill string
+		want  string
+	}{
+		{
+			name:  "neon resolve dev-implementation",
+			cfg:   &Config{RoutingProfile: "neon"},
+			skill: "dev-implementation",
+			want:  "gemini-4-neon",
+		},
+		{
+			name:  "neon resolve security-review",
+			cfg:   &Config{RoutingProfile: "neon"},
+			skill: "security-review",
+			want:  "gemini-4-neon-high",
+		},
+		{
+			name:  "neon fallback para skill desconhecida",
+			cfg:   &Config{RoutingProfile: "neon"},
+			skill: "skill-desconhecida",
+			want:  "gemini-4-neon",
+		},
+		{
+			name: "override explícito em ModelRouting tem precedência sobre RoutingProfile",
+			cfg: &Config{
+				RoutingProfile: "neon",
+				ModelRouting: map[string]string{
+					"dev-implementation": "gemini-4-carbon",
+				},
+			},
+			skill: "dev-implementation",
+			want:  "gemini-4-carbon",
+		},
+		{
+			name: "skill sem override segue RoutingProfile mesmo quando ModelRouting tem outras chaves",
+			cfg: &Config{
+				RoutingProfile: "neon",
+				ModelRouting: map[string]string{
+					"dev-implementation": "gemini-4-carbon",
+				},
+			},
+			skill: "security-review",
+			want:  "gemini-4-neon-high",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.cfg.ResolveSkillModel(tt.skill); got != tt.want {
+				t.Errorf("ResolveSkillModel(%q) = %q, quer %q", tt.skill, got, tt.want)
+			}
+		})
+	}
+}
