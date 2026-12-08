@@ -37,6 +37,7 @@ import (
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/metrics"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/plugin"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/pr"
+	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/queue"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/runner"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/scaffold"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/sensor"
@@ -231,6 +232,9 @@ func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) int 
 	case "pr":
 		return runPR(cmdArgs, agentMode, stdout, stderr)
 
+	case "queue":
+		return runQueue(cmdArgs, agentMode, stdout, stderr)
+
 	case "schema":
 		return runSchema(cmdArgs, stdout, stderr)
 
@@ -251,7 +255,7 @@ func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) int 
 var knownCommands = []string{
 	"init", "doctor", "validate", "handoff", "run", "sync",
 	"delivery", "module", "sensor", "metrics", "dashboard", "mcp",
-	"plugin", "eval", "debt", "triage", "pr", "schema", "version", "help",
+	"plugin", "eval", "debt", "triage", "pr", "queue", "schema", "version", "help",
 }
 
 func suggestCommand(input string) string {
@@ -378,6 +382,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  debt       Lista atalhos deliberados (// shortcut:) com limites e gatilhos de evolução")
 	fmt.Fprintln(w, "  triage     Classifica demandas deterministicamente (classify [-text] [-paths] [-labels] [-json])")
 	fmt.Fprintln(w, "  pr         Coleta e classifica comentários e checks de Pull Request (comments [-pr] [-dir] [-json])")
+	fmt.Fprintln(w, "  queue      Gerencia a fila priorizada de tarefas de agentes (add, next, done, fail, list [-json])")
 	fmt.Fprintln(w, "  plugin     Gerencia o bundle e instalação do plugin Antigravity (verify, install [-json])")
 	fmt.Fprintln(w, "  schema     Emite o schema JSON de introspecção da CLI ou de um comando [comando]")
 	fmt.Fprintln(w, "  version    Exibe a versão do pipeline-ai (-json)")
@@ -2175,4 +2180,234 @@ func runPR(args []string, agentMode bool, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "- (%s/%s) @%s%s: %s\n", c.Severity, c.Category, c.Author, loc, c.Body)
 	}
 	return 0
+}
+
+func runQueue(args []string, agentMode bool, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		return writeCLIError(
+			stdout, stderr, agentMode,
+			"queue: subcomando obrigatório ausente",
+			"O comando 'queue' requer um subcomando: add, next, done, fail ou list.",
+			"Use 'pipeline-ai queue list [-dir .] [-json]' para inspecionar a fila.",
+			"pipeline-ai queue list -json",
+		)
+	}
+
+	sub := strings.ToLower(strings.TrimSpace(args[0]))
+	subArgs := args[1:]
+
+	switch sub {
+	case "add":
+		fs := flag.NewFlagSet("queue add", flag.ContinueOnError)
+		fs.SetOutput(stderr)
+
+		dirFlag := fs.String("dir", ".", "diretório raiz do projeto")
+		idFlag := fs.String("id", "", "identificador único da tarefa (obrigatório)")
+		titleFlag := fs.String("title", "", "título da tarefa (obrigatório)")
+		kindFlag := fs.String("kind", queue.KindImplement, "tipo da tarefa: resolve_pr, finalize ou implement")
+		maxAttemptsFlag := fs.Int("max-attempts", queue.DefaultMaxAttempts, "limite de tentativas antes do circuit breaker")
+		asJSON := fs.Bool("json", false, "emite o resultado estruturado em JSON")
+
+		if err := fs.Parse(subArgs); err != nil {
+			return 1
+		}
+		isJSON := *asJSON || agentMode
+
+		task, err := queue.Add(*dirFlag, *idFlag, *titleFlag, *kindFlag, *maxAttemptsFlag)
+		if err != nil {
+			return writeCLIError(
+				stdout, stderr, isJSON,
+				err.Error(),
+				"Não foi possível adicionar a tarefa à fila.",
+				"Informe -id, -title e um -kind válido (resolve_pr, finalize, implement).",
+				"pipeline-ai queue add -id TASK-1 -title \"Implementar feature\" -kind implement -json",
+			)
+		}
+
+		if isJSON {
+			enc := json.NewEncoder(stdout)
+			enc.SetIndent("", "  ")
+			if err := enc.Encode(task); err != nil {
+				fmt.Fprintf(stderr, "queue add: erro ao serializar JSON: %v\n", err)
+				return 1
+			}
+			return 0
+		}
+
+		fmt.Fprintf(stdout, "Tarefa adicionada: %s (%s) [%s] - %s\n", task.ID, task.Kind, task.Status, task.Title)
+		return 0
+
+	case "next":
+		fs := flag.NewFlagSet("queue next", flag.ContinueOnError)
+		fs.SetOutput(stderr)
+
+		dirFlag := fs.String("dir", ".", "diretório raiz do projeto")
+		claimFlag := fs.Bool("claim", false, "marca a próxima tarefa selecionada como in_progress")
+		asJSON := fs.Bool("json", false, "emite o resultado estruturado em JSON")
+
+		if err := fs.Parse(subArgs); err != nil {
+			return 1
+		}
+		isJSON := *asJSON || agentMode
+
+		task, err := queue.Next(*dirFlag, *claimFlag)
+		if err != nil {
+			return writeCLIError(
+				stdout, stderr, isJSON,
+				err.Error(),
+				"Não foi possível consultar a próxima tarefa da fila.",
+				"Verifique a integridade de .pipeline-state/queue.json.",
+				"pipeline-ai queue list -json",
+			)
+		}
+
+		if isJSON {
+			enc := json.NewEncoder(stdout)
+			enc.SetIndent("", "  ")
+			if err := enc.Encode(task); err != nil {
+				fmt.Fprintf(stderr, "queue next: erro ao serializar JSON: %v\n", err)
+				return 1
+			}
+			return 0
+		}
+
+		if task == nil {
+			fmt.Fprintln(stdout, "Nenhuma tarefa pendente na fila.")
+			return 0
+		}
+
+		fmt.Fprintf(stdout, "Próxima tarefa: %s (%s) [%s] - %s\n", task.ID, task.Kind, task.Status, task.Title)
+		return 0
+
+	case "done":
+		fs := flag.NewFlagSet("queue done", flag.ContinueOnError)
+		fs.SetOutput(stderr)
+
+		dirFlag := fs.String("dir", ".", "diretório raiz do projeto")
+		idFlag := fs.String("id", "", "identificador da tarefa concluída (obrigatório)")
+		asJSON := fs.Bool("json", false, "emite o resultado estruturado em JSON")
+
+		if err := fs.Parse(subArgs); err != nil {
+			return 1
+		}
+		isJSON := *asJSON || agentMode
+
+		task, err := queue.MarkDone(*dirFlag, *idFlag)
+		if err != nil {
+			return writeCLIError(
+				stdout, stderr, isJSON,
+				err.Error(),
+				"Não foi possível marcar a tarefa como concluída.",
+				"Informe um -id existente na fila.",
+				"pipeline-ai queue list -json",
+			)
+		}
+
+		if isJSON {
+			enc := json.NewEncoder(stdout)
+			enc.SetIndent("", "  ")
+			if err := enc.Encode(task); err != nil {
+				fmt.Fprintf(stderr, "queue done: erro ao serializar JSON: %v\n", err)
+				return 1
+			}
+			return 0
+		}
+
+		fmt.Fprintf(stdout, "Tarefa concluída: %s [%s]\n", task.ID, task.Status)
+		return 0
+
+	case "fail":
+		fs := flag.NewFlagSet("queue fail", flag.ContinueOnError)
+		fs.SetOutput(stderr)
+
+		dirFlag := fs.String("dir", ".", "diretório raiz do projeto")
+		idFlag := fs.String("id", "", "identificador da tarefa que falhou (obrigatório)")
+		reasonFlag := fs.String("reason", "", "motivo da falha")
+		asJSON := fs.Bool("json", false, "emite o resultado estruturado em JSON")
+
+		if err := fs.Parse(subArgs); err != nil {
+			return 1
+		}
+		isJSON := *asJSON || agentMode
+
+		task, err := queue.MarkFailed(*dirFlag, *idFlag, *reasonFlag)
+		if err != nil {
+			return writeCLIError(
+				stdout, stderr, isJSON,
+				err.Error(),
+				"Não foi possível registrar a falha da tarefa.",
+				"Informe um -id existente na fila.",
+				"pipeline-ai queue list -json",
+			)
+		}
+
+		if isJSON {
+			enc := json.NewEncoder(stdout)
+			enc.SetIndent("", "  ")
+			if err := enc.Encode(task); err != nil {
+				fmt.Fprintf(stderr, "queue fail: erro ao serializar JSON: %v\n", err)
+				return 1
+			}
+			return 0
+		}
+
+		fmt.Fprintf(stdout, "Falha registrada: %s [%s] (tentativas %d/%d)\n", task.ID, task.Status, task.Attempts, task.MaxAttempts)
+		return 0
+
+	case "list":
+		fs := flag.NewFlagSet("queue list", flag.ContinueOnError)
+		fs.SetOutput(stderr)
+
+		dirFlag := fs.String("dir", ".", "diretório raiz do projeto")
+		asJSON := fs.Bool("json", false, "emite a lista e estatísticas em JSON")
+
+		if err := fs.Parse(subArgs); err != nil {
+			return 1
+		}
+		isJSON := *asJSON || agentMode
+
+		tasks, stats, err := queue.List(*dirFlag)
+		if err != nil {
+			return writeCLIError(
+				stdout, stderr, isJSON,
+				err.Error(),
+				"Não foi possível listar a fila de tarefas.",
+				"Verifique a integridade de .pipeline-state/queue.json.",
+				"pipeline-ai queue list -json",
+			)
+		}
+
+		if isJSON {
+			enc := json.NewEncoder(stdout)
+			enc.SetIndent("", "  ")
+			payload := struct {
+				Tasks []queue.Task `json:"tasks"`
+				Stats queue.Stats  `json:"stats"`
+			}{
+				Tasks: tasks,
+				Stats: stats,
+			}
+			if err := enc.Encode(payload); err != nil {
+				fmt.Fprintf(stderr, "queue list: erro ao serializar JSON: %v\n", err)
+				return 1
+			}
+			return 0
+		}
+
+		fmt.Fprintf(stdout, "Fila: total=%d (pending=%d, in_progress=%d, done=%d, blocked=%d)\n",
+			stats.Total, stats.Pending, stats.InProgress, stats.Done, stats.Blocked)
+		for _, t := range tasks {
+			fmt.Fprintf(stdout, "- %s (%s) [%s] tentativas=%d/%d: %s\n", t.ID, t.Kind, t.Status, t.Attempts, t.MaxAttempts, t.Title)
+		}
+		return 0
+
+	default:
+		return writeCLIError(
+			stdout, stderr, agentMode,
+			fmt.Sprintf("queue: subcomando desconhecido: %q", sub),
+			"Subcomandos suportados: add, next, done, fail, list.",
+			"Use 'pipeline-ai queue list -json' para consultar a fila.",
+			"pipeline-ai queue list -json",
+		)
+	}
 }
