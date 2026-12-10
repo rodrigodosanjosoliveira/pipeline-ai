@@ -1238,9 +1238,9 @@
           subtitle: "Como PreToolUse, active-delivery.json e a esteira de skills eliminam alterações sem escopo.",
           checklist: [
             "Por que editar código direto na sessão principal quebra invariantes",
-            "Como o hook PreToolUse bloqueia caminhos protegidos (internal/, cmd/)",
-            "O papel do contrato active-delivery.json com TTL",
-            "O fluxo completo pm-triage → test-writer → dev → review → pipeline-validate"
+            "Triagem zero-token com pipeline-ai triage classify + Clarity Gate (DEL-053)",
+            "Hook PreToolUse, active-delivery.json com TTL e isolamento git worktree (DEL-055)",
+            "Fluxo completo com pr-resolver (DEL-054), pipeline-ai queue (DEL-056) e pipeline-validate"
           ],
           steps: [
             {
@@ -1284,13 +1284,13 @@
             {
               short: "Delivery TTL",
               badge: "TECHNIQUE",
-              heading: "active-delivery.json vincula escopo, agentes e expiração",
-              body: "Ao iniciar uma demanda, <code>pm-triage</code> abre uma delivery via <code>pipeline-ai delivery open</code>. O arquivo <code>.pipeline-ai/active-delivery.json</code> registra o <code>DEL-ID</code>, o escopo aprovado e um <code>TTL</code> para evitar sessões zumbis.",
-              keyIdea: "Toda linha alterada pertence a uma delivery ativa com prazo de validade e dono explícito.",
+              heading: "Triagem determinística, active-delivery.json e isolamento via worktree",
+              body: "Ao iniciar uma demanda, <code>pm-triage</code> usa <code>pipeline-ai triage classify -text \"...\" -json</code> (classificador híbrido determinístico zero-token + Clarity Gate, <code>DEL-053</code>) e abre a delivery com <code>pipeline-ai delivery open -worktree</code> (<code>DEL-055</code>), registrando <code>DEL-ID</code>, escopo e <code>TTL</code> em <code>.pipeline-ai/active-delivery.json</code> com encerramento limpo via <code>close -remove-worktree</code>.",
+              keyIdea: "Toda linha alterada nasce triada sem gastar tokens e isolada em uma delivery ativa com prazo de validade.",
               diff: [
-                { t: "add", text: "pipeline-ai delivery open DEL-046 --ttl 4h" },
-                { t: "add", text: "active-delivery.json -> { id, status: active, expires_at }" },
-                { t: "mod", text: "PreToolUse valida delivery ativa + editor_agents" }
+                { t: "add", text: "pipeline-ai triage classify -text \"...\" -json (zero-token + Clarity Gate)" },
+                { t: "add", text: "pipeline-ai delivery open DEL-055 -worktree --ttl 4h" },
+                { t: "mod", text: "pipeline-ai delivery close -remove-worktree (limpeza determinística)" }
               ],
               metrics: [
                 { label: "Delivery Ativa", value: "DEL-046", delta: "TTL 4h ativo", tone: "sage" },
@@ -1303,13 +1303,13 @@
             {
               short: "Esteira",
               badge: "RECAP",
-              heading: "Fluxo ponta a ponta com validação final determinística",
-              body: "A entrega percorre <code>pm-triage → test-writer → dev-implementation → code-reviewer → qa-validation → docs-update</code>. Antes do commit, <code>pipeline-validate</code> audita o relatório, o <code>INDEX.md</code> e o <code>git diff</code>.",
-              keyIdea: "Cada papel tem responsabilidade única e handoff verificável até o PR final.",
+              heading: "Fluxo ponta a ponta com PR Resolver e orquestração em lote",
+              body: "A entrega percorre <code>pm-triage → test-writer → dev-implementation → code-reviewer → qa-validation → docs-update → git-delivery</code>. Após abrir o PR, <code>pipeline-ai pr comments -json</code> + skill <code>pr-resolver</code> (<code>DEL-054</code>) tratam feedbacks de revisão, enquanto <code>pipeline-ai queue &lt;add|next|done|fail|list&gt;</code> (<code>DEL-056</code>) orquestra filas de deliveries em lote com circuit breaker.",
+              keyIdea: "Cada papel tem responsabilidade única, revisão de PR estruturada e fila determinística em JSON.",
               diff: [
-                { t: "add", text: "pm-triage -> test-writer -> dev-implementation" },
-                { t: "add", text: "code-reviewer (somente leitura) -> qa-validation" },
-                { t: "add", text: "pipeline-validate docs-ai/deliveries/DEL-046/report.md -> APROVADO" }
+                { t: "add", text: "pipeline-ai pr comments -json + skill pr-resolver (DEL-054)" },
+                { t: "add", text: "pipeline-ai queue <add|next|done|fail|list> (DEL-056)" },
+                { t: "add", text: "pipeline-validate docs-ai/deliveries/DEL-058/report.md -> APROVADO" }
               ],
               metrics: [
                 { label: "Gates Executados", value: "5 / 5", delta: "100% determinísticos", tone: "sage" },
@@ -1505,11 +1505,11 @@
         {
           id: "04-gemini-hydrogen",
           module: "Módulo 04 · Roteamento & Semântica",
-          title: "Modelo Único vs Gemini 4 Hydrogen Tiers",
-          subtitle: "Thinking Tier Matrix (low/medium/high), provider nativo em Go puro e gate semântico advisory.",
+          title: "Modelo Único vs Gemini 4 (Hydrogen → Neon → Carbon)",
+          subtitle: "Thinking Tier Matrix v2 com routing_profile (hydrogen/neon/carbon), provider nativo em Go puro e gate semântico advisory.",
           checklist: [
             "Por que usar um único modelo pesado para toda skill desperdiça latência e custo",
-            "Roteamento por tiers (low, medium, high) via model_routing e pipeline://routing",
+            "Família Gemini 4 (Hydrogen → Neon → Carbon) via routing_profile em .pipeline-ai.json e pipeline://routing (DEL-057)",
             "Provider nativo generateContent em Go puro net/http com responseSchema",
             "Gate semântico -semantic-gate em modo advisory no Runner"
           ],
@@ -1536,17 +1536,17 @@
             {
               short: "Tier Matrix",
               badge: "SETUP",
-              heading: "model_routing e pipeline://routing distribuem por complexidade",
-              body: "O arquivo <code>.pipeline-ai.json</code> define <code>model_routing</code> com três tiers (<code>low</code>, <code>medium</code>, <code>high</code>), expostos aos agentes via recurso MCP <code>pipeline://routing</code>. Triagem e docs rodam em <code>low</code>; dev e testes em <code>medium</code>; arquitetura e segurança em <code>high</code>.",
-              keyIdea: "Alinhe o tier de raciocínio ao risco real de cada skill da esteira.",
+              heading: "routing_profile e pipeline://routing na família Gemini 4",
+              body: "O arquivo <code>.pipeline-ai.json</code> suporta <code>routing_profile</code> (<code>hydrogen</code>, <code>neon</code> ou <code>carbon</code>) para a família <strong>Gemini 4 (Hydrogen → Neon → Carbon)</strong> (<code>DEL-057</code>), combinando tiers (<code>low</code>, <code>medium</code>, <code>high</code>) e overrides em <code>model_routing</code> expostos via recurso MCP <code>pipeline://routing</code>.",
+              keyIdea: "Alinhe o perfil da família Gemini 4 e o tier de raciocínio ao risco real de cada skill da esteira.",
               diff: [
-                { t: "add", text: "tier low    -> pm-triage, docs-update, git-delivery" },
-                { t: "add", text: "tier medium -> test-writer, dev-implementation, qa" },
-                { t: "add", text: "tier high   -> architecture-guardrails, security-review" }
+                { t: "add", text: "routing_profile: hydrogen | neon | carbon (.pipeline-ai.json)" },
+                { t: "add", text: "tier low/medium/high + mapeamento de pr-resolver" },
+                { t: "add", text: "MCP pipeline://routing expõe routing_profile + tabela resolvida" }
               ],
               metrics: [
-                { label: "Tiers Ativos", value: "3", delta: "low · medium · high", tone: "lavender" },
-                { label: "MCP Resource", value: "pipeline://routing", delta: "consulta dinâmica", tone: "blue" },
+                { label: "Perfis Gemini 4", value: "3", delta: "hydrogen · neon · carbon", tone: "lavender" },
+                { label: "MCP Resource", value: "pipeline://routing", delta: "perfil + matriz ativa", tone: "blue" },
                 { label: "Eficiência", value: "+60%", delta: "menos tokens em low", tone: "sage" }
               ],
               caption: "Thinking Tier Matrix roteando skills para low, medium e high",
@@ -1626,11 +1626,11 @@
             {
               short: "Sensor -vuln",
               badge: "TECHNIQUE",
-              heading: "4º sensor nativo 'vuln' com StatusSkip e BoundOutput",
-              body: "Com <code>pipeline-ai sensor -vuln</code> (ou <code>include_vuln: true</code> no MCP), o sensor executa <code>govulncheck ./...</code> com saída limitada por <code>BoundOutput</code>. Se o binário não estiver instalado, retorna <code>StatusSkip</code> gracioso sem falso positivo.",
-              keyIdea: "Segurança de supply chain integrada ao fluxo local, sem quebrar ambientes offline.",
+              heading: "4º sensor nativo 'vuln' com auto-trigger de govulncheck e BoundOutput",
+              body: "Com <code>pipeline-ai sensor -vuln</code> (ou <code>include_vuln: true</code> no MCP), o sensor executa <code>govulncheck ./...</code> com saída limitada por <code>BoundOutput</code> e <code>StatusSkip</code> gracioso se o binário não existir. No Runner, o auto-trigger de <code>govulncheck</code> dispara automaticamente sempre que <code>go.mod</code> ou <code>go.sum</code> mudarem (<code>DEL-051</code>).",
+              keyIdea: "Segurança de supply chain disparada automaticamente quando dependências mudam, sem quebrar ambientes offline.",
               diff: [
-                { t: "add", text: "pipeline-ai sensor -vuln / pipeline-ai run -vuln" },
+                { t: "add", text: "Auto-trigger no Runner quando go.mod/go.sum mudarem (DEL-051)" },
                 { t: "add", text: "Binário ausente -> StatusSkip (Overall não falha)" },
                 { t: "add", text: "CVE detectada -> StatusFail + BoundOutput" }
               ],
@@ -1664,12 +1664,12 @@
             {
               short: "DORA & Tiers",
               badge: "RECAP",
-              heading: "Telemetria DORA passiva com ByProvider e ByModel",
-              body: "Cada execução do <code>pipeline-ai run</code> e fechamento de delivery alimenta automaticamente as 4 métricas DORA (Deployment Frequency, Lead Time, Change Failure Rate, MTTR) e o breakdown <code>ByProvider</code> / <code>ByModel</code> visíveis em <code>pipeline-ai metrics</code> e <code>pipeline-ai dashboard</code>.",
-              keyIdea: "Observabilidade passiva fecha o ciclo: você melhora a esteira com dados reais, não intuição.",
+              heading: "Telemetria DORA passiva e breakdown semântico por Provider e Modelo",
+              body: "Cada execução do <code>pipeline-ai run</code> e fechamento de delivery alimenta automaticamente as 4 métricas DORA (Deployment Frequency, Lead Time, Change Failure Rate, MTTR) e o breakdown semântico por <code>Provider</code> e <code>Modelo</code> no Dashboard Generative UI (<code>DEL-050</code>), acessíveis em <code>pipeline-ai metrics</code> e <code>pipeline-ai dashboard</code>.",
+              keyIdea: "Observabilidade passiva fecha o ciclo: você melhora a esteira com dados reais de DORA e modelos.",
               diff: [
                 { t: "add", text: "DORA: DF, Lead Time, CFR, MTTR inferido" },
-                { t: "add", text: "Breakdown: ByProvider & ByModel (Hydrogen tiers)" },
+                { t: "add", text: "Dashboard Generative UI: breakdown semântico ByProvider & ByModel (DEL-050)" },
                 { t: "add", text: "pipeline-ai dashboard -> HTML interativo local" }
               ],
               metrics: [
