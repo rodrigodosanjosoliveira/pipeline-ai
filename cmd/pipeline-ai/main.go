@@ -47,7 +47,7 @@ import (
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/validate"
 )
 
-const version = "v0.13.0"
+const version = "v0.14.0"
 
 func main() {
 	os.Exit(runWithStdin(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
