@@ -2,6 +2,18 @@
 
 Todas as mudanças notáveis neste projeto são documentadas neste arquivo, seguindo o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [0.14.0] - 2026-12-10
+
+### Adicionado
+- **Classificador Híbrido Determinístico (`DEL-053`):** Novo pacote `internal/triage` (zero tokens) e subcomando `pipeline-ai triage classify` (`-text`, `-paths`, `-labels`, `-dir`, `-json`) com classificação de tipo, detecção de superfície de segurança, sugestão de módulos/skills e **Clarity Gate**.
+- **PR Review Resolver (`DEL-054`):** Novo pacote `internal/pr`, subcomando `pipeline-ai pr comments -json` (coleta via `gh` com classificação determinística `blocker`/`suggestion`/`question`/`nitpick` e Bounded Output) e nova skill `pr-resolver`.
+- **Isolamento via `git worktree` (`DEL-055`):** Flags `-worktree` em `pipeline-ai delivery open` e `-remove-worktree` em `delivery close`, persistindo `worktree_path` e `branch` em `ActiveDelivery`.
+- **Fila Leve em JSON (`DEL-056`):** Novo pacote `internal/queue` (`.pipeline-state/queue.json`, zero SQLite) e subcomando `pipeline-ai queue <add|next|done|fail|list>` com priorização fixa (`resolve_pr > finalize > implement`) e circuit breaker automático (`blocked` ao atingir `max_attempts`).
+- **Gemini 4 Neon & Carbon na Thinking Tier Matrix (`DEL-057`):** Campo `routing_profile` (`hydrogen` / `neon` / `carbon`) em `internal/config`, `ModelRoutingForProfile`, mapeamento de `pr-resolver` e exposição em `pipeline://routing`.
+
+### Documentação
+- **Guia Interativo Atualizado (`DEL-058`):** `docs/interactive/index.html` sincronizado com todas as entregas `DEL-050` a `DEL-057` (regra D-46).
+
 ## [0.13.0] - 2026-12-01
 
 ### Adicionado

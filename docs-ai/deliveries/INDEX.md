@@ -7,6 +7,7 @@ Ordem: mais recente primeiro.
 
 | ID | Task | Título | Tipo | Data | Status |
 |---|---|---|---|---|---|
+| DEL-059 | TASK-059 | Release v0.14.0 — Triage Classifier, PR Resolver, Git Worktree, JSON Queue & Gemini 4 Neon | chore | 2026-12-10 | concluida |
 | DEL-058 | TASK-058 | Atualização do Guia Interativo (v0.14.0 — Triage, PR Resolver, Worktree, Queue & Gemini 4 Neon) | docs | 2026-12-10 | concluida |
 | DEL-057 | TASK-057 | Gemini 4 Neon na Thinking Tier Matrix (model_routing v2 + routing_profile) | feat | 2026-12-08 | concluida |
 | DEL-056 | TASK-056 | Fila Leve em JSON (pipeline-ai queue) com Priorização e Circuit Breaker | feat | 2026-12-07 | concluida |
