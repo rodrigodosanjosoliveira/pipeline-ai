@@ -1,6 +1,7 @@
 package pr
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -122,15 +123,20 @@ func defaultCmdRunner(ctx context.Context, dir string, name string, args ...stri
 	if strings.TrimSpace(dir) != "" {
 		cmd.Dir = dir
 	}
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		msg := strings.TrimSpace(string(out))
-		if msg != "" {
-			return out, fmt.Errorf("%w: %s", err, msg)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		msg := strings.TrimSpace(stderr.String())
+		if msg == "" {
+			msg = strings.TrimSpace(stdout.String())
 		}
-		return out, err
+		if msg != "" {
+			return stdout.Bytes(), fmt.Errorf("%w: %s", err, msg)
+		}
+		return stdout.Bytes(), err
 	}
-	return out, nil
+	return stdout.Bytes(), nil
 }
 
 // ClassifyComment classifica deterministicamente um comentário de PR por categoria,

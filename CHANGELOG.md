@@ -2,6 +2,11 @@
 
 Todas as mudanças notáveis neste projeto são documentadas neste arquivo, seguindo o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [0.14.1] - 2026-12-11
+
+### Corrigido
+- **Correção (`DEL-060`):** `defaultCmdRunner` em `internal/pr/pr.go` agora separa `stdout` e `stderr` com `bytes.Buffer` via `cmd.Run()`, evitando que avisos do `gh` CLI no `stderr` (ex.: `hint: ...`) contaminem o JSON retornado em `pipeline-ai pr comments -json`.
+
 ## [0.14.0] - 2026-12-10
 
 ### Adicionado
