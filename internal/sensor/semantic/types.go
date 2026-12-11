@@ -12,11 +12,20 @@ const (
 	// ProviderGemini identifica o sensor semântico via Google Gemini API nativa.
 	ProviderGemini = "gemini"
 
+	// ProviderKronk identifica o sensor semântico local via servidor Kronk (/v1/decide).
+	ProviderKronk = "kronk"
+
 	// DefaultGeminiModel é o modelo padrão para avaliações semânticas.
 	DefaultGeminiModel = "gemini-4-hydrogen-low"
 
 	// DefaultGeminiThinkingLevel é o nível de raciocínio padrão (low).
 	DefaultGeminiThinkingLevel = "low"
+
+	// DefaultKronkEndpoint é o endpoint padrão do servidor local Kronk.
+	DefaultKronkEndpoint = "http://localhost:11435/v1/decide"
+
+	// DefaultKronkModel é o modelo padrão para avaliações semânticas via Kronk.
+	DefaultKronkModel = "chaoliangUNSW/Jev-Style-0.8B-Decision-v3-Q8_0"
 )
 
 var (

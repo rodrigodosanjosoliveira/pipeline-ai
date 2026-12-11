@@ -1790,8 +1790,15 @@ func runEval(args []string, stdin io.Reader, agentMode bool, stdout, stderr io.W
 	}
 
 	model := strings.TrimSpace(*modelFlag)
-	if model == "" && (provider == semantic.ProviderGemini || strings.Contains(*endpointFlag, "generativelanguage.googleapis.com")) {
-		model = semantic.DefaultGeminiModel
+	if model == "" {
+		if provider == semantic.ProviderGemini || strings.Contains(*endpointFlag, "generativelanguage.googleapis.com") {
+			model = semantic.DefaultGeminiModel
+		} else if provider == semantic.ProviderKronk {
+			model = strings.TrimSpace(os.Getenv("KRONK_MODEL"))
+			if model == "" {
+				model = semantic.DefaultKronkModel
+			}
+		}
 	}
 
 	thinkingLevel := strings.ToLower(strings.TrimSpace(*thinkingLevelFlag))
@@ -1810,8 +1817,23 @@ func runEval(args []string, stdin io.Reader, agentMode bool, stdout, stderr io.W
 				gemModel = semantic.DefaultGeminiModel
 			}
 			endpoint = fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", gemModel)
+		} else if provider == semantic.ProviderKronk {
+			endpoint = strings.TrimSpace(os.Getenv("KRONK_ENDPOINT"))
+			if endpoint == "" {
+				endpoint = semantic.DefaultKronkEndpoint
+			}
 		} else {
 			endpoint = strings.TrimSpace(os.Getenv("JEV_ENDPOINT"))
+		}
+	}
+	if endpoint == "" && provider == "" && strings.TrimSpace(os.Getenv("KRONK_ENDPOINT")) != "" {
+		provider = semantic.ProviderKronk
+		endpoint = strings.TrimSpace(os.Getenv("KRONK_ENDPOINT"))
+		if model == "" {
+			model = strings.TrimSpace(os.Getenv("KRONK_MODEL"))
+			if model == "" {
+				model = semantic.DefaultKronkModel
+			}
 		}
 	}
 	if endpoint == "" && provider == "" && strings.TrimSpace(os.Getenv("GEMINI_API_KEY")) != "" {
@@ -1830,7 +1852,9 @@ func runEval(args []string, stdin io.Reader, agentMode bool, stdout, stderr io.W
 		apiKey = strings.TrimSpace(os.Getenv("PIPELINE_SEMANTIC_API_KEY"))
 	}
 	if apiKey == "" {
-		if provider == semantic.ProviderGemini || strings.Contains(endpoint, "generativelanguage.googleapis.com") {
+		if provider == semantic.ProviderKronk {
+			apiKey = strings.TrimSpace(os.Getenv("KRONK_API_KEY"))
+		} else if provider == semantic.ProviderGemini || strings.Contains(endpoint, "generativelanguage.googleapis.com") {
 			apiKey = strings.TrimSpace(os.Getenv("GEMINI_API_KEY"))
 			if apiKey == "" {
 				apiKey = strings.TrimSpace(os.Getenv("JEV_API_KEY"))
@@ -1843,7 +1867,7 @@ func runEval(args []string, stdin io.Reader, agentMode bool, stdout, stderr io.W
 		}
 	}
 
-	if endpoint == "" || apiKey == "" {
+	if endpoint == "" || (apiKey == "" && provider != semantic.ProviderKronk) {
 		errMsg := "sensor semântico não configurado (GEMINI_API_KEY ou JEV_ENDPOINT/JEV_API_KEY ausentes)"
 		cause := "Nenhuma credencial ou endpoint de provedor semântico foi encontrado nas flags ou variáveis de ambiente."
 		hint := "Configure GEMINI_API_KEY (para Gemini) ou JEV_ENDPOINT e JEV_API_KEY (para Jev)."

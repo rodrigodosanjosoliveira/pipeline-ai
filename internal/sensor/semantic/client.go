@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 )
@@ -52,39 +53,71 @@ func NewClient(cfg ClientConfig) *Client {
 	}
 }
 
-// effectiveProvider determina o provedor semântico em uso (gemini ou jev).
+// effectiveProvider determina o provedor semântico em uso (gemini, kronk ou jev).
 func (c *Client) effectiveProvider() string {
 	p := strings.ToLower(strings.TrimSpace(c.cfg.Provider))
 	if p == ProviderGemini {
 		return ProviderGemini
 	}
+	if p == ProviderKronk {
+		return ProviderKronk
+	}
 	if p == "" && strings.Contains(c.cfg.Endpoint, "generativelanguage.googleapis.com") {
 		return ProviderGemini
+	}
+	if p == "" && strings.TrimSpace(os.Getenv("KRONK_ENDPOINT")) != "" {
+		return ProviderKronk
 	}
 	return ProviderJev
 }
 
+// effectiveModel retorna o modelo de avaliação semântica em uso para o provedor configurado.
+func (c *Client) effectiveModel() string {
+	model := strings.TrimSpace(c.cfg.Model)
+	if model != "" {
+		return model
+	}
+	switch c.effectiveProvider() {
+	case ProviderGemini:
+		return DefaultGeminiModel
+	case ProviderKronk:
+		return DefaultKronkModel
+	default:
+		return ""
+	}
+}
+
 // effectiveEndpoint retorna a URL de destino da requisição semântica.
 func (c *Client) effectiveEndpoint() string {
-	if c.effectiveProvider() == ProviderGemini {
+	switch c.effectiveProvider() {
+	case ProviderGemini:
 		if strings.TrimSpace(c.cfg.Endpoint) != "" {
 			return strings.TrimSpace(c.cfg.Endpoint)
 		}
-		model := strings.TrimSpace(c.cfg.Model)
-		if model == "" {
-			model = DefaultGeminiModel
+		return fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", c.effectiveModel())
+	case ProviderKronk:
+		if strings.TrimSpace(c.cfg.Endpoint) != "" {
+			return strings.TrimSpace(c.cfg.Endpoint)
 		}
-		return fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", model)
+		if envEndpoint := strings.TrimSpace(os.Getenv("KRONK_ENDPOINT")); envEndpoint != "" {
+			return envEndpoint
+		}
+		return DefaultKronkEndpoint
+	default:
+		return c.cfg.Endpoint
 	}
-	return c.cfg.Endpoint
 }
 
 // IsConfigured verifica se o cliente possui endpoint e credenciais configuradas.
 func (c *Client) IsConfigured() bool {
-	if c.effectiveProvider() == ProviderGemini {
+	switch c.effectiveProvider() {
+	case ProviderGemini:
 		return strings.TrimSpace(c.cfg.APIKey) != ""
+	case ProviderKronk:
+		return true
+	default:
+		return strings.TrimSpace(c.cfg.Endpoint) != "" && strings.TrimSpace(c.cfg.APIKey) != ""
 	}
-	return strings.TrimSpace(c.cfg.Endpoint) != "" && strings.TrimSpace(c.cfg.APIKey) != ""
 }
 
 // CheckAvailable verifica a disponibilidade e saúde da conexão com o sensor semântico.
@@ -192,6 +225,36 @@ func (c *Client) doPost(ctx context.Context, req EvalRequest) ([]byte, int64, er
 			},
 		}
 		payloadBytes, err = json.Marshal(geminiPayload)
+	} else if c.effectiveProvider() == ProviderKronk {
+		question := map[string]any{
+			"type":         req.Mode,
+			"instructions": req.Question,
+		}
+		switch req.Mode {
+		case "choice":
+			question["criteria"] = strings.Join(req.Choices, ", ")
+		case "score":
+			maxSteps := int(req.MaxScore)
+			if maxSteps < 2 {
+				maxSteps = 9
+			}
+			if maxSteps > 9 {
+				maxSteps = 9
+			}
+			levels := make([]string, 0, maxSteps+1)
+			for i := 0; i <= maxSteps; i++ {
+				levels = append(levels, fmt.Sprintf("%d", i))
+			}
+			question["criteria"] = levels
+		}
+		kronkPayload := map[string]any{
+			"model": c.effectiveModel(),
+			"state": req.State,
+			"questions": map[string]any{
+				"eval": question,
+			},
+		}
+		payloadBytes, err = json.Marshal(kronkPayload)
 	} else {
 		payloadBytes, err = json.Marshal(req)
 	}
@@ -266,6 +329,10 @@ func (c *Client) EvalNoul(ctx context.Context, req EvalRequest) (*NoulDecision, 
 		return nil, err
 	}
 
+	if c.effectiveProvider() == ProviderKronk {
+		return c.evalKronkNoul(body, latencyMs, req)
+	}
+
 	if c.effectiveProvider() == ProviderGemini {
 		parsed, err := ParseGeminiResponse(body)
 		if err != nil {
@@ -302,6 +369,10 @@ func (c *Client) EvalChoice(ctx context.Context, req EvalRequest) (*ChoiceDecisi
 	body, latencyMs, err := c.doPost(ctx, req)
 	if err != nil {
 		return nil, err
+	}
+
+	if c.effectiveProvider() == ProviderKronk {
+		return c.evalKronkChoice(body, latencyMs, req)
 	}
 
 	if c.effectiveProvider() == ProviderGemini {
@@ -357,6 +428,10 @@ func (c *Client) EvalScore(ctx context.Context, req EvalRequest) (*ScoreDecision
 	body, latencyMs, err := c.doPost(ctx, req)
 	if err != nil {
 		return nil, err
+	}
+
+	if c.effectiveProvider() == ProviderKronk {
+		return c.evalKronkScore(body, latencyMs, req)
 	}
 
 	if c.effectiveProvider() == ProviderGemini {
@@ -480,4 +555,122 @@ func ParseScoreResponse(data []byte) (*ScoreDecision, error) {
 	}
 
 	return &decision, nil
+}
+
+type kronkAnswer struct {
+	Type       string  `json:"type"`
+	Noul       float64 `json:"noul"`
+	Choice     string  `json:"choice"`
+	Score      float64 `json:"score"`
+	Confidence float64 `json:"confidence"`
+	Reason     string  `json:"reason"`
+}
+
+type kronkResponse struct {
+	Model   string                 `json:"model"`
+	Answers map[string]kronkAnswer `json:"answers"`
+}
+
+func parseKronkAnswer(data []byte) (*kronkAnswer, error) {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) == 0 {
+		return nil, errors.New("empty response body")
+	}
+
+	var resp kronkResponse
+	if err := json.Unmarshal(trimmed, &resp); err != nil {
+		return nil, fmt.Errorf("kronk response json invalid: %w", err)
+	}
+
+	ans, ok := resp.Answers["eval"]
+	if !ok {
+		return nil, errors.New("kronk response missing answers.eval")
+	}
+	return &ans, nil
+}
+
+func (c *Client) evalKronkNoul(body []byte, latencyMs int64, req EvalRequest) (*NoulDecision, error) {
+	ans, err := parseKronkAnswer(body)
+	if err != nil {
+		return nil, sanitizeErr(err, c.cfg.APIKey)
+	}
+
+	confidence := ans.Confidence
+	if confidence == 0 {
+		confidence = ans.Noul
+	}
+
+	decision := &NoulDecision{
+		Decision:   ans.Noul >= 0.5,
+		Confidence: confidence,
+		Reason:     ans.Reason,
+		LatencyMs:  latencyMs,
+	}
+
+	if decision.Confidence < req.Threshold {
+		return nil, ErrInsufficientConfidence
+	}
+
+	return decision, nil
+}
+
+func (c *Client) evalKronkChoice(body []byte, latencyMs int64, req EvalRequest) (*ChoiceDecision, error) {
+	ans, err := parseKronkAnswer(body)
+	if err != nil {
+		return nil, sanitizeErr(err, c.cfg.APIKey)
+	}
+
+	decision := &ChoiceDecision{
+		Selected:   ans.Choice,
+		Confidence: ans.Confidence,
+		Reason:     ans.Reason,
+		LatencyMs:  latencyMs,
+	}
+
+	selected := strings.TrimSpace(decision.Selected)
+	if selected == "" {
+		return nil, ErrInvalidChoice
+	}
+
+	allowed := false
+	for _, ch := range req.Choices {
+		trimmedChoice := strings.TrimSpace(ch)
+		if trimmedChoice != "" && (selected == trimmedChoice || strings.EqualFold(selected, trimmedChoice)) {
+			allowed = true
+			break
+		}
+	}
+	if !allowed {
+		return nil, ErrInvalidChoice
+	}
+
+	if decision.Confidence < req.Threshold {
+		return nil, ErrInsufficientConfidence
+	}
+
+	return decision, nil
+}
+
+func (c *Client) evalKronkScore(body []byte, latencyMs int64, req EvalRequest) (*ScoreDecision, error) {
+	ans, err := parseKronkAnswer(body)
+	if err != nil {
+		return nil, sanitizeErr(err, c.cfg.APIKey)
+	}
+
+	decision := &ScoreDecision{
+		Score:     ans.Score,
+		MaxScore:  req.MaxScore,
+		Reason:    ans.Reason,
+		LatencyMs: latencyMs,
+	}
+
+	if decision.MaxScore <= 0 || decision.Score < 0 || decision.Score > decision.MaxScore {
+		return nil, ErrInvalidScore
+	}
+
+	if (decision.Score / decision.MaxScore) < req.Threshold {
+		return nil, ErrInsufficientConfidence
+	}
+
+	return decision, nil
 }
