@@ -3,6 +3,7 @@ package pr
 import (
 	"context"
 	"errors"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -202,4 +203,44 @@ func TestCollectError(t *testing.T) {
 	if err == nil {
 		t.Fatalf("Collect() deveria retornar erro quando Runner falha, obteve nil (report=%+v)", report)
 	}
+}
+
+func TestDefaultCmdRunnerIgnoresStderrOnSuccess(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("teste requer sh POSIX")
+	}
+
+	t.Run("ignora stderr em comando bem-sucedido", func(t *testing.T) {
+		out, err := defaultCmdRunner(
+			context.Background(),
+			"",
+			"sh",
+			"-c",
+			`printf "hint: warning on stderr\n" >&2; printf "{\"number\":21}\n"`,
+		)
+		if err != nil {
+			t.Fatalf("defaultCmdRunner() retornou erro inesperado: %v", err)
+		}
+		got := strings.TrimSpace(string(out))
+		want := `{"number":21}`
+		if got != want {
+			t.Errorf("defaultCmdRunner() stdout = %q, esperado %q", got, want)
+		}
+	})
+
+	t.Run("inclui stderr no erro quando comando falha", func(t *testing.T) {
+		_, err := defaultCmdRunner(
+			context.Background(),
+			"",
+			"sh",
+			"-c",
+			`printf "auth required\n" >&2; exit 1`,
+		)
+		if err == nil {
+			t.Fatalf("defaultCmdRunner() deveria retornar erro quando comando falha, obteve nil")
+		}
+		if !strings.Contains(err.Error(), "auth required") {
+			t.Errorf("erro = %q, esperado conter %q", err.Error(), "auth required")
+		}
+	})
 }

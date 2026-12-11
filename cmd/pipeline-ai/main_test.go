@@ -37,7 +37,7 @@ func TestCLIRouting(t *testing.T) {
 			name:       "comando version",
 			args:       []string{"version"},
 			wantExit:   0,
-			wantStdout: "pipeline-ai v0.14.0",
+			wantStdout: "pipeline-ai v0.14.1",
 		},
 		{
 			name:       "comando desconhecido",
