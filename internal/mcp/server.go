@@ -552,8 +552,8 @@ func (s *Server) handleToolsList(req *Request, out io.Writer) {
 					},
 					"provider": map[string]any{
 						"type":        "string",
-						"description": "Provider semântico ('jev' ou 'gemini', padrão inferido ou 'jev')",
-						"enum":        []string{"jev", "gemini"},
+						"description": "Provider semântico ('jev', 'gemini' ou 'kronk', padrão inferido ou 'jev')",
+						"enum":        []string{"jev", "gemini", "kronk"},
 					},
 					"model": map[string]any{
 						"type":        "string",
@@ -1414,12 +1414,19 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 		}
 
 		model := strings.TrimSpace(rawModel)
-		if model == "" && (provider == semantic.ProviderGemini || strings.Contains(strings.TrimSpace(fmt.Sprint(params.Arguments["endpoint"])), "generativelanguage.googleapis.com")) {
-			model = semantic.DefaultGeminiModel
+		if model == "" {
+			if provider == semantic.ProviderGemini || strings.Contains(strings.TrimSpace(fmt.Sprint(params.Arguments["endpoint"])), semantic.GeminiEndpointHost) {
+				model = semantic.DefaultGeminiModel
+			} else if provider == semantic.ProviderKronk {
+				model = strings.TrimSpace(os.Getenv(semantic.EnvKronkModel))
+				if model == "" {
+					model = semantic.DefaultKronkModel
+				}
+			}
 		}
 
 		thinkingLevel := strings.ToLower(strings.TrimSpace(rawThinkingLevel))
-		if thinkingLevel == "" && (provider == semantic.ProviderGemini || strings.Contains(strings.TrimSpace(fmt.Sprint(params.Arguments["endpoint"])), "generativelanguage.googleapis.com")) {
+		if thinkingLevel == "" && (provider == semantic.ProviderGemini || strings.Contains(strings.TrimSpace(fmt.Sprint(params.Arguments["endpoint"])), semantic.GeminiEndpointHost)) {
 			thinkingLevel = semantic.DefaultGeminiThinkingLevel
 		}
 
@@ -1427,16 +1434,31 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 		if rawEndpoint, ok := params.Arguments["endpoint"].(string); ok && strings.TrimSpace(rawEndpoint) != "" {
 			endpoint = strings.TrimSpace(rawEndpoint)
 		} else {
-			endpoint = strings.TrimSpace(os.Getenv("PIPELINE_SEMANTIC_ENDPOINT"))
+			endpoint = strings.TrimSpace(os.Getenv(semantic.EnvSemanticEndpoint))
 			if endpoint == "" {
 				if provider == semantic.ProviderGemini {
 					gemModel := model
 					if gemModel == "" {
 						gemModel = semantic.DefaultGeminiModel
 					}
-					endpoint = fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", gemModel)
+					endpoint = fmt.Sprintf(semantic.GeminiGenerateContentEndpointFormat, gemModel)
+				} else if provider == semantic.ProviderKronk {
+					endpoint = strings.TrimSpace(os.Getenv(semantic.EnvKronkEndpoint))
+					if endpoint == "" {
+						endpoint = semantic.DefaultKronkEndpoint
+					}
 				} else {
-					endpoint = strings.TrimSpace(os.Getenv("JEV_ENDPOINT"))
+					endpoint = strings.TrimSpace(os.Getenv(semantic.EnvJevEndpoint))
+				}
+			}
+		}
+		if endpoint == "" && provider == "" && strings.TrimSpace(os.Getenv(semantic.EnvKronkEndpoint)) != "" {
+			provider = semantic.ProviderKronk
+			endpoint = strings.TrimSpace(os.Getenv(semantic.EnvKronkEndpoint))
+			if model == "" {
+				model = strings.TrimSpace(os.Getenv(semantic.EnvKronkModel))
+				if model == "" {
+					model = semantic.DefaultKronkModel
 				}
 			}
 		}
@@ -1447,7 +1469,9 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 		} else {
 			apiKey = strings.TrimSpace(os.Getenv("PIPELINE_SEMANTIC_API_KEY"))
 			if apiKey == "" {
-				if provider == semantic.ProviderGemini || strings.Contains(endpoint, "generativelanguage.googleapis.com") {
+				if provider == semantic.ProviderKronk {
+					apiKey = strings.TrimSpace(os.Getenv(semantic.EnvKronkAPIKey))
+				} else if provider == semantic.ProviderGemini || strings.Contains(endpoint, semantic.GeminiEndpointHost) {
 					apiKey = strings.TrimSpace(os.Getenv("GEMINI_API_KEY"))
 					if apiKey == "" {
 						apiKey = strings.TrimSpace(os.Getenv("JEV_API_KEY"))
@@ -1461,7 +1485,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 			}
 		}
 
-		if endpoint == "" || apiKey == "" {
+		if endpoint == "" || (apiKey == "" && provider != semantic.ProviderKronk) {
 			s.sendResult(out, req.ID, ToolResult{
 				Content: []ToolContent{
 					{

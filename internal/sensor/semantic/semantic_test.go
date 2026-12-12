@@ -1286,3 +1286,223 @@ func TestGeminiProvider_EvalModesAndSecurity(t *testing.T) {
 		})
 	})
 }
+
+func TestKronkProvider_EvalModes(t *testing.T) {
+	t.Run("Modo noul sem APIKey obrigatória", func(t *testing.T) {
+		var capturedReq *http.Request
+		var capturedBody []byte
+
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			capturedReq = r
+			bodyBytes, _ := io.ReadAll(r.Body)
+			capturedBody = bodyBytes
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"model":"chaoliangUNSW/Jev-Style-0.8B-Decision-v3-Q8_0","answers":{"eval":{"type":"noul","noul":0.91}}}`))
+		}))
+		defer srv.Close()
+
+		client := semantic.NewClient(semantic.ClientConfig{
+			Provider: semantic.ProviderKronk,
+			Endpoint: srv.URL,
+			APIKey:   "",
+			Timeout:  2 * time.Second,
+		})
+
+		if !client.IsConfigured() {
+			t.Fatal("IsConfigured() = false para ProviderKronk sem APIKey, esperado true")
+		}
+
+		dec, err := client.EvalNoul(context.Background(), semantic.EvalRequest{
+			State:     "func ok() {}",
+			Question:  "isValid?",
+			Threshold: 0.8,
+		})
+		if err != nil {
+			t.Fatalf("EvalNoul retornou erro inesperado: %v", err)
+		}
+
+		if capturedReq.Method != http.MethodPost {
+			t.Errorf("Método HTTP = %q, esperado %q", capturedReq.Method, http.MethodPost)
+		}
+		if auth := capturedReq.Header.Get("Authorization"); auth != "" {
+			t.Errorf("Header Authorization deveria estar vazio quando APIKey == \"\", obteve %q", auth)
+		}
+
+		var payload map[string]any
+		if err := json.Unmarshal(capturedBody, &payload); err != nil {
+			t.Fatalf("Body enviado não é JSON válido: %v", err)
+		}
+		if _, ok := payload["model"]; !ok {
+			t.Errorf("Payload enviado não contém campo 'model': %s", string(capturedBody))
+		}
+		if payload["state"] != "func ok() {}" {
+			t.Errorf("Payload 'state' = %v, esperado 'func ok() {}'", payload["state"])
+		}
+		questions, ok := payload["questions"].(map[string]any)
+		if !ok {
+			t.Fatalf("Payload não contém 'questions': %s", string(capturedBody))
+		}
+		evalQ, ok := questions["eval"].(map[string]any)
+		if !ok {
+			t.Fatalf("Payload não contém 'questions.eval': %s", string(capturedBody))
+		}
+		if evalQ["type"] != "noul" {
+			t.Errorf("questions.eval.type = %v, esperado 'noul'", evalQ["type"])
+		}
+
+		if !dec.Decision {
+			t.Errorf("Decision = %v, esperado true", dec.Decision)
+		}
+		if dec.Confidence != 0.91 {
+			t.Errorf("Confidence = %v, esperado 0.91", dec.Confidence)
+		}
+	})
+
+	t.Run("Modo choice com criteria e opções", func(t *testing.T) {
+		var capturedBody []byte
+
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			bodyBytes, _ := io.ReadAll(r.Body)
+			capturedBody = bodyBytes
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"model":"chaoliangUNSW/Jev-Style-0.8B-Decision-v3-Q8_0","answers":{"eval":{"type":"choice","choice":"refactor","confidence":0.88}}}`))
+		}))
+		defer srv.Close()
+
+		client := semantic.NewClient(semantic.ClientConfig{
+			Provider: semantic.ProviderKronk,
+			Endpoint: srv.URL,
+			Timeout:  2 * time.Second,
+		})
+
+		dec, err := client.EvalChoice(context.Background(), semantic.EvalRequest{
+			State:     "rename helper functions",
+			Question:  "Classify change type",
+			Threshold: 0.80,
+			Choices:   []string{"feature", "bugfix", "refactor"},
+		})
+		if err != nil {
+			t.Fatalf("EvalChoice retornou erro inesperado: %v", err)
+		}
+
+		var payload map[string]any
+		if err := json.Unmarshal(capturedBody, &payload); err != nil {
+			t.Fatalf("Body enviado não é JSON válido: %v", err)
+		}
+		questions, ok := payload["questions"].(map[string]any)
+		if !ok {
+			t.Fatalf("Payload não contém 'questions': %s", string(capturedBody))
+		}
+		evalQ, ok := questions["eval"].(map[string]any)
+		if !ok {
+			t.Fatalf("Payload não contém 'questions.eval': %s", string(capturedBody))
+		}
+		if evalQ["type"] != "choice" {
+			t.Errorf("questions.eval.type = %v, esperado 'choice'", evalQ["type"])
+		}
+		criteria, _ := evalQ["criteria"].(string)
+		for _, opt := range []string{"feature", "bugfix", "refactor"} {
+			if !strings.Contains(criteria, opt) {
+				t.Errorf("questions.eval.criteria = %q, esperava conter opção %q", criteria, opt)
+			}
+		}
+
+		if dec.Selected != "refactor" {
+			t.Errorf("Selected = %q, esperado 'refactor'", dec.Selected)
+		}
+		if dec.Confidence != 0.88 {
+			t.Errorf("Confidence = %v, esperado 0.88", dec.Confidence)
+		}
+	})
+
+	t.Run("Modo score", func(t *testing.T) {
+		var capturedBody []byte
+
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			bodyBytes, _ := io.ReadAll(r.Body)
+			capturedBody = bodyBytes
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"model":"chaoliangUNSW/Jev-Style-0.8B-Decision-v3-Q8_0","answers":{"eval":{"type":"score","score":8.5,"confidence":0.90}}}`))
+		}))
+		defer srv.Close()
+
+		client := semantic.NewClient(semantic.ClientConfig{
+			Provider: semantic.ProviderKronk,
+			Endpoint: srv.URL,
+			Timeout:  2 * time.Second,
+		})
+
+		dec, err := client.EvalScore(context.Background(), semantic.EvalRequest{
+			State:     "clean code with tests",
+			Question:  "Rate quality",
+			Threshold: 0.80,
+			MaxScore:  10.0,
+		})
+		if err != nil {
+			t.Fatalf("EvalScore retornou erro inesperado: %v", err)
+		}
+
+		var payload map[string]any
+		if err := json.Unmarshal(capturedBody, &payload); err != nil {
+			t.Fatalf("Body enviado não é JSON válido: %v", err)
+		}
+		questions, ok := payload["questions"].(map[string]any)
+		if !ok {
+			t.Fatalf("Payload não contém 'questions': %s", string(capturedBody))
+		}
+		evalQ, ok := questions["eval"].(map[string]any)
+		if !ok {
+			t.Fatalf("Payload não contém 'questions.eval': %s", string(capturedBody))
+		}
+		if evalQ["type"] != "score" {
+			t.Errorf("questions.eval.type = %v, esperado 'score'", evalQ["type"])
+		}
+
+		if dec.Score != 8.5 {
+			t.Errorf("Score = %v, esperado 8.5", dec.Score)
+		}
+		if dec.MaxScore != 10.0 {
+			t.Errorf("MaxScore = %v, esperado 10.0", dec.MaxScore)
+		}
+	})
+
+	t.Run("Header Authorization Bearer enviado apenas quando APIKey != vazio e nunca na URL", func(t *testing.T) {
+		apiKey := "kronk-secret-token-456"
+		var capturedReq *http.Request
+
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			capturedReq = r
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"model":"chaoliangUNSW/Jev-Style-0.8B-Decision-v3-Q8_0","answers":{"eval":{"type":"noul","noul":0.95}}}`))
+		}))
+		defer srv.Close()
+
+		client := semantic.NewClient(semantic.ClientConfig{
+			Provider: semantic.ProviderKronk,
+			Endpoint: srv.URL,
+			APIKey:   apiKey,
+			Timeout:  2 * time.Second,
+		})
+
+		_, err := client.EvalNoul(context.Background(), semantic.EvalRequest{
+			State:     "diff",
+			Question:  "ok?",
+			Threshold: 0.8,
+		})
+		if err != nil {
+			t.Fatalf("EvalNoul retornou erro inesperado: %v", err)
+		}
+
+		wantAuth := "Bearer " + apiKey
+		if got := capturedReq.Header.Get("Authorization"); got != wantAuth {
+			t.Errorf("Header Authorization = %q, esperado %q", got, wantAuth)
+		}
+		if strings.Contains(capturedReq.URL.String(), apiKey) {
+			t.Errorf("APIKey não deve aparecer na URL: %q", capturedReq.URL.String())
+		}
+	})
+}
