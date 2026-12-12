@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
+	"sort"
 	"strings"
 	"time"
 )
@@ -96,13 +98,18 @@ func (c *Client) effectiveEndpoint() string {
 		}
 		return fmt.Sprintf(GeminiGenerateContentEndpointFormat, c.effectiveModel())
 	case ProviderKronk:
-		if strings.TrimSpace(c.cfg.Endpoint) != "" {
-			return strings.TrimSpace(c.cfg.Endpoint)
+		ep := strings.TrimSpace(c.cfg.Endpoint)
+		if ep == "" {
+			ep = strings.TrimSpace(os.Getenv(EnvKronkEndpoint))
 		}
-		if envEndpoint := strings.TrimSpace(os.Getenv(EnvKronkEndpoint)); envEndpoint != "" {
-			return envEndpoint
+		if ep == "" {
+			return DefaultKronkEndpoint
 		}
-		return DefaultKronkEndpoint
+		if u, err := url.Parse(ep); err == nil && (u.Path == "" || u.Path == "/") {
+			u.Path = "/v1/decide"
+			return u.String()
+		}
+		return ep
 	default:
 		return c.cfg.Endpoint
 	}
@@ -355,6 +362,128 @@ func (c *Client) EvalNoul(ctx context.Context, req EvalRequest) (*NoulDecision, 
 	}
 
 	return decision, nil
+}
+
+type kronkQuestion struct {
+	Type         string `json:"type"`
+	Instructions string `json:"instructions"`
+}
+
+// EvalBatchNoul submete múltiplas perguntas booleanas (noul) sobre o mesmo estado.
+// Quando o provider é Kronk, envia todas as perguntas em uma única requisição HTTP.
+// Para Gemini e Jev, executa sequencialmente em ordem determinística de chaves.
+func (c *Client) EvalBatchNoul(ctx context.Context, state string, questions map[string]string, threshold float64) (map[string]*NoulDecision, error) {
+	if strings.TrimSpace(state) == "" || len(questions) == 0 || threshold < 0.0 || threshold > 1.0 {
+		return nil, ErrInvalidRequest
+	}
+
+	keys := make([]string, 0, len(questions))
+	for k := range questions {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+
+	if c.effectiveProvider() == ProviderKronk {
+		qMap := make(map[string]kronkQuestion, len(questions))
+		for _, k := range keys {
+			qMap[k] = kronkQuestion{
+				Type:         "noul",
+				Instructions: questions[k],
+			}
+		}
+		kronkPayload := map[string]any{
+			"model":     c.effectiveModel(),
+			"state":     state,
+			"questions": qMap,
+		}
+		payloadBytes, err := json.Marshal(kronkPayload)
+		if err != nil {
+			return nil, sanitizeErr(err, c.cfg.APIKey)
+		}
+
+		endpoint := c.effectiveEndpoint()
+		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payloadBytes))
+		if err != nil {
+			return nil, sanitizeErr(err, c.cfg.APIKey)
+		}
+		httpReq.Header.Set("Content-Type", "application/json")
+		if c.cfg.APIKey != "" {
+			httpReq.Header.Set("Authorization", "Bearer "+c.cfg.APIKey)
+		}
+
+		start := time.Now()
+		resp, err := c.httpClient.Do(httpReq)
+		if err != nil {
+			return nil, sanitizeErr(err, c.cfg.APIKey)
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode == http.StatusUnauthorized {
+			return nil, ErrUnauthorized
+		}
+		if resp.StatusCode >= http.StatusInternalServerError {
+			return nil, ErrServerFailure
+		}
+		if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+			return nil, sanitizeErr(fmt.Errorf("unexpected status code: %d", resp.StatusCode), c.cfg.APIKey)
+		}
+
+		maxLimit := c.cfg.MaxBodyBytes
+		if maxLimit <= 0 {
+			maxLimit = 10 * 1024 * 1024
+		}
+		body, err := io.ReadAll(io.LimitReader(resp.Body, maxLimit+1))
+		if err != nil {
+			return nil, sanitizeErr(err, c.cfg.APIKey)
+		}
+		if int64(len(body)) > maxLimit {
+			return nil, ErrResponseTooLarge
+		}
+		latencyMs := time.Since(start).Milliseconds()
+
+		trimmed := bytes.TrimSpace(body)
+		if len(trimmed) == 0 {
+			return nil, errors.New("empty response body")
+		}
+		var kronkResp kronkResponse
+		if err := json.Unmarshal(trimmed, &kronkResp); err != nil {
+			return nil, sanitizeErr(fmt.Errorf("kronk response json invalid: %w", err), c.cfg.APIKey)
+		}
+
+		results := make(map[string]*NoulDecision, len(keys))
+		for _, k := range keys {
+			ans, ok := kronkResp.Answers[k]
+			if !ok {
+				return nil, fmt.Errorf("kronk response missing answers.%s", k)
+			}
+			confidence := ans.Confidence
+			if confidence == 0 {
+				confidence = ans.Noul
+			}
+			results[k] = &NoulDecision{
+				Decision:   ans.Noul >= threshold,
+				Confidence: confidence,
+				Reason:     ans.Reason,
+				LatencyMs:  latencyMs,
+			}
+		}
+		return results, nil
+	}
+
+	results := make(map[string]*NoulDecision, len(keys))
+	for _, k := range keys {
+		dec, err := c.EvalNoul(ctx, EvalRequest{
+			Mode:      "noul",
+			State:     state,
+			Question:  questions[k],
+			Threshold: threshold,
+		})
+		if err != nil {
+			return nil, err
+		}
+		results[k] = dec
+	}
+	return results, nil
 }
 
 // EvalChoice submete uma requisição de avaliação de múltipla escolha ao sensor semântico.

@@ -431,6 +431,7 @@ func buildCLISchema() CLISchema {
 					{Name: "state", Type: "string", Default: "", Description: "Caminho de arquivo ou string de estado para avaliação"},
 					{Name: "question", Type: "string", Default: "", Description: "Pergunta ou critério semântico a ser avaliado"},
 					{Name: "preset", Type: "string", Default: "", Description: "Preset semântico calibrado (ex: yagni, minimalism, ponytail)"},
+					{Name: "presets", Type: "string", Default: "", Description: "Lista de presets semânticos separados por vírgula para avaliação em lote (ex: yagni,minimalism)"},
 					{Name: "threshold", Type: "float64", Default: 0.8, Description: "Score mínimo de confiança requerido (0.0 a 1.0)"},
 					{Name: "mode", Type: "string", Default: "noul", Description: "Modo de avaliação", Enum: []string{"noul", "choice", "score"}},
 					{Name: "choices", Type: "string", Default: "", Description: "Opções separadas por vírgula para -mode choice"},
