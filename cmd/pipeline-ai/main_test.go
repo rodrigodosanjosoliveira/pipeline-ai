@@ -2969,3 +2969,58 @@ func TestCLIQueue(t *testing.T) {
 		}
 	})
 }
+
+func TestCLIEvalPresetsBatch(t *testing.T) {
+	t.Run("eval -presets yagni,minimalism com provider kronk", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/v1/decide" {
+				t.Errorf("esperava path /v1/decide, recebeu %q", r.URL.Path)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"model":"chaoliangUNSW/Jev-Style-0.8B-Decision-v3-Q8_0","answers":{"yagni":{"type":"noul","noul":0.92},"minimalism":{"type":"noul","noul":0.85}}}`))
+		}))
+		defer srv.Close()
+
+		var stdout, stderr bytes.Buffer
+		exitCode := run([]string{
+			"eval",
+			"-provider", "kronk",
+			"-endpoint", srv.URL,
+			"-presets", "yagni,minimalism",
+			"-state", "cache simples em mapa",
+			"-json",
+		}, &stdout, &stderr)
+		if exitCode != 0 {
+			t.Fatalf("run(eval -presets) exitCode = %d, esperado 0; stdout:\n%s\nstderr:\n%s", exitCode, stdout.String(), stderr.String())
+		}
+
+		var out struct {
+			Approved bool                       `json:"approved"`
+			Results  map[string]json.RawMessage `json:"results"`
+		}
+		if err := json.Unmarshal(stdout.Bytes(), &out); err != nil {
+			t.Fatalf("stdout de eval -presets -json não é JSON válido: %v\n%s", err, stdout.String())
+		}
+		if !out.Approved {
+			t.Errorf("approved = false, esperado true; stdout:\n%s", stdout.String())
+		}
+		if _, ok := out.Results["yagni"]; !ok {
+			t.Errorf("results não contém 'yagni': %s", stdout.String())
+		}
+		if _, ok := out.Results["minimalism"]; !ok {
+			t.Errorf("results não contém 'minimalism': %s", stdout.String())
+		}
+	})
+
+	t.Run("schema eval lista a flag presets", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		exitCode := run([]string{"schema", "eval"}, &stdout, &stderr)
+		if exitCode != 0 {
+			t.Fatalf("run(schema eval) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+		}
+		if !strings.Contains(stdout.String(), `"presets"`) {
+			t.Errorf("schema eval não lista a flag \"presets\":\n%s", stdout.String())
+		}
+	})
+}

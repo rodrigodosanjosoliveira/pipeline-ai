@@ -1436,18 +1436,19 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 		} else {
 			endpoint = strings.TrimSpace(os.Getenv(semantic.EnvSemanticEndpoint))
 			if endpoint == "" {
-				if provider == semantic.ProviderGemini {
+				switch provider {
+				case semantic.ProviderGemini:
 					gemModel := model
 					if gemModel == "" {
 						gemModel = semantic.DefaultGeminiModel
 					}
 					endpoint = fmt.Sprintf(semantic.GeminiGenerateContentEndpointFormat, gemModel)
-				} else if provider == semantic.ProviderKronk {
+				case semantic.ProviderKronk:
 					endpoint = strings.TrimSpace(os.Getenv(semantic.EnvKronkEndpoint))
 					if endpoint == "" {
 						endpoint = semantic.DefaultKronkEndpoint
 					}
-				} else {
+				default:
 					endpoint = strings.TrimSpace(os.Getenv(semantic.EnvJevEndpoint))
 				}
 			}

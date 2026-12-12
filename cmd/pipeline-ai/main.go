@@ -1648,6 +1648,7 @@ func runEval(args []string, stdin io.Reader, agentMode bool, stdout, stderr io.W
 	stateFlag := fs.String("state", "", "caminho de arquivo ou string de estado para avaliação")
 	questionFlag := fs.String("question", "", "pergunta ou critério semântico a ser avaliado")
 	presetFlag := fs.String("preset", "", "preset semântico calibrado (ex: yagni, minimalism, ponytail)")
+	presetsFlag := fs.String("presets", "", "lista de presets semânticos separados por vírgula para avaliação em lote (ex: yagni,minimalism)")
 	thresholdFlag := fs.Float64("threshold", 0.8, "score mínimo de confiança requerido (0.0 a 1.0)")
 	modeFlag := fs.String("mode", "noul", "modo de avaliação: noul, choice ou score")
 	choicesFlag := fs.String("choices", "", "opções separadas por vírgula para -mode choice")
@@ -1686,6 +1687,33 @@ func runEval(args []string, stdin io.Reader, agentMode bool, stdout, stderr io.W
 			} else {
 				fmt.Fprintf(stderr, "eval: preset inválido %q: %v\n", *presetFlag, err)
 			}
+			return 1
+		}
+	}
+
+	var batchQuestions map[string]string
+	if strings.TrimSpace(*presetsFlag) != "" {
+		batchQuestions = make(map[string]string)
+		for _, part := range strings.Split(*presetsFlag, ",") {
+			name := strings.TrimSpace(part)
+			if name == "" {
+				continue
+			}
+			_, q, err := semantic.ResolvePreset(name)
+			if err != nil {
+				if isJSON {
+					res := map[string]any{"error": fmt.Sprintf("preset inválido %q: %v", name, err)}
+					data, _ := json.MarshalIndent(res, "", "  ")
+					fmt.Fprintln(stdout, string(data))
+				} else {
+					fmt.Fprintf(stderr, "eval: preset inválido %q: %v\n", name, err)
+				}
+				return 1
+			}
+			batchQuestions[name] = q
+		}
+		if len(batchQuestions) == 0 {
+			fmt.Fprintln(stderr, "eval: -presets deve conter ao menos um preset válido")
 			return 1
 		}
 	}
@@ -1743,8 +1771,8 @@ func runEval(args []string, stdin io.Reader, agentMode bool, stdout, stderr io.W
 	if question == "" && presetQuestion != "" {
 		question = presetQuestion
 	}
-	if strings.TrimSpace(stateContent) == "" || question == "" {
-		fmt.Fprintln(stderr, "eval: os parâmetros -state e -question (ou -preset) são obrigatórios. Uso: pipeline-ai eval -state <string|arquivo> -question <pergunta> [opções]")
+	if strings.TrimSpace(stateContent) == "" || (question == "" && len(batchQuestions) == 0) {
+		fmt.Fprintln(stderr, "eval: os parâmetros -state e -question (ou -preset/-presets) são obrigatórios. Uso: pipeline-ai eval -state <string|arquivo> -question <pergunta> [opções]")
 		return 1
 	}
 
@@ -1811,18 +1839,19 @@ func runEval(args []string, stdin io.Reader, agentMode bool, stdout, stderr io.W
 		endpoint = strings.TrimSpace(os.Getenv(semantic.EnvSemanticEndpoint))
 	}
 	if endpoint == "" {
-		if provider == semantic.ProviderGemini {
+		switch provider {
+		case semantic.ProviderGemini:
 			gemModel := model
 			if gemModel == "" {
 				gemModel = semantic.DefaultGeminiModel
 			}
 			endpoint = fmt.Sprintf(semantic.GeminiGenerateContentEndpointFormat, gemModel)
-		} else if provider == semantic.ProviderKronk {
+		case semantic.ProviderKronk:
 			endpoint = strings.TrimSpace(os.Getenv(semantic.EnvKronkEndpoint))
 			if endpoint == "" {
 				endpoint = semantic.DefaultKronkEndpoint
 			}
-		} else {
+		default:
 			endpoint = strings.TrimSpace(os.Getenv(semantic.EnvJevEndpoint))
 		}
 	}
@@ -1938,6 +1967,87 @@ func runEval(args []string, stdin io.Reader, agentMode bool, stdout, stderr io.W
 		activeDelID = del.DeliveryID
 	}
 
+	secrets := []string{apiKey, os.Getenv("JEV_API_KEY"), os.Getenv("PIPELINE_SEMANTIC_API_KEY"), os.Getenv("GEMINI_API_KEY")}
+
+	if len(batchQuestions) > 0 {
+		start := time.Now()
+		batchRes, batchErr := client.EvalBatchNoul(ctx, stateContent, batchQuestions, *thresholdFlag)
+		elapsed := time.Since(start)
+
+		if batchErr != nil {
+			sanitizedMsg := redactSecrets(batchErr.Error(), secrets...)
+			if isJSON {
+				res := map[string]any{"error": sanitizedMsg}
+				data, _ := json.MarshalIndent(res, "", "  ")
+				fmt.Fprintln(stdout, string(data))
+			} else {
+				fmt.Fprintf(stderr, "eval: erro na avaliação semântica em lote: %s\n", sanitizedMsg)
+			}
+			return 1
+		}
+
+		keys := make([]string, 0, len(batchRes))
+		for k := range batchRes {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+
+		approved := true
+		for _, k := range keys {
+			dec := batchRes[k]
+			ok := dec != nil && dec.Decision
+			if !ok {
+				approved = false
+			}
+			conf := 0.0
+			if dec != nil {
+				conf = dec.Confidence
+			}
+			_ = metrics.RecordSemanticEvalWithProvider(*dirFlag, activeDelID, "noul:"+k, provider, model, elapsed, ok, conf)
+		}
+
+		if isJSON {
+			out := map[string]any{
+				"approved": approved,
+				"provider": provider,
+				"model":    model,
+				"results":  batchRes,
+			}
+			data, err := json.MarshalIndent(out, "", "  ")
+			if err != nil {
+				fmt.Fprintf(stderr, "eval: erro ao serializar saída JSON: %v\n", err)
+				return 1
+			}
+			fmt.Fprintln(stdout, string(data))
+			if !approved {
+				return 1
+			}
+			return 0
+		}
+
+		for _, k := range keys {
+			dec := batchRes[k]
+			status := "REPROVADO"
+			conf := 0.0
+			if dec != nil {
+				if dec.Decision {
+					status = "APROVADO"
+				}
+				conf = dec.Confidence
+			}
+			fmt.Fprintf(stdout, "- %s: %s (confiança: %.2f)\n", k, status, conf)
+		}
+		verdict := "APROVADO"
+		if !approved {
+			verdict = "REPROVADO"
+		}
+		fmt.Fprintf(stdout, "Veredito: %s\n", verdict)
+		if !approved {
+			return 1
+		}
+		return 0
+	}
+
 	start := time.Now()
 	var resultObj any
 	var conf float64
@@ -1971,8 +2081,6 @@ func runEval(args []string, stdin io.Reader, agentMode bool, stdout, stderr io.W
 	}
 
 	_ = metrics.RecordSemanticEvalWithProvider(*dirFlag, activeDelID, mode, provider, model, time.Since(start), evalErr == nil, conf)
-
-	secrets := []string{apiKey, os.Getenv("JEV_API_KEY"), os.Getenv("PIPELINE_SEMANTIC_API_KEY"), os.Getenv("GEMINI_API_KEY")}
 
 	if evalErr != nil {
 		sanitizedMsg := redactSecrets(evalErr.Error(), secrets...)

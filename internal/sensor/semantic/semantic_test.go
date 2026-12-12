@@ -1506,3 +1506,63 @@ func TestKronkProvider_EvalModes(t *testing.T) {
 		}
 	})
 }
+
+func TestEvalBatchNoul_KronkSingleRequest(t *testing.T) {
+	var requestCount int
+	var capturedBody []byte
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requestCount++
+		bodyBytes, _ := io.ReadAll(r.Body)
+		capturedBody = bodyBytes
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"model":"chaoliangUNSW/Jev-Style-0.8B-Decision-v3-Q8_0","answers":{"yagni":{"type":"noul","noul":0.92},"minimalism":{"type":"noul","noul":0.85}}}`))
+	}))
+	defer srv.Close()
+
+	client := semantic.NewClient(semantic.ClientConfig{
+		Provider: semantic.ProviderKronk,
+		Endpoint: srv.URL,
+		Timeout:  2 * time.Second,
+	})
+
+	questions := map[string]string{
+		"yagni":      "O código evita abstrações especulativas?",
+		"minimalism": "O código é simples e direto?",
+	}
+
+	res, err := client.EvalBatchNoul(context.Background(), "codigo simples", questions, 0.8)
+	if err != nil {
+		t.Fatalf("EvalBatchNoul retornou erro inesperado: %v", err)
+	}
+
+	if requestCount != 1 {
+		t.Errorf("requestCount = %d, esperado 1", requestCount)
+	}
+
+	var payload map[string]any
+	if err := json.Unmarshal(capturedBody, &payload); err != nil {
+		t.Fatalf("Body enviado não é JSON válido: %v", err)
+	}
+	qMap, ok := payload["questions"].(map[string]any)
+	if !ok {
+		t.Fatalf("Payload não contém 'questions': %s", string(capturedBody))
+	}
+	if _, ok := qMap["yagni"]; !ok {
+		t.Errorf("Payload não contém 'questions.yagni': %s", string(capturedBody))
+	}
+	if _, ok := qMap["minimalism"]; !ok {
+		t.Errorf("Payload não contém 'questions.minimalism': %s", string(capturedBody))
+	}
+
+	if len(res) != 2 {
+		t.Fatalf("len(res) = %d, esperado 2", len(res))
+	}
+	if res["yagni"] == nil || !res["yagni"].Decision {
+		t.Errorf("res[\"yagni\"].Decision = %+v, esperado true", res["yagni"])
+	}
+	if res["minimalism"] == nil || !res["minimalism"].Decision {
+		t.Errorf("res[\"minimalism\"].Decision = %+v, esperado true", res["minimalism"])
+	}
+}

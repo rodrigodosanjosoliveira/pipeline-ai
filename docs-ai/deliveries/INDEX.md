@@ -7,6 +7,7 @@ Ordem: mais recente primeiro.
 
 | ID | Task | Título | Tipo | Data | Status |
 |---|---|---|---|---|---|
+| DEL-062 | TASK-062 | Batch de Múltiplos Presets (-presets) em pipeline-ai eval e EvalBatchNoul | feat | 2026-12-12 | concluida |
 | DEL-061 | TASK-061 | Provider Nativo Kronk (/v1/decide) no Sensor Semântico, CLI e MCP | feat | 2026-12-11 | concluida |
 | DEL-060 | TASK-060 | Fix pr comments stderr isolation + Release v0.14.1 | fix | 2026-12-11 | concluida |
 | DEL-059 | TASK-059 | Release v0.14.0 — Triage Classifier, PR Resolver, Git Worktree, JSON Queue & Gemini 4 Neon | chore | 2026-12-10 | concluida |
