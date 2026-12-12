@@ -26,6 +26,27 @@ const (
 
 	// DefaultKronkModel é o modelo padrão para avaliações semânticas via Kronk.
 	DefaultKronkModel = "chaoliangUNSW/Jev-Style-0.8B-Decision-v3-Q8_0"
+
+	// GeminiEndpointHost é o host padrão da API do Google Gemini.
+	GeminiEndpointHost = "generativelanguage.googleapis.com"
+
+	// GeminiGenerateContentEndpointFormat é o template de URL para chamadas generateContent do Gemini.
+	GeminiGenerateContentEndpointFormat = "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent"
+
+	// EnvSemanticEndpoint é a variável de ambiente genérica de endpoint do sensor semântico.
+	EnvSemanticEndpoint = "PIPELINE_SEMANTIC_ENDPOINT"
+
+	// EnvJevEndpoint é a variável de ambiente de endpoint do servidor Jev.
+	EnvJevEndpoint = "JEV_ENDPOINT"
+
+	// EnvKronkEndpoint é a variável de ambiente de endpoint do servidor local Kronk.
+	EnvKronkEndpoint = "KRONK_ENDPOINT"
+
+	// EnvKronkModel é a variável de ambiente do modelo do servidor local Kronk.
+	EnvKronkModel = "KRONK_MODEL"
+
+	// EnvKronkAPIKey é a variável de ambiente de API key opcional do servidor local Kronk.
+	EnvKronkAPIKey = "KRONK_API_KEY"
 )
 
 var (

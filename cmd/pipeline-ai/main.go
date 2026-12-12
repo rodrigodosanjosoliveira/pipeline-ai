@@ -1791,10 +1791,10 @@ func runEval(args []string, stdin io.Reader, agentMode bool, stdout, stderr io.W
 
 	model := strings.TrimSpace(*modelFlag)
 	if model == "" {
-		if provider == semantic.ProviderGemini || strings.Contains(*endpointFlag, "generativelanguage.googleapis.com") {
+		if provider == semantic.ProviderGemini || strings.Contains(*endpointFlag, semantic.GeminiEndpointHost) {
 			model = semantic.DefaultGeminiModel
 		} else if provider == semantic.ProviderKronk {
-			model = strings.TrimSpace(os.Getenv("KRONK_MODEL"))
+			model = strings.TrimSpace(os.Getenv(semantic.EnvKronkModel))
 			if model == "" {
 				model = semantic.DefaultKronkModel
 			}
@@ -1802,13 +1802,13 @@ func runEval(args []string, stdin io.Reader, agentMode bool, stdout, stderr io.W
 	}
 
 	thinkingLevel := strings.ToLower(strings.TrimSpace(*thinkingLevelFlag))
-	if thinkingLevel == "" && (provider == semantic.ProviderGemini || strings.Contains(*endpointFlag, "generativelanguage.googleapis.com")) {
+	if thinkingLevel == "" && (provider == semantic.ProviderGemini || strings.Contains(*endpointFlag, semantic.GeminiEndpointHost)) {
 		thinkingLevel = semantic.DefaultGeminiThinkingLevel
 	}
 
 	endpoint := strings.TrimSpace(*endpointFlag)
 	if endpoint == "" {
-		endpoint = strings.TrimSpace(os.Getenv("PIPELINE_SEMANTIC_ENDPOINT"))
+		endpoint = strings.TrimSpace(os.Getenv(semantic.EnvSemanticEndpoint))
 	}
 	if endpoint == "" {
 		if provider == semantic.ProviderGemini {
@@ -1816,21 +1816,21 @@ func runEval(args []string, stdin io.Reader, agentMode bool, stdout, stderr io.W
 			if gemModel == "" {
 				gemModel = semantic.DefaultGeminiModel
 			}
-			endpoint = fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", gemModel)
+			endpoint = fmt.Sprintf(semantic.GeminiGenerateContentEndpointFormat, gemModel)
 		} else if provider == semantic.ProviderKronk {
-			endpoint = strings.TrimSpace(os.Getenv("KRONK_ENDPOINT"))
+			endpoint = strings.TrimSpace(os.Getenv(semantic.EnvKronkEndpoint))
 			if endpoint == "" {
 				endpoint = semantic.DefaultKronkEndpoint
 			}
 		} else {
-			endpoint = strings.TrimSpace(os.Getenv("JEV_ENDPOINT"))
+			endpoint = strings.TrimSpace(os.Getenv(semantic.EnvJevEndpoint))
 		}
 	}
-	if endpoint == "" && provider == "" && strings.TrimSpace(os.Getenv("KRONK_ENDPOINT")) != "" {
+	if endpoint == "" && provider == "" && strings.TrimSpace(os.Getenv(semantic.EnvKronkEndpoint)) != "" {
 		provider = semantic.ProviderKronk
-		endpoint = strings.TrimSpace(os.Getenv("KRONK_ENDPOINT"))
+		endpoint = strings.TrimSpace(os.Getenv(semantic.EnvKronkEndpoint))
 		if model == "" {
-			model = strings.TrimSpace(os.Getenv("KRONK_MODEL"))
+			model = strings.TrimSpace(os.Getenv(semantic.EnvKronkModel))
 			if model == "" {
 				model = semantic.DefaultKronkModel
 			}
@@ -1844,7 +1844,7 @@ func runEval(args []string, stdin io.Reader, agentMode bool, stdout, stderr io.W
 		if thinkingLevel == "" {
 			thinkingLevel = semantic.DefaultGeminiThinkingLevel
 		}
-		endpoint = fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", model)
+		endpoint = fmt.Sprintf(semantic.GeminiGenerateContentEndpointFormat, model)
 	}
 
 	apiKey := strings.TrimSpace(*apiKeyFlag)
@@ -1853,8 +1853,8 @@ func runEval(args []string, stdin io.Reader, agentMode bool, stdout, stderr io.W
 	}
 	if apiKey == "" {
 		if provider == semantic.ProviderKronk {
-			apiKey = strings.TrimSpace(os.Getenv("KRONK_API_KEY"))
-		} else if provider == semantic.ProviderGemini || strings.Contains(endpoint, "generativelanguage.googleapis.com") {
+			apiKey = strings.TrimSpace(os.Getenv(semantic.EnvKronkAPIKey))
+		} else if provider == semantic.ProviderGemini || strings.Contains(endpoint, semantic.GeminiEndpointHost) {
 			apiKey = strings.TrimSpace(os.Getenv("GEMINI_API_KEY"))
 			if apiKey == "" {
 				apiKey = strings.TrimSpace(os.Getenv("JEV_API_KEY"))

@@ -62,10 +62,10 @@ func (c *Client) effectiveProvider() string {
 	if p == ProviderKronk {
 		return ProviderKronk
 	}
-	if p == "" && strings.Contains(c.cfg.Endpoint, "generativelanguage.googleapis.com") {
+	if p == "" && strings.Contains(c.cfg.Endpoint, GeminiEndpointHost) {
 		return ProviderGemini
 	}
-	if p == "" && strings.TrimSpace(os.Getenv("KRONK_ENDPOINT")) != "" {
+	if p == "" && strings.TrimSpace(os.Getenv(EnvKronkEndpoint)) != "" {
 		return ProviderKronk
 	}
 	return ProviderJev
@@ -94,12 +94,12 @@ func (c *Client) effectiveEndpoint() string {
 		if strings.TrimSpace(c.cfg.Endpoint) != "" {
 			return strings.TrimSpace(c.cfg.Endpoint)
 		}
-		return fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", c.effectiveModel())
+		return fmt.Sprintf(GeminiGenerateContentEndpointFormat, c.effectiveModel())
 	case ProviderKronk:
 		if strings.TrimSpace(c.cfg.Endpoint) != "" {
 			return strings.TrimSpace(c.cfg.Endpoint)
 		}
-		if envEndpoint := strings.TrimSpace(os.Getenv("KRONK_ENDPOINT")); envEndpoint != "" {
+		if envEndpoint := strings.TrimSpace(os.Getenv(EnvKronkEndpoint)); envEndpoint != "" {
 			return envEndpoint
 		}
 		return DefaultKronkEndpoint
