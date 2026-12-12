@@ -162,6 +162,7 @@ func PlanInit(opts Options) (*PlanResult, error) {
 
 	addEntry("AGENTS.md")
 	addEntry("GEMINI.md")
+	addEntry("CLAUDE.md")
 
 	sort.Slice(entries, func(i, j int) bool {
 		return entries[i].Path < entries[j].Path
@@ -286,11 +287,14 @@ tool (
 		}
 	}
 
-	// 8. Gerar AGENTS.md e GEMINI.md interpolados
+	// 8. Gerar AGENTS.md, GEMINI.md e CLAUDE.md interpolados
 	if err := renderMarkdownDoc("templates/AGENTS.md.tmpl", filepath.Join(absTarget, "AGENTS.md"), opts); err != nil {
 		return err
 	}
 	if err := renderMarkdownDoc("templates/GEMINI.md.tmpl", filepath.Join(absTarget, "GEMINI.md"), opts); err != nil {
+		return err
+	}
+	if err := renderMarkdownDoc("templates/CLAUDE.md.tmpl", filepath.Join(absTarget, "CLAUDE.md"), opts); err != nil {
 		return err
 	}
 
