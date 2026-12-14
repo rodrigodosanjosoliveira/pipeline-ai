@@ -546,3 +546,47 @@ func TestPlanInitAndPlanSync_DryRunReadOnly(t *testing.T) {
 		}
 	})
 }
+
+func TestScaffoldGeneratesClaudeMD(t *testing.T) {
+	dir := t.TempDir()
+	opts := Options{
+		Name:      "test-claude-md",
+		Type:      "api",
+		Database:  "postgres",
+		Module:    "github.com/test/claude-md",
+		TargetDir: dir,
+		InitGit:   false,
+	}
+
+	plan, err := PlanInit(opts)
+	if err != nil {
+		t.Fatalf("PlanInit() retornou erro inesperado: %v", err)
+	}
+
+	var foundClaudeMD bool
+	for _, e := range plan.Entries {
+		if filepath.ToSlash(e.Path) == "CLAUDE.md" {
+			foundClaudeMD = true
+			if e.Action != "create" {
+				t.Errorf("entry CLAUDE.md tem Action = %q, esperado %q", e.Action, "create")
+			}
+			break
+		}
+	}
+	if !foundClaudeMD {
+		t.Errorf("CLAUDE.md não encontrado em plan.Entries de PlanInit")
+	}
+
+	if err := Scaffold(opts); err != nil {
+		t.Fatalf("Scaffold() retornou erro inesperado: %v", err)
+	}
+
+	claudePath := filepath.Join(dir, "CLAUDE.md")
+	data, err := os.ReadFile(claudePath)
+	if err != nil {
+		t.Fatalf("CLAUDE.md não foi criado em %s: %v", claudePath, err)
+	}
+	if !strings.Contains(string(data), "AGENTS.md") {
+		t.Errorf("CLAUDE.md não referencia AGENTS.md: %q", string(data))
+	}
+}
