@@ -2,7 +2,7 @@
 delivery_id: DEL-049
 task_code: TASK-049
 title: "7º Artigo Técnico (Dev.to): Guia Interativo Step-by-Step no GitHub Pages e infográfico"
-status: draft
+status: merged
 require_security: false
 require_migration: false
 require_performance: false

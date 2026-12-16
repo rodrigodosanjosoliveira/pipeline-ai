@@ -1869,3 +1869,85 @@ func TestMCPRoutingResourceWithNeonProfile(t *testing.T) {
 		t.Errorf("skills[\"pr-resolver\"] = %q, esperado %q", routing.Skills["pr-resolver"], "gemini-4-neon")
 	}
 }
+
+func TestMCPKronkAPIKeyRedaction(t *testing.T) {
+	const (
+		envKronkSecret = "kronk-mcp-secret-env-token"
+		overrideKey    = "other-override-key"
+	)
+
+	tests := []struct {
+		name     string
+		provider string
+	}{
+		{
+			name:     "SEC-03 provider kronk com api_key sobrescrito redige KRONK_API_KEY",
+			provider: "kronk",
+		},
+		{
+			name:     "SEC-03 provider gemini com api_key sobrescrito tambem redige KRONK_API_KEY",
+			provider: "gemini",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("KRONK_API_KEY", envKronkSecret)
+
+			closedSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+			closedURL := closedSrv.URL
+			closedSrv.Close()
+
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				http.Redirect(w, r, closedURL+"/mcp-upstream-error/"+envKronkSecret, http.StatusFound)
+			}))
+			defer srv.Close()
+
+			s := NewServer(t.TempDir())
+			callPayload := map[string]any{
+				"jsonrpc": "2.0",
+				"id":      401,
+				"method":  "tools/call",
+				"params": map[string]any{
+					"name": "pipeline_eval_semantic",
+					"arguments": map[string]any{
+						"provider": tt.provider,
+						"endpoint": srv.URL,
+						"api_key":  overrideKey,
+						"state":    "func ok() {}",
+						"question": "is valid?",
+					},
+				},
+			}
+			reqBytes, err := json.Marshal(callPayload)
+			if err != nil {
+				t.Fatalf("falha ao serializar payload MCP: %v", err)
+			}
+			res := runRPC(t, s, string(reqBytes))
+
+			result, ok := res["result"].(map[string]any)
+			if !ok {
+				t.Fatalf("result ausente na resposta MCP: %v", res)
+			}
+			if result["isError"] != true {
+				t.Fatalf("esperava isError=true para erro upstream, obteve: %v", result)
+			}
+			content, _ := result["content"].([]any)
+			if len(content) == 0 {
+				t.Fatalf("content vazio na resposta de erro MCP: %v", result)
+			}
+			first, _ := content[0].(map[string]any)
+			text, _ := first["text"].(string)
+
+			if strings.Contains(text, envKronkSecret) {
+				t.Errorf("SEC-03 violação: KRONK_API_KEY vazou no erro MCP:\n%s", text)
+			}
+			if strings.Contains(text, overrideKey) {
+				t.Errorf("SEC-03 violação: api_key sobrescrita vazou no erro MCP:\n%s", text)
+			}
+			if !strings.Contains(text, "[REDACTED]") {
+				t.Errorf("esperava marcador [REDACTED] no erro MCP sanitizado, obteve:\n%s", text)
+			}
+		})
+	}
+}

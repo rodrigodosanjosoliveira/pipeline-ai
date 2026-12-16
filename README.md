@@ -26,7 +26,7 @@ A ferramenta central é a CLI unificada **`pipeline-ai`**, compilada estaticamen
 | `pipeline-ai module` | Gerencia módulos opcionais (`list`, `enable`, `disable`, `-json`) dinamicamente no `.pipeline-ai.json` (D-25, D-40). |
 | `pipeline-ai doctor` | Diagnostica a integridade do ambiente local (Go 1.24+, git, gh, pre-push hook e `.pipeline-ai.json`). Suporta `--json` para automações e CI. |
 | `pipeline-ai debt` | Lista e audita o inventário determinístico de atalhos deliberados (`// shortcut: <limite> \| upgrade: <gatilho>`) no código Go (`-dir`, `-json`) (D-38). |
-| `pipeline-ai eval` | Submete avaliação semântica calibrada (System One / Jev) nos modos `noul`, `choice` e `score` ou via `-preset yagni` (D-34, D-35, D-38). |
+| `pipeline-ai eval` | Submete avaliação semântica calibrada (provedores `Jev`, `Gemini` e `Kronk`) nos modos `noul`, `choice` e `score`, via `-preset` ou em lote com `-presets` (D-34, D-35, D-38, D-41). |
 | `pipeline-ai version` | Exibe a versão instalada da CLI em formato texto ou estruturado (`-json`) (D-40). |
 | `pipeline-ai mcp` | Servidor MCP nativo (JSON-RPC 2.0 sobre stdio) expondo ferramentas de governança para Antigravity e IDEs. |
 
@@ -493,7 +493,7 @@ O `pipeline-ai` inclui um servidor compatível com a especificação **Model Con
 - **`pipeline_close_delivery`**: Encerra a delivery ativa no repositório.
 - **`pipeline_run_sensors`**: Executa sensores de qualidade (`fmt`, `vet`, `test` e opcionalmente `vuln` via `govulncheck ./...`) com saída estruturada, *Smart Test Filtering*, *Bounded Output* (`truncated`, `omitted_bytes`, `failed_tests`) e salvaguarda contra falsos positivos (`dir`, `max_output_bytes`, `verbose_output`, `include_vuln`).
 - **`pipeline_list_debt`**: Varre o diretório e retorna o inventário JSON de atalhos deliberados (`// shortcut: <limite> | upgrade: <gatilho>`) (`dir`).
-- **`pipeline_eval_semantic`**: Submete uma avaliação semântica calibrada (Jev ou nativo Gemini) nos modos `noul`, `choice` ou `score`, ou via `preset` (`yagni`, `minimalism`, `ponytail`) (`state`, `question`, `preset`, `mode`, `choices`, `max_score`, `threshold`, `provider`, `model`, `thinking_level`, `endpoint`, `api_key`, `timeout_seconds`) (D-34, D-35, D-41).
+- **`pipeline_eval_semantic`**: Submete uma avaliação semântica calibrada (Jev, Gemini ou Kronk) nos modos `noul`, `choice` ou `score`, ou via `preset` (`yagni`, `minimalism`, `ponytail`) (`state`, `question`, `preset`, `mode`, `choices`, `max_score`, `threshold`, `provider`, `model`, `thinking_level`, `endpoint`, `api_key`, `timeout_seconds`) (D-34, D-35, D-41).
 - **`pipeline_manage_modules`**: Gerencia módulos opcionais (`action`: list, enable, disable; `module`, `dir`).
 
 ---

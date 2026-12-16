@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -103,36 +104,122 @@ func TestCheckConfig(t *testing.T) {
 	}
 }
 
+func runGitHelper(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v falhou em %q: %v\n%s", args, dir, err, string(out))
+	}
+}
+
+func writeHookFile(t *testing.T, path string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nexit 0\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestCheckGit(t *testing.T) {
-	tmpDir := t.TempDir()
-
-	// Diretório sem .git
-	res := CheckGit(tmpDir)
-	if res.Status != StatusWarn && res.Status != StatusFail {
-		t.Errorf("CheckGit sem .git: status = %v, esperado aviso ou falha", res.Status)
+	tests := []struct {
+		name        string
+		subDir      string
+		setup       func(t *testing.T, repoDir string)
+		wantStatus  CheckStatus
+		msgContains string
+	}{
+		{
+			name:       "diretorio sem .git",
+			setup:      func(t *testing.T, repoDir string) {},
+			wantStatus: StatusWarn,
+		},
+		{
+			name: "repositorio git init sem pre-push",
+			setup: func(t *testing.T, repoDir string) {
+				runGitHelper(t, repoDir, "init")
+			},
+			wantStatus: StatusWarn,
+		},
+		{
+			name: "repositorio com .githooks/pre-push sem core.hooksPath configurado",
+			setup: func(t *testing.T, repoDir string) {
+				runGitHelper(t, repoDir, "init")
+				writeHookFile(t, filepath.Join(repoDir, ".githooks", "pre-push"))
+			},
+			wantStatus:  StatusWarn,
+			msgContains: "core.hooksPath",
+		},
+		{
+			name: "repositorio com .githooks/pre-push e core.hooksPath .githooks",
+			setup: func(t *testing.T, repoDir string) {
+				runGitHelper(t, repoDir, "init")
+				writeHookFile(t, filepath.Join(repoDir, ".githooks", "pre-push"))
+				runGitHelper(t, repoDir, "config", "core.hooksPath", ".githooks")
+			},
+			wantStatus: StatusPass,
+		},
+		{
+			name: "repositorio com .git/hooks/pre-push sem core.hooksPath",
+			setup: func(t *testing.T, repoDir string) {
+				runGitHelper(t, repoDir, "init")
+				writeHookFile(t, filepath.Join(repoDir, ".git", "hooks", "pre-push"))
+			},
+			wantStatus: StatusPass,
+		},
+		{
+			name: "repositorio com core.hooksPath custom-hooks existente",
+			setup: func(t *testing.T, repoDir string) {
+				runGitHelper(t, repoDir, "init")
+				writeHookFile(t, filepath.Join(repoDir, "custom-hooks", "pre-push"))
+				runGitHelper(t, repoDir, "config", "core.hooksPath", "custom-hooks")
+			},
+			wantStatus: StatusPass,
+		},
+		{
+			name: "repositorio com core.hooksPath custom-hooks sem pre-push",
+			setup: func(t *testing.T, repoDir string) {
+				runGitHelper(t, repoDir, "init")
+				if err := os.MkdirAll(filepath.Join(repoDir, "custom-hooks"), 0755); err != nil {
+					t.Fatal(err)
+				}
+				runGitHelper(t, repoDir, "config", "core.hooksPath", "custom-hooks")
+			},
+			wantStatus: StatusWarn,
+		},
+		{
+			name:   "SEC-DOC-01 diretorio com espacos e metacaracteres no nome com core.hooksPath .githooks",
+			subDir: "repo with spaces; echo injected",
+			setup: func(t *testing.T, repoDir string) {
+				runGitHelper(t, repoDir, "init")
+				writeHookFile(t, filepath.Join(repoDir, ".githooks", "pre-push"))
+				runGitHelper(t, repoDir, "config", "core.hooksPath", ".githooks")
+			},
+			wantStatus: StatusPass,
+		},
 	}
 
-	// Com .git e sem pre-push
-	gitDir := filepath.Join(tmpDir, ".git")
-	if err := os.MkdirAll(gitDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	res = CheckGit(tmpDir)
-	if res.Status != StatusWarn {
-		t.Errorf("CheckGit sem pre-push: status = %v, esperado StatusWarn", res.Status)
-	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repoDir := t.TempDir()
+			if tt.subDir != "" {
+				repoDir = filepath.Join(repoDir, tt.subDir)
+				if err := os.MkdirAll(repoDir, 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			tt.setup(t, repoDir)
 
-	// Com .githooks/pre-push
-	githooksDir := filepath.Join(tmpDir, ".githooks")
-	if err := os.MkdirAll(githooksDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(githooksDir, "pre-push"), []byte("#!/bin/sh\nexit 0\n"), 0755); err != nil {
-		t.Fatal(err)
-	}
-	res = CheckGit(tmpDir)
-	if res.Status != StatusPass {
-		t.Errorf("CheckGit com .githooks/pre-push: status = %v (msg: %s), esperado StatusPass", res.Status, res.Message)
+			res := CheckGit(repoDir)
+			if res.Status != tt.wantStatus {
+				t.Errorf("CheckGit(%q): status = %v (msg: %q), esperado %v", repoDir, res.Status, res.Message, tt.wantStatus)
+			}
+			if tt.msgContains != "" && !strings.Contains(res.Message, tt.msgContains) {
+				t.Errorf("CheckGit(%q): message = %q, esperava conter %q", repoDir, res.Message, tt.msgContains)
+			}
+		})
 	}
 }
 

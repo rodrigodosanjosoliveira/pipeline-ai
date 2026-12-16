@@ -1559,7 +1559,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 
 		_ = metrics.RecordSemanticEvalWithProvider(s.RootDir, activeDelID, mode, provider, model, time.Since(start), err == nil, conf)
 
-		secrets := []string{apiKey, os.Getenv("JEV_API_KEY"), os.Getenv("PIPELINE_SEMANTIC_API_KEY"), os.Getenv("GEMINI_API_KEY")}
+		secrets := []string{apiKey, os.Getenv("JEV_API_KEY"), os.Getenv("PIPELINE_SEMANTIC_API_KEY"), os.Getenv("GEMINI_API_KEY"), os.Getenv("KRONK_API_KEY")}
 
 		if err != nil {
 			sanitized := redactSecrets(err.Error(), secrets...)

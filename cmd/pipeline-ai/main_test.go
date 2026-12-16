@@ -3024,3 +3024,78 @@ func TestCLIEvalPresetsBatch(t *testing.T) {
 		}
 	})
 }
+
+func TestCLIEvalKronkAPIKeyRedaction(t *testing.T) {
+	const (
+		envKronkSecret = "kronk-super-secret-env-token"
+		overrideKey    = "other-override-key"
+	)
+
+	tests := []struct {
+		name      string
+		extraArgs []string
+	}{
+		{
+			name: "SEC-03 eval single json com -api-key sobrescrito redige KRONK_API_KEY",
+			extraArgs: []string{
+				"-provider", "kronk",
+				"-api-key", overrideKey,
+				"-state", "func ok() {}",
+				"-question", "is valid?",
+				"-json",
+			},
+		},
+		{
+			name: "SEC-03 eval single texto com -api-key sobrescrito redige KRONK_API_KEY",
+			extraArgs: []string{
+				"-provider", "kronk",
+				"-api-key", overrideKey,
+				"-state", "func ok() {}",
+				"-question", "is valid?",
+			},
+		},
+		{
+			name: "SEC-03 eval batch presets com -api-key sobrescrito redige KRONK_API_KEY",
+			extraArgs: []string{
+				"-provider", "kronk",
+				"-api-key", overrideKey,
+				"-presets", "yagni,minimalism",
+				"-state", "func ok() {}",
+				"-json",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("KRONK_API_KEY", envKronkSecret)
+
+			closedSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+			closedURL := closedSrv.URL
+			closedSrv.Close()
+
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				http.Redirect(w, r, closedURL+"/upstream-error/"+envKronkSecret, http.StatusFound)
+			}))
+			defer srv.Close()
+
+			args := append([]string{"eval", "-dir", t.TempDir(), "-endpoint", srv.URL}, tt.extraArgs...)
+			var stdout, stderr bytes.Buffer
+			exitCode := run(args, &stdout, &stderr)
+			if exitCode == 0 {
+				t.Fatalf("esperava exitCode != 0 para erro de transporte upstream, obteve 0; stdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
+			}
+
+			combined := stdout.String() + stderr.String()
+			if strings.Contains(combined, envKronkSecret) {
+				t.Errorf("SEC-03 violação: KRONK_API_KEY vazou na saída do CLI:\n%s", combined)
+			}
+			if strings.Contains(combined, overrideKey) {
+				t.Errorf("SEC-03 violação: -api-key vazou na saída do CLI:\n%s", combined)
+			}
+			if !strings.Contains(combined, "[REDACTED]") {
+				t.Errorf("esperava marcador [REDACTED] na saída de erro sanitizada, obteve:\n%s", combined)
+			}
+		})
+	}
+}

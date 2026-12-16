@@ -7,6 +7,7 @@ Ordem: mais recente primeiro.
 
 | ID | Task | Título | Tipo | Data | Status |
 |---|---|---|---|---|---|
+| DEL-066 | TASK-066 | Correção do doctor (core.hooksPath), Hardening SEC-03 (KRONK_API_KEY), Workflows Node 24 e Higiene de Deliveries | fix | 2026-12-16 | concluida |
 | DEL-065 | TASK-065 | Release v0.15.0 — Kronk Provider, Batch Presets, GoReleaser CI/CD, CLAUDE.md Scaffold & Guia Interativo | chore | 2026-12-16 | concluida |
 | DEL-064 | TASK-064 | Workflow Seguro de Publicação Automática de Releases com GoReleaser (.github/workflows/release.yml) | ci | 2026-12-15 | concluida |
 | DEL-063 | TASK-063 | Distribuição Multiplataforma (.goreleaser.yaml) e Compatibilidade CLAUDE.md no Scaffold | feat | 2026-12-12 | concluida |
@@ -23,7 +24,7 @@ Ordem: mais recente primeiro.
 | DEL-052 | TASK-052 | Release v0.13.0 — Gemini 4 Hydrogen, Supply Chain Auto-Vuln, Dry-Run & Interactive Guide | chore | 2026-12-01 | concluida |
 | DEL-051 | TASK-051 | Runner — Auto-trigger de govulncheck quando go.mod/go.sum mudarem | feat | 2026-12-01 | concluida |
 | DEL-050 | TASK-050 | Dashboard Generative UI — Breakdown Semântico por Provider e Modelo | feat | 2026-12-01 | concluida |
-| DEL-049 | TASK-049 | 7º Artigo Técnico: Guia Interativo Step-by-Step no GitHub Pages (PT/EN), post LinkedIn e infográfico | docs | 2026-11-30 | draft |
+| DEL-049 | TASK-049 | 7º Artigo Técnico: Guia Interativo Step-by-Step no GitHub Pages (PT/EN), post LinkedIn e infográfico | docs | 2026-11-30 | merged |
 | DEL-048 | TASK-048 | Modo -dry-run com Preview JSON em init, sync e plugin install | feat | 2026-11-28 | merged |
 | DEL-047 | TASK-047 | Workflow de Deploy do Guia Interativo no GitHub Pages | ci | 2026-11-27 | merged |
 | DEL-046 | TASK-046 | Guia Interativo Step-by-Step do pipeline-ai (docs/interactive/index.html) | docs | 2026-11-27 | merged |
@@ -65,7 +66,7 @@ Ordem: mais recente primeiro.
 | DEL-010 | TASK-010 | Modelo híbrido de autorização com gate por delivery ativa, TTL e caminhos imutáveis | feat | 2026-10-26 | merged |
 | DEL-009 | TASK-009 | Hardening do hook fail-closed, resolução de symlinks e MCP scaffold configurável | bugfix | 2026-10-26 | merged |
 | DEL-008 | TASK-008 | Correção de vulnerabilidades de path traversal e falhas no hook e validador | bugfix | 2026-10-23 | merged |
-| DEL-007 | TASK-007 | Suporte ao formato de projeto cli e tui no pipeline-ai init | feat | 2026-10-21 | draft |
+| DEL-007 | TASK-007 | Suporte ao formato de projeto cli e tui no pipeline-ai init | feat | 2026-10-21 | merged |
 | DEL-006 | TASK-006 | Release v0.5.0: Bump de versão, MCP completo e encerramento operacional | chore | 2026-10-21 | merged |
 | DEL-005 | TASK-005 | Expansão MCP Fase 2: Resources pipeline:// e Tools de Scaffold e Sync | feat | 2026-10-21 | merged |
 | DEL-004 | TASK-004 | Servidor MCP stdio nativo no comando pipeline-ai mcp | feat | 2026-10-21 | merged |

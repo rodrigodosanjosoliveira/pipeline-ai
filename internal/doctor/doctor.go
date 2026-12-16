@@ -157,29 +157,50 @@ func CheckGit(rootDir string) CheckResult {
 		}
 	}
 
-	hasPrePush := false
-	for _, p := range []string{
-		filepath.Join(rootDir, ".githooks", "pre-push"),
-		filepath.Join(gitDir, "hooks", "pre-push"),
-	} {
-		if info, err := os.Stat(p); err == nil && !info.IsDir() {
-			hasPrePush = true
-			break
+	if out, err := exec.Command("git", "-C", rootDir, "config", "--get", "core.hooksPath").Output(); err == nil {
+		if hooksPath := strings.TrimSpace(string(out)); hooksPath != "" {
+			resolvedHooksPath := hooksPath
+			if !filepath.IsAbs(resolvedHooksPath) {
+				resolvedHooksPath = filepath.Join(rootDir, resolvedHooksPath)
+			}
+			prePush := filepath.Join(resolvedHooksPath, "pre-push")
+			if info, statErr := os.Stat(prePush); statErr == nil && !info.IsDir() {
+				return CheckResult{
+					Name:    "Git e Hooks",
+					Status:  StatusPass,
+					Message: fmt.Sprintf("repositório git inicializado e hook pre-push ativo via core.hooksPath (%s)", hooksPath),
+				}
+			}
+			return CheckResult{
+				Name:    "Git e Hooks",
+				Status:  StatusWarn,
+				Message: fmt.Sprintf("core.hooksPath configurado (%s), mas hook pre-push não encontrado em %s", hooksPath, filepath.Join(hooksPath, "pre-push")),
+			}
 		}
 	}
 
-	if !hasPrePush {
+	gitHookPrePush := filepath.Join(gitDir, "hooks", "pre-push")
+	if info, err := os.Stat(gitHookPrePush); err == nil && !info.IsDir() {
+		return CheckResult{
+			Name:    "Git e Hooks",
+			Status:  StatusPass,
+			Message: "repositório git inicializado e hook pre-push configurado em .git/hooks/pre-push",
+		}
+	}
+
+	githooksPrePush := filepath.Join(rootDir, ".githooks", "pre-push")
+	if info, err := os.Stat(githooksPrePush); err == nil && !info.IsDir() {
 		return CheckResult{
 			Name:    "Git e Hooks",
 			Status:  StatusWarn,
-			Message: "hook pre-push não encontrado em .githooks/pre-push ou .git/hooks/pre-push",
+			Message: "hook pre-push encontrado em .githooks/pre-push, mas core.hooksPath não está ativo (execute: git config core.hooksPath .githooks)",
 		}
 	}
 
 	return CheckResult{
 		Name:    "Git e Hooks",
-		Status:  StatusPass,
-		Message: "repositório git inicializado e hook pre-push configurado",
+		Status:  StatusWarn,
+		Message: "hook pre-push não encontrado em .git/hooks/pre-push ou core.hooksPath",
 	}
 }
 

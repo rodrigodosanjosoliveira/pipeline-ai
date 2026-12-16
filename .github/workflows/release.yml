@@ -16,17 +16,18 @@ jobs:
   verify:
     name: Gates Pré-Release
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout do código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Configurar Go 1.24
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version: '1.24'
-          cache: true
+          cache: false
 
       - name: Verificar formatação (gofmt)
         run: test -z "$(gofmt -l .)"
@@ -44,23 +45,24 @@ jobs:
     name: Build & Publish Release
     needs: verify
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
       - name: Checkout do histórico completo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Configurar Go 1.24
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version: '1.24'
-          cache: true
+          cache: false
 
       - name: Executar GoReleaser
-        uses: goreleaser/goreleaser-action@v6
+        uses: goreleaser/goreleaser-action@v7
         with:
           distribution: goreleaser
           version: '~> v2'
