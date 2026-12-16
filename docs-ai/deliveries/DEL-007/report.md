@@ -2,7 +2,7 @@
 delivery_id: DEL-007
 task_code: TASK-007
 title: Suporte ao formato de projeto cli e tui no pipeline-ai init
-status: draft
+status: merged
 require_security: false
 require_migration: false
 require_performance: false

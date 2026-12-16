@@ -1967,7 +1967,7 @@ func runEval(args []string, stdin io.Reader, agentMode bool, stdout, stderr io.W
 		activeDelID = del.DeliveryID
 	}
 
-	secrets := []string{apiKey, os.Getenv("JEV_API_KEY"), os.Getenv("PIPELINE_SEMANTIC_API_KEY"), os.Getenv("GEMINI_API_KEY")}
+	secrets := []string{apiKey, os.Getenv("JEV_API_KEY"), os.Getenv("PIPELINE_SEMANTIC_API_KEY"), os.Getenv("GEMINI_API_KEY"), os.Getenv("KRONK_API_KEY")}
 
 	if len(batchQuestions) > 0 {
 		start := time.Now()

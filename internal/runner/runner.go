@@ -388,6 +388,7 @@ func runSemanticGate(absRoot, deliveryID, reportPath string, opts Options) StepR
 			os.Getenv("GEMINI_API_KEY"),
 			os.Getenv("PIPELINE_SEMANTIC_API_KEY"),
 			os.Getenv("JEV_API_KEY"),
+			os.Getenv("KRONK_API_KEY"),
 		}
 		sanitized := redactSecrets(evalErr.Error(), secrets...)
 		step.Status = StatusWarn

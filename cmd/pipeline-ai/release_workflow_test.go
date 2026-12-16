@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -31,13 +32,15 @@ type workflowSpec struct {
 }
 
 type workflowJob struct {
-	Name        string
-	Needs       []string
-	HasPerms    bool
-	PermsScalar string
-	Perms       map[string]string
-	Env         map[string]string
-	Steps       []*workflowStep
+	Name           string
+	Needs          []string
+	HasTimeout     bool
+	TimeoutMinutes string
+	HasPerms       bool
+	PermsScalar    string
+	Perms          map[string]string
+	Env            map[string]string
+	Steps          []*workflowStep
 }
 
 type workflowStep struct {
@@ -64,9 +67,9 @@ var (
 const expectedSemVerTagPattern = "v[0-9]+.[0-9]+.[0-9]+"
 
 var allowedReleaseActions = map[string]bool{
-	"actions/checkout@v4":             true,
-	"actions/setup-go@v5":             true,
-	"goreleaser/goreleaser-action@v6": true,
+	"actions/checkout@v7":             true,
+	"actions/setup-go@v7":             true,
+	"goreleaser/goreleaser-action@v7": true,
 }
 
 func parseReleaseWorkflow(content string) *workflowSpec {
@@ -317,6 +320,9 @@ func parseReleaseWorkflow(content string) *workflowSpec {
 					if val != "" {
 						curJob.Needs = append(curJob.Needs, parseYAMLInlineList(val)...)
 					}
+				case "timeout-minutes":
+					curJob.HasTimeout = true
+					curJob.TimeoutMinutes = unquoteYAML(val)
 				case "permissions":
 					curJob.HasPerms = true
 					jobSub = "permissions"
@@ -587,6 +593,10 @@ func isSensitiveEnvKey(key string) bool {
 // validateReleaseWorkflow valida de forma determinística todos os requisitos de segurança
 // (SEC-CI-01 a SEC-CI-04) e o contrato operacional do workflow .github/workflows/release.yml.
 func validateReleaseWorkflow(content string) []string {
+	return validateReleaseWorkflowWithOptions(content, false)
+}
+
+func validateReleaseWorkflowWithOptions(content string, hasGoSum bool) []string {
 	var errs []string
 	addErr := func(format string, args ...any) {
 		errs = append(errs, fmt.Sprintf(format, args...))
@@ -689,6 +699,16 @@ func validateReleaseWorkflow(content string) []string {
 	for _, jobName := range wf.JobOrder {
 		job := wf.Jobs[jobName]
 
+		// SEC-CI-04: timeout-minutes explícito (> 0 e <= 60) obrigatório em cada job
+		if !job.HasTimeout {
+			addErr("SEC-CI-04: job %q deve definir 'timeout-minutes' explícito (1..60)", jobName)
+		} else {
+			mins, err := strconv.Atoi(strings.TrimSpace(job.TimeoutMinutes))
+			if err != nil || mins <= 0 || mins > 60 {
+				addErr("SEC-CI-04: job %q possui 'timeout-minutes' inválido (%q); esperado inteiro entre 1 e 60", jobName, job.TimeoutMinutes)
+			}
+		}
+
 		// Permissões por job (SEC-CI-01)
 		if job.PermsScalar != "" {
 			addErr("SEC-CI-01: job %q usa 'permissions: %s' proibido", jobName, job.PermsScalar)
@@ -718,7 +738,7 @@ func validateReleaseWorkflow(content string) []string {
 				stepLabel = fmt.Sprintf("#%d", idx+1)
 			}
 
-			// SEC-CI-04: Allowlist estrita de actions oficiais
+			// SEC-CI-04: Allowlist estrita de actions oficiais Node 24
 			if step.Uses != "" && !allowedReleaseActions[step.Uses] {
 				addErr("SEC-CI-04: action não permitida %q no job %q (step %s)", step.Uses, jobName, stepLabel)
 			}
@@ -727,6 +747,13 @@ func validateReleaseWorkflow(content string) []string {
 			if strings.HasPrefix(step.Uses, "actions/checkout@") {
 				if !strings.EqualFold(strings.TrimSpace(step.With["persist-credentials"]), "false") {
 					addErr("SEC-CI-02: step %s (%s) no job %q deve definir 'persist-credentials: false'", stepLabel, step.Uses, jobName)
+				}
+			}
+
+			// SEC-CI-04: coerência de cache no setup-go quando go.sum não existe
+			if !hasGoSum && strings.HasPrefix(step.Uses, "actions/setup-go@") {
+				if strings.EqualFold(strings.TrimSpace(step.With["cache"]), "true") {
+					addErr("SEC-CI-04: step %s (%s) no job %q define 'cache: true' sem go.sum no repositório; use 'cache: false'", stepLabel, step.Uses, jobName)
 				}
 			}
 
@@ -764,10 +791,10 @@ func validateReleaseWorkflow(content string) []string {
 		hasGo124 := false
 		var verifyScripts []string
 		for _, step := range verifyJob.Steps {
-			if step.Uses == "actions/checkout@v4" {
+			if step.Uses == "actions/checkout@v7" {
 				hasCheckout = true
 			}
-			if step.Uses == "actions/setup-go@v5" && reGo124Version.MatchString(strings.TrimSpace(step.With["go-version"])) {
+			if step.Uses == "actions/setup-go@v7" && reGo124Version.MatchString(strings.TrimSpace(step.With["go-version"])) {
 				hasGo124 = true
 			}
 			if step.RunRaw != "" {
@@ -775,10 +802,10 @@ func validateReleaseWorkflow(content string) []string {
 			}
 		}
 		if !hasCheckout {
-			addErr("SEC-CI-04: job 'verify' deve usar 'actions/checkout@v4'")
+			addErr("SEC-CI-04: job 'verify' deve usar 'actions/checkout@v7'")
 		}
 		if !hasGo124 {
-			addErr("SEC-CI-04: job 'verify' deve configurar Go 1.24 com 'actions/setup-go@v5'")
+			addErr("SEC-CI-04: job 'verify' deve configurar Go 1.24 com 'actions/setup-go@v7'")
 		}
 		combinedVerify := strings.Join(verifyScripts, "\n")
 		if !reGateGofmt.MatchString(combinedVerify) {
@@ -820,19 +847,19 @@ func validateReleaseWorkflow(content string) []string {
 		hasGoReleaser := false
 
 		for _, step := range releaseJob.Steps {
-			if step.Uses == "actions/checkout@v4" {
+			if step.Uses == "actions/checkout@v7" {
 				if strings.TrimSpace(step.With["fetch-depth"]) == "0" {
 					hasCheckoutWithFullHistory = true
 				}
 			}
-			if step.Uses == "actions/setup-go@v5" {
+			if step.Uses == "actions/setup-go@v7" {
 				goVer := strings.TrimSpace(step.With["go-version"])
 				goVerFile := strings.TrimSpace(step.With["go-version-file"])
 				if reGo124Version.MatchString(goVer) || goVerFile == "go.mod" {
 					hasSetupGo = true
 				}
 			}
-			if step.Uses == "goreleaser/goreleaser-action@v6" {
+			if step.Uses == "goreleaser/goreleaser-action@v7" {
 				hasGoReleaser = true
 				if strings.TrimSpace(step.With["distribution"]) != "goreleaser" {
 					addErr("SEC-CI-04: step goreleaser deve definir 'distribution: goreleaser' (obtido %q)", step.With["distribution"])
@@ -850,13 +877,13 @@ func validateReleaseWorkflow(content string) []string {
 		}
 
 		if !hasCheckoutWithFullHistory {
-			addErr("job 'release' deve usar 'actions/checkout@v4' com 'fetch-depth: 0' para changelog do GoReleaser")
+			addErr("job 'release' deve usar 'actions/checkout@v7' com 'fetch-depth: 0' para changelog do GoReleaser")
 		}
 		if !hasSetupGo {
-			addErr("SEC-CI-04: job 'release' deve usar 'actions/setup-go@v5' com Go 1.24")
+			addErr("SEC-CI-04: job 'release' deve usar 'actions/setup-go@v7' com Go 1.24")
 		}
 		if !hasGoReleaser {
-			addErr("SEC-CI-04: job 'release' deve usar 'goreleaser/goreleaser-action@v6'")
+			addErr("SEC-CI-04: job 'release' deve usar 'goreleaser/goreleaser-action@v7'")
 		}
 	}
 
@@ -882,17 +909,18 @@ jobs:
   verify:
     name: Verify Pre-Release Gates
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Setup Go 1.24
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version: '1.24'
-          cache: true
+          cache: false
 
       - name: Check formatting (gofmt)
         run: test -z "$(gofmt -l .)"
@@ -910,23 +938,24 @@ jobs:
     name: Build & Publish Release
     needs: verify
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
     steps:
       - name: Checkout full history
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Setup Go 1.24
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version: '1.24'
-          cache: true
+          cache: false
 
       - name: Run GoReleaser
-        uses: goreleaser/goreleaser-action@v6
+        uses: goreleaser/goreleaser-action@v7
         with:
           distribution: goreleaser
           version: '~> v2'
@@ -1110,8 +1139,8 @@ func TestReleaseWorkflowValidationAdversarial(t *testing.T) {
 			name: "SEC-CI-02 rejeita actions/checkout sem persist-credentials false no job verify",
 			workflow: strings.Replace(
 				validReleaseWorkflowBaseline,
-				"      - name: Checkout\n        uses: actions/checkout@v4\n        with:\n          persist-credentials: false",
-				"      - name: Checkout\n        uses: actions/checkout@v4",
+				"      - name: Checkout\n        uses: actions/checkout@v7\n        with:\n          persist-credentials: false",
+				"      - name: Checkout\n        uses: actions/checkout@v7",
 				1,
 			),
 			wantValid:      false,
@@ -1133,7 +1162,7 @@ func TestReleaseWorkflowValidationAdversarial(t *testing.T) {
 			workflow: strings.Replace(
 				validReleaseWorkflowBaseline,
 				"GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}",
-				"GITHUB_TOKEN: ghp_1234567890abcdef1234567890abcdef",
+				"GITHUB_TOKEN: "+"ghp_"+"1234567890abcdef1234567890abcdef",
 				1,
 			),
 			wantValid:      false,
@@ -1272,15 +1301,103 @@ func TestReleaseWorkflowValidationAdversarial(t *testing.T) {
 			wantErrContain: []string{"SEC-CI-04", "untrusted-org/helper@v1"},
 		},
 		{
-			name: "SEC-CI-04 rejeita ausencia de goreleaser-action v6",
+			name: "SEC-CI-04 rejeita ausencia de goreleaser-action v7",
 			workflow: strings.Replace(
 				validReleaseWorkflowBaseline,
+				"uses: goreleaser/goreleaser-action@v7",
 				"uses: goreleaser/goreleaser-action@v6",
-				"uses: goreleaser/goreleaser-action@v5",
 				1,
 			),
 			wantValid:      false,
-			wantErrContain: []string{"SEC-CI-04", "goreleaser/goreleaser-action@v6"},
+			wantErrContain: []string{"SEC-CI-04", "goreleaser/goreleaser-action@v7"},
+		},
+		{
+			name: "SEC-CI-04 rejeita actions/checkout@v4 legado Node 20",
+			workflow: strings.Replace(
+				validReleaseWorkflowBaseline,
+				"uses: actions/checkout@v7",
+				"uses: actions/checkout@v4",
+				1,
+			),
+			wantValid:      false,
+			wantErrContain: []string{"SEC-CI-04", "actions/checkout@v4"},
+		},
+		{
+			name: "SEC-CI-04 rejeita actions/setup-go@v5 legado Node 20",
+			workflow: strings.Replace(
+				validReleaseWorkflowBaseline,
+				"uses: actions/setup-go@v7",
+				"uses: actions/setup-go@v5",
+				1,
+			),
+			wantValid:      false,
+			wantErrContain: []string{"SEC-CI-04", "actions/setup-go@v5"},
+		},
+		{
+			name: "SEC-CI-04 rejeita ausencia de timeout-minutes no job verify",
+			workflow: strings.Replace(
+				validReleaseWorkflowBaseline,
+				"    timeout-minutes: 15\n",
+				"",
+				1,
+			),
+			wantValid:      false,
+			wantErrContain: []string{"SEC-CI-04", "timeout-minutes"},
+		},
+		{
+			name: "SEC-CI-04 rejeita ausencia de timeout-minutes no job release",
+			workflow: strings.Replace(
+				validReleaseWorkflowBaseline,
+				"    timeout-minutes: 20\n",
+				"",
+				1,
+			),
+			wantValid:      false,
+			wantErrContain: []string{"SEC-CI-04", "timeout-minutes"},
+		},
+		{
+			name: "SEC-CI-04 rejeita timeout-minutes zero",
+			workflow: strings.Replace(
+				validReleaseWorkflowBaseline,
+				"timeout-minutes: 15",
+				"timeout-minutes: 0",
+				1,
+			),
+			wantValid:      false,
+			wantErrContain: []string{"SEC-CI-04", "timeout-minutes"},
+		},
+		{
+			name: "SEC-CI-04 rejeita timeout-minutes excessivo acima de 60",
+			workflow: strings.Replace(
+				validReleaseWorkflowBaseline,
+				"timeout-minutes: 20",
+				"timeout-minutes: 120",
+				1,
+			),
+			wantValid:      false,
+			wantErrContain: []string{"SEC-CI-04", "timeout-minutes"},
+		},
+		{
+			name: "SEC-CI-04 rejeita timeout-minutes nao numerico",
+			workflow: strings.Replace(
+				validReleaseWorkflowBaseline,
+				"timeout-minutes: 15",
+				"timeout-minutes: abc",
+				1,
+			),
+			wantValid:      false,
+			wantErrContain: []string{"SEC-CI-04", "timeout-minutes"},
+		},
+		{
+			name: "SEC-CI-04 rejeita cache true em setup-go sem go.sum",
+			workflow: strings.Replace(
+				validReleaseWorkflowBaseline,
+				"cache: false",
+				"cache: true",
+				1,
+			),
+			wantValid:      false,
+			wantErrContain: []string{"SEC-CI-04", "cache: true"},
 		},
 	}
 
@@ -1315,8 +1432,11 @@ func TestReleaseWorkflowContract(t *testing.T) {
 		t.Fatalf("workflow de release ausente ou ilegível em %s: %v", workflowPath, err)
 	}
 
+	_, goSumErr := os.Stat(filepath.Join("..", "..", "go.sum"))
+	hasGoSum := goSumErr == nil
+
 	content := string(data)
-	if errs := validateReleaseWorkflow(content); len(errs) > 0 {
+	if errs := validateReleaseWorkflowWithOptions(content, hasGoSum); len(errs) > 0 {
 		t.Fatalf("workflow %s falhou na validação de segurança/contrato (%d erro(s)):\n- %s",
 			workflowPath, len(errs), strings.Join(errs, "\n- "))
 	}
@@ -1346,7 +1466,7 @@ func TestReleaseWorkflowContract(t *testing.T) {
 
 	foundGoReleaser := false
 	for _, step := range releaseJob.Steps {
-		if step.Uses == "goreleaser/goreleaser-action@v6" {
+		if step.Uses == "goreleaser/goreleaser-action@v7" {
 			foundGoReleaser = true
 			if step.With["distribution"] != "goreleaser" {
 				t.Errorf("goreleaser with.distribution = %q, esperado \"goreleaser\"", step.With["distribution"])
@@ -1363,7 +1483,129 @@ func TestReleaseWorkflowContract(t *testing.T) {
 		}
 	}
 	if !foundGoReleaser {
-		t.Errorf("job 'release' não contém step 'goreleaser/goreleaser-action@v6'")
+		t.Errorf("job 'release' não contém step 'goreleaser/goreleaser-action@v7'")
+	}
+}
+
+func TestCIWorkflowsHardening(t *testing.T) {
+	_, goSumErr := os.Stat(filepath.Join("..", "..", "go.sum"))
+	hasGoSum := goSumErr == nil
+
+	tests := []struct {
+		name            string
+		relPath         string
+		expectedJobs    []string
+		allowedActions  map[string]bool
+		requiredActions []string
+	}{
+		{
+			name:         "ci.yml hardening Node 24 e timeout-minutes",
+			relPath:      filepath.Join("..", "..", ".github", "workflows", "ci.yml"),
+			expectedJobs: []string{"go-gates", "supply-chain"},
+			allowedActions: map[string]bool{
+				"actions/checkout@v7": true,
+				"actions/setup-go@v7": true,
+			},
+			requiredActions: []string{
+				"actions/checkout@v7",
+				"actions/setup-go@v7",
+			},
+		},
+		{
+			name:         "deploy-pages.yml hardening Node 24 e timeout-minutes",
+			relPath:      filepath.Join("..", "..", ".github", "workflows", "deploy-pages.yml"),
+			expectedJobs: []string{"deploy"},
+			allowedActions: map[string]bool{
+				"actions/checkout@v7":              true,
+				"actions/configure-pages@v6":       true,
+				"actions/upload-pages-artifact@v5": true,
+				"actions/deploy-pages@v5":          true,
+			},
+			requiredActions: []string{
+				"actions/checkout@v7",
+				"actions/configure-pages@v6",
+				"actions/upload-pages-artifact@v5",
+				"actions/deploy-pages@v5",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			data, err := os.ReadFile(tt.relPath)
+			if err != nil {
+				t.Fatalf("falha ao ler workflow %s: %v", tt.relPath, err)
+			}
+			content := string(data)
+			wf := parseReleaseWorkflow(content)
+
+			if !wf.HasOn {
+				t.Errorf("%s: seção 'on:' ausente", tt.relPath)
+			}
+			if wf.Triggers["pull_request_target"] {
+				t.Errorf("%s: gatilho inseguro 'pull_request_target' proibido", tt.relPath)
+			}
+			if wf.Triggers["workflow_run"] {
+				t.Errorf("%s: gatilho inseguro 'workflow_run' proibido", tt.relPath)
+			}
+			if !wf.HasRootPerms || wf.RootPermsScalar != "" {
+				t.Errorf("%s: seção raiz 'permissions:' explícita obrigatória sem scalar (%q)", tt.relPath, wf.RootPermsScalar)
+			}
+
+			for _, reqJob := range tt.expectedJobs {
+				if _, ok := wf.Jobs[reqJob]; !ok {
+					t.Errorf("%s: job obrigatório %q ausente", tt.relPath, reqJob)
+				}
+			}
+
+			seenActions := make(map[string]bool)
+			for _, jobName := range wf.JobOrder {
+				job := wf.Jobs[jobName]
+				if !job.HasTimeout {
+					t.Errorf("%s: job %q deve definir 'timeout-minutes' explícito (1..60)", tt.relPath, jobName)
+				} else {
+					mins, convErr := strconv.Atoi(strings.TrimSpace(job.TimeoutMinutes))
+					if convErr != nil || mins <= 0 || mins > 60 {
+						t.Errorf("%s: job %q possui 'timeout-minutes' inválido (%q); esperado 1..60", tt.relPath, jobName, job.TimeoutMinutes)
+					}
+				}
+
+				for idx, step := range job.Steps {
+					stepLabel := step.Name
+					if stepLabel == "" {
+						stepLabel = fmt.Sprintf("#%d", idx+1)
+					}
+					if step.Uses != "" {
+						seenActions[step.Uses] = true
+						if !tt.allowedActions[step.Uses] {
+							t.Errorf("%s: action não permitida/legada %q no job %q (step %s)", tt.relPath, step.Uses, jobName, stepLabel)
+						}
+					}
+					if strings.HasPrefix(step.Uses, "actions/checkout@") {
+						if !strings.EqualFold(strings.TrimSpace(step.With["persist-credentials"]), "false") {
+							t.Errorf("%s: step %s (%s) no job %q deve definir 'persist-credentials: false'", tt.relPath, stepLabel, step.Uses, jobName)
+						}
+					}
+					if !hasGoSum && strings.HasPrefix(step.Uses, "actions/setup-go@") {
+						if strings.EqualFold(strings.TrimSpace(step.With["cache"]), "true") {
+							t.Errorf("%s: step %s (%s) no job %q define 'cache: true' sem go.sum no repositório", tt.relPath, stepLabel, step.Uses, jobName)
+						}
+					}
+					if step.RunRaw != "" && reUnsafeRunExpr.MatchString(step.RunRaw) {
+						t.Errorf("%s: interpolação insegura em 'run:' no job %q (step %s)", tt.relPath, jobName, stepLabel)
+					}
+					if step.RunRaw != "" && reHardcodedGitHubToken.MatchString(step.RunRaw) {
+						t.Errorf("%s: possível token hardcoded em 'run:' no job %q (step %s)", tt.relPath, jobName, stepLabel)
+					}
+				}
+			}
+
+			for _, reqAction := range tt.requiredActions {
+				if !seenActions[reqAction] {
+					t.Errorf("%s: action Node 24 obrigatória %q não encontrada", tt.relPath, reqAction)
+				}
+			}
+		})
 	}
 }
 
@@ -1415,8 +1657,8 @@ func FuzzValidateReleaseWorkflow(f *testing.F) {
 	f.Add(validReleaseWorkflowBaseline)
 	f.Add("")
 	f.Add("on:\n  pull_request_target:\npermissions: write-all\n")
-	f.Add("jobs:\n  release:\n    steps:\n      - run: |\n          echo ${{ github.event.issue.title }}\n")
-	f.Add("jobs:\n\tverify:\n\t\tsteps:\n\t\t- uses: 'unclosed\n")
+	f.Add("jobs:\n  release:\n    timeout-minutes: -5\n    steps:\n      - run: |\n          echo ${{ github.event.issue.title }}\n")
+	f.Add("jobs:\n\tverify:\n\t\ttimeout-minutes: 999\n\t\tsteps:\n\t\t- uses: 'unclosed\n")
 
 	f.Fuzz(func(t *testing.T, input string) {
 		first := validateReleaseWorkflow(input)

@@ -511,6 +511,67 @@ func TestRunnerSemanticGate(t *testing.T) {
 			t.Errorf("semStep.Message vazou API key: %q", semStep.Message)
 		}
 	})
+
+	t.Run("SEC-03 erro upstream nao vaza KRONK_API_KEY mesmo quando SemanticAPIKey sobrescreve apiKey", func(t *testing.T) {
+		const (
+			envKronkSecret = "kronk-runner-secret-env-token"
+			overrideKey    = "other-override-key"
+		)
+
+		providers := []string{"kronk", "gemini"}
+		for _, provider := range providers {
+			t.Run("provider_"+provider, func(t *testing.T) {
+				t.Setenv("KRONK_API_KEY", envKronkSecret)
+
+				closedSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+				closedURL := closedSrv.URL
+				closedSrv.Close()
+
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					http.Redirect(w, r, closedURL+"/runner-upstream-error/"+envKronkSecret, http.StatusFound)
+				}))
+				defer srv.Close()
+
+				tmpDir := setupBaseWorkspace(t)
+				setupValidDelivery(t, tmpDir, "DEL-066", "TASK-066")
+
+				res, err := Run(Options{
+					Dir:              tmpDir,
+					NoGit:            true,
+					SemanticGate:     true,
+					SemanticProvider: provider,
+					SemanticEndpoint: srv.URL,
+					SemanticAPIKey:   overrideKey,
+				})
+				if err != nil {
+					t.Fatalf("Run retornou erro inesperado: %v", err)
+				}
+				if res == nil {
+					t.Fatal("res retornado é nil")
+				}
+				if !res.OK {
+					t.Errorf("res.OK = false, esperado true (gate semântico em falha de API é advisory)")
+				}
+
+				semStep := findStep(res.Steps, "semantic")
+				if semStep == nil {
+					t.Fatalf("step 'semantic' não encontrado em res.Steps: %+v", res.Steps)
+				}
+				if semStep.Status != StatusWarn {
+					t.Errorf("semStep.Status = %q, esperado %q (msg: %s)", semStep.Status, StatusWarn, semStep.Message)
+				}
+				if strings.Contains(semStep.Message, envKronkSecret) {
+					t.Errorf("SEC-03 violação: semStep.Message vazou KRONK_API_KEY: %q", semStep.Message)
+				}
+				if strings.Contains(semStep.Message, overrideKey) {
+					t.Errorf("SEC-03 violação: semStep.Message vazou SemanticAPIKey: %q", semStep.Message)
+				}
+				if !strings.Contains(semStep.Message, "[REDACTED]") {
+					t.Errorf("esperava marcador [REDACTED] em semStep.Message, obteve: %q", semStep.Message)
+				}
+			})
+		}
+	})
 }
 
 func TestRunnerIncludeVulnOption(t *testing.T) {
