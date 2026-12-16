@@ -50,10 +50,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Configurar Go 1.24
+      - name: Configurar Go estável
         uses: actions/setup-go@v7
         with:
-          go-version: '1.24'
+          go-version: 'stable'
           cache: false
 
       - name: Verificar integridade dos módulos (go mod verify)
