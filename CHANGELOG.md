@@ -2,6 +2,17 @@
 
 Todas as mudanças notáveis neste projeto são documentadas neste arquivo, seguindo o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [0.15.0] - 2026-12-16
+
+### Adicionado
+- **Provider Nativo Kronk (`DEL-061`):** 3º provider nativo `ProviderKronk = "kronk"` em `internal/sensor/semantic` (100% Go stdlib `net/http`) integrando o endpoint local `/v1/decide` (`KRONK_ENDPOINT`, `KRONK_MODEL`, `KRONK_API_KEY`) nos modos `noul`, `choice` e `score`, exposto na CLI (`pipeline-ai eval -provider kronk`), no schema e na tool MCP `pipeline_eval_semantic`.
+- **Batch de Múltiplos Presets (`DEL-062`):** Método `EvalBatchNoul` em `internal/sensor/semantic` (envio consolidado em 1 único request HTTP no `ProviderKronk` e fallback sequencial ordenado para `gemini`/`jev`) e flag `-presets` (ex.: `-presets yagni,minimalism`) em `pipeline-ai eval` e `pipeline-ai schema eval`.
+- **Distribuição Multiplataforma & Compatibilidade `CLAUDE.md` (`DEL-063`):** Configuração GoReleaser v2 (`.goreleaser.yaml`, `CGO_ENABLED=0`, `linux`/`darwin`/`windows` × `amd64`/`arm64`, `checksums.txt`) e suporte nativo a `CLAUDE.md` na raiz do repositório e no scaffold (`pipeline-ai init` via `CLAUDE.md.tmpl`).
+- **Workflow Seguro de Release Automática (`DEL-064`):** Novo workflow `.github/workflows/release.yml` acionado por tags SemVer estáveis (`v[0-9]+.[0-9]+.[0-9]+`), com gates pré-release obrigatórios (`verify`: `gofmt`, `go mod verify`, `go vet`, `go test -race`), publicação via `goreleaser/goreleaser-action@v6`, endurecimento `SEC-CI-01..04` e suíte de testes adversariais/fuzz em `cmd/pipeline-ai/release_workflow_test.go`.
+
+### Documentação
+- **Guia Interativo Atualizado (`DEL-065`):** `docs/interactive/index.html` sincronizado com `DEL-061` a `DEL-064` conforme regra D-46, acompanhado de atualização de `README.md`, `SECURITY.md` e bump para `v0.15.0`.
+
 ## [0.14.1] - 2026-12-11
 
 ### Corrigido

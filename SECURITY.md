@@ -6,8 +6,8 @@ Mantemos correções de segurança para a versão estável mais recente da linha
 
 | Versão | Suportada |
 | --- | --- |
-| `v0.14.x` / `main` | :white_check_mark: Sim |
-| `< v0.14.0` | :x: Não |
+| `v0.15.x` / `main` | :white_check_mark: Sim |
+| `< v0.15.0` | :x: Não |
 
 ## Como Reportar uma Vulnerabilidade
 
@@ -34,5 +34,5 @@ O `pipeline-ai` adota práticas defensivas verificadas continuamente:
 
 - **Zero dependências externas no `go.mod`:** 100% Go stdlib para minimizar superfície de supply chain.
 - **Sensor `govulncheck` (`pipeline-ai sensor -vuln`):** auditoria de vulnerabilidades invocadas no grafo de chamadas.
-- **Redação obrigatória de segredos (`SEC-03`):** chaves (`GEMINI_API_KEY`, `JEV_API_KEY`, `PIPELINE_SEMANTIC_API_KEY`) são enviadas exclusivamente via headers HTTP (nunca em URLs) e redigidas com `[REDACTED]` em mensagens de erro.
+- **Redação obrigatória de segredos (`SEC-03`):** chaves (`GEMINI_API_KEY`, `JEV_API_KEY`, `KRONK_API_KEY`, `PIPELINE_SEMANTIC_API_KEY`) são enviadas exclusivamente via headers HTTP (nunca em URLs) e redigidas com `[REDACTED]` em mensagens de erro.
 - **Superfície de segurança (`security_surface_paths`):** alterações em `go.mod`, `go.sum` ou `.github/workflows/` exigem auditoria formal (`require_security: true`) no `pipeline-validate`.

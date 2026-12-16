@@ -1239,7 +1239,7 @@
           checklist: [
             "Por que editar código direto na sessão principal quebra invariantes",
             "Triagem zero-token com pipeline-ai triage classify + Clarity Gate (DEL-053)",
-            "Hook PreToolUse, active-delivery.json com TTL e isolamento git worktree (DEL-055)",
+            "Hook PreToolUse, active-delivery.json com TTL, scaffold CLAUDE.md (DEL-063) e worktree (DEL-055)",
             "Fluxo completo com pr-resolver (DEL-054), pipeline-ai queue (DEL-056) e pipeline-validate"
           ],
           steps: [
@@ -1266,12 +1266,12 @@
               short: "PreToolUse",
               badge: "SETUP",
               heading: "Hook PreToolUse intercepta toda escrita antes do disco",
-              body: "O hook <code>pipeline-ai hook</code> lê <code>.pipeline-ai.json</code> e intercepta chamadas de escrita em <code>internal/</code> e <code>cmd/</code>. Se o chamador não for um agente autorizado em <code>editor_agents</code> ou não houver <code>active-delivery.json</code> válida, a operação é bloqueada com exit code não-zero.",
+              body: "O hook <code>pipeline-ai hook</code> lê <code>.pipeline-ai.json</code> e intercepta chamadas de escrita em <code>internal/</code> e <code>cmd/</code>. O scaffold (<code>pipeline-ai init</code>) provisiona <code>AGENTS.md</code>, <code>GEMINI.md</code> e <code>CLAUDE.md</code> (<code>DEL-063</code>) com as mesmas regras; se o chamador não for um agente autorizado em <code>editor_agents</code> ou não houver <code>active-delivery.json</code> válida, a operação é bloqueada com exit code não-zero.",
               keyIdea: "Governança que depende só de prompt falha; governança em hook PreToolUse é determinística (fail-closed).",
               diff: [
                 { t: "add", text: ".agents/hooks.json -> PreToolUse: pipeline-ai hook" },
-                { t: "add", text: ".pipeline-ai.json -> protected_paths: [internal/, cmd/]" },
-                { t: "add", text: "Bloqueio automático fora de editor_agents" }
+                { t: "add", text: "Scaffold multi-agente: AGENTS.md, GEMINI.md e CLAUDE.md (DEL-063)" },
+                { t: "add", text: "Bloqueio automático fora de editor_agents (.pipeline-ai.json)" }
               ],
               metrics: [
                 { label: "Modo do Hook", value: "Fail-Closed", delta: "bloqueia por padrão", tone: "sage" },
@@ -1309,7 +1309,7 @@
               diff: [
                 { t: "add", text: "pipeline-ai pr comments -json + skill pr-resolver (DEL-054)" },
                 { t: "add", text: "pipeline-ai queue <add|next|done|fail|list> (DEL-056)" },
-                { t: "add", text: "pipeline-validate docs-ai/deliveries/DEL-058/report.md -> APROVADO" }
+                { t: "add", text: "pipeline-validate docs-ai/deliveries/DEL-065/report.md -> APROVADO" }
               ],
               metrics: [
                 { label: "Gates Executados", value: "5 / 5", delta: "100% determinísticos", tone: "sage" },
@@ -1506,12 +1506,12 @@
           id: "04-gemini-hydrogen",
           module: "Módulo 04 · Roteamento & Semântica",
           title: "Modelo Único vs Gemini 4 (Hydrogen → Neon → Carbon)",
-          subtitle: "Thinking Tier Matrix v2 com routing_profile (hydrogen/neon/carbon), provider nativo em Go puro e gate semântico advisory.",
+          subtitle: "Thinking Tier Matrix v2 com routing_profile (hydrogen/neon/carbon), providers nativos (Gemini + Kronk local), batch -presets e gate advisory.",
           checklist: [
             "Por que usar um único modelo pesado para toda skill desperdiça latência e custo",
             "Família Gemini 4 (Hydrogen → Neon → Carbon) via routing_profile em .pipeline-ai.json e pipeline://routing (DEL-057)",
-            "Provider nativo generateContent em Go puro net/http com responseSchema",
-            "Gate semântico -semantic-gate em modo advisory no Runner"
+            "Providers nativos em Go puro net/http: Gemini (generateContent) e 3º provider local Kronk (/v1/decide, DEL-061)",
+            "Avaliação em lote -presets yagni,minimalism (EvalBatchNoul, DEL-062) e -semantic-gate advisory no Runner"
           ],
           steps: [
             {
@@ -1555,31 +1555,31 @@
             {
               short: "Provider Go",
               badge: "TECHNIQUE",
-              heading: "Provider nativo Gemini Hydrogen em Go puro (net/http)",
-              body: "O sensor semântico (<code>internal/sensor/semantic</code>) chama a API <code>generateContent</code> diretamente via <code>net/http</code> da stdlib Go — zero SDK externo — enviando <code>x-goog-api-key</code> no header e <code>responseSchema</code> para respostas calibradas (<code>noul</code>, <code>choice</code>, <code>score</code>).",
-              keyIdea: "Go stdlib + responseSchema entrega decisões semânticas tipadas sem inflar go.mod.",
+              heading: "Providers nativos em Go puro (net/http): Gemini Hydrogen & Kronk local",
+              body: "O sensor semântico (<code>internal/sensor/semantic</code>) opera em 100% Go stdlib (<code>net/http</code>, zero SDK externo): chama <code>generateContent</code> no Gemini (<code>x-goog-api-key</code> + <code>responseSchema</code>) e integra o 3º provider nativo local <code>kronk</code> via <code>/v1/decide</code> (<code>KRONK_ENDPOINT</code>, <code>KRONK_MODEL</code>, <code>KRONK_API_KEY</code> — <code>DEL-061</code>) nos modos <code>noul</code>, <code>choice</code> e <code>score</code>.",
+              keyIdea: "Go stdlib + responseSchema e /v1/decide entregam decisões semânticas tipadas (nuvem ou local) sem inflar go.mod.",
               diff: [
-                { t: "add", text: "Header: x-goog-api-key (via env, zero segredo em código)" },
-                { t: "add", text: "Body: generationConfig.responseSchema (JSON estrito)" },
-                { t: "add", text: "Dependências externas adicionadas: 0" }
+                { t: "add", text: "Gemini: x-goog-api-key + generationConfig.responseSchema (JSON estrito)" },
+                { t: "add", text: "Kronk local (/v1/decide): pipeline-ai eval -provider kronk (DEL-061)" },
+                { t: "add", text: "Dependências externas adicionadas: 0 (100% Go net/http)" }
               ],
               metrics: [
-                { label: "Dependências", value: "0", delta: "100% Go net/http", tone: "sage" },
-                { label: "Schema", value: "Estrito", delta: "responseSchema nativo", tone: "lavender" },
-                { label: "Modos Jev", value: "3", delta: "noul · choice · score", tone: "blue" }
+                { label: "Providers Nativos", value: "3", delta: "jev · gemini · kronk", tone: "sage" },
+                { label: "Schema", value: "Estrito", delta: "responseSchema + /v1/decide", tone: "lavender" },
+                { label: "Modos", value: "3", delta: "noul · choice · score", tone: "blue" }
               ],
-              caption: "Chamada direta generateContent com responseSchema e x-goog-api-key",
+              caption: "Chamada direta generateContent (Gemini) e /v1/decide (Kronk local)",
               diagram: "hydro-3"
             },
             {
               short: "Semantic Gate",
               badge: "RECAP",
-              heading: "-semantic-gate advisory no Runner sem quebrar determinismo",
-              body: "No <code>pipeline-ai run -semantic-gate</code>, o Runner executa os gates determinísticos primeiro (<code>doctor → sensor → validate</code>) e, em seguida, roda o julgamento semântico em modo <em>advisory</em>, registrando o resultado na telemetria por provider e modelo.",
-              keyIdea: "Gates determinísticos bloqueiam; gates semânticos aconselham com calibração e rastreabilidade.",
+              heading: "Batch -presets (EvalBatchNoul) e -semantic-gate advisory no Runner",
+              body: "A CLI suporta avaliação em lote com <code>pipeline-ai eval -presets yagni,minimalism</code> via <code>EvalBatchNoul</code> (<code>DEL-062</code>: 1 request consolidado no <code>kronk</code> e fallback sequencial em <code>gemini</code>/<code>jev</code>). No <code>pipeline-ai run -semantic-gate</code>, o Runner executa <code>doctor → sensor → validate</code> primeiro e depois o gate semântico em modo <em>advisory</em>.",
+              keyIdea: "Gates determinísticos bloqueiam; avaliações em lote e gates semânticos aconselham com calibração e rastreabilidade.",
               diff: [
-                { t: "add", text: "pipeline-ai run -semantic-gate (modo advisory)" },
-                { t: "add", text: "Telemetria grava provider + model + score" },
+                { t: "add", text: "pipeline-ai eval -provider kronk -presets yagni,minimalism (DEL-062)" },
+                { t: "add", text: "pipeline-ai run -semantic-gate (modo advisory + ByProvider/ByModel)" },
                 { t: "add", text: "Determinismo preservado mesmo offline" }
               ],
               metrics: [
@@ -1596,11 +1596,11 @@
           id: "05-supply-chain-dora",
           module: "Módulo 05 · Supply Chain & Observabilidade",
           title: "Vulnerabilidades & Overengineering Silenciosos",
-          subtitle: "Sensor -vuln (govulncheck), Decision Ladder YAGNI, Debt Ledger e telemetria DORA.",
+          subtitle: "Sensor -vuln (govulncheck), Decision Ladder YAGNI, GoReleaser/Release seguro e telemetria DORA.",
           checklist: [
-            "Sensor nativo -vuln com govulncheck, StatusSkip gracioso e BoundOutput",
-            "Decision Ladder YAGNI para barrar abstrações prematuras",
-            "Rastreamento explícito de atalhos com // shortcut: e pipeline-ai debt",
+            "Sensor nativo -vuln com govulncheck, auto-trigger e BoundOutput",
+            "Decision Ladder YAGNI e Debt Ledger (// shortcut: e pipeline-ai debt)",
+            "Distribuição multiplataforma .goreleaser.yaml (CGO_ENABLED=0, DEL-063) e release.yml seguro (SEC-CI-01..04, DEL-064)",
             "Telemetria DORA passiva com quebra ByProvider e ByModel"
           ],
           steps: [
@@ -1626,18 +1626,18 @@
             {
               short: "Sensor -vuln",
               badge: "TECHNIQUE",
-              heading: "4º sensor nativo 'vuln' com auto-trigger de govulncheck e BoundOutput",
-              body: "Com <code>pipeline-ai sensor -vuln</code> (ou <code>include_vuln: true</code> no MCP), o sensor executa <code>govulncheck ./...</code> com saída limitada por <code>BoundOutput</code> e <code>StatusSkip</code> gracioso se o binário não existir. No Runner, o auto-trigger de <code>govulncheck</code> dispara automaticamente sempre que <code>go.mod</code> ou <code>go.sum</code> mudarem (<code>DEL-051</code>).",
-              keyIdea: "Segurança de supply chain disparada automaticamente quando dependências mudam, sem quebrar ambientes offline.",
+              heading: "Sensor 'vuln' (govulncheck) e Release seguro (GoReleaser + SEC-CI-01..04)",
+              body: "Com <code>pipeline-ai sensor -vuln</code> (e auto-trigger no Runner quando <code>go.mod</code>/<code>go.sum</code> mudam, <code>DEL-051</code>), o <code>govulncheck ./...</code> roda com <code>BoundOutput</code> e <code>StatusSkip</code> gracioso. Na entrega de binários, <code>.goreleaser.yaml</code> (<code>CGO_ENABLED=0</code>, <code>linux/darwin/windows</code> × <code>amd64/arm64</code>, <code>checksums.txt</code> — <code>DEL-063</code>) e <code>.github/workflows/release.yml</code> (<code>DEL-064</code>) impõem gates pré-release e controles <code>SEC-CI-01..04</code>.",
+              keyIdea: "Segurança de supply chain vai do sensor local à publicação multiplataforma endurecida por gates pré-release.",
               diff: [
-                { t: "add", text: "Auto-trigger no Runner quando go.mod/go.sum mudarem (DEL-051)" },
-                { t: "add", text: "Binário ausente -> StatusSkip (Overall não falha)" },
-                { t: "add", text: "CVE detectada -> StatusFail + BoundOutput" }
+                { t: "add", text: "Auto-trigger govulncheck no Runner em go.mod/go.sum (DEL-051)" },
+                { t: "add", text: ".goreleaser.yaml: CGO_ENABLED=0 + checksums.txt (DEL-063)" },
+                { t: "add", text: ".github/workflows/release.yml: verify gate + SEC-CI-01..04 (DEL-064)" }
               ],
               metrics: [
                 { label: "Sensores Nativos", value: "4", delta: "fmt · vet · test · vuln", tone: "sage" },
-                { label: "Fallback Offline", value: "StatusSkip", delta: "gracioso", tone: "blue" },
-                { label: "Saída", value: "Bounded", delta: "protegida contra ruído", tone: "lavender" }
+                { label: "Release Binários", value: "6 alvos", delta: "CGO_ENABLED=0 · checksums", tone: "blue" },
+                { label: "Hardening CI", value: "SEC-CI-01..04", delta: "gates pré-release", tone: "lavender" }
               ],
               caption: "Sensor vuln (govulncheck) integrado com StatusSkip e BoundOutput",
               diagram: "dora-2"

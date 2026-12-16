@@ -90,8 +90,8 @@ flowchart LR
 
 - Compilado e testado com **100% de sucesso em Go 1.24+** (stdlib pura, compatível com detector de concorrência `-race`).
 - Integrado nativamente ao ecossistema **Antigravity** via `.agents/hooks.json`, regras e **16 skills modulares**.
-- Automação via **`Taskfile.yml`** e workflow completo no **GitHub Actions** (`.github/workflows/ci.yml`).
-- Versão estável atual: **`v0.14.1`**.
+- Automação via **`Taskfile.yml`**, distribuição multiplataforma via **GoReleaser v2** (`.goreleaser.yaml`) e workflows no **GitHub Actions** (`.github/workflows/ci.yml` e `.github/workflows/release.yml`).
+- Versão estável atual: **`v0.15.0`**.
 
 ---
 
@@ -109,7 +109,7 @@ O utilitário guia você de forma interativa (ou via flags `-name`, `-type`, `-d
 - `git init` e hook `.githooks/pre-push` instalados (bloqueando pushes diretos na `main`).
 - `go.mod` inicializado com diretivas `tool` apontando para a versão estável do `pipeline-ai`.
 - `.agents/` configurado com `hooks.json`, regras e as 16 skills do padrão.
-- `AGENTS.md` e `GEMINI.md` com placeholders substituídos.
+- `AGENTS.md`, `GEMINI.md` e `CLAUDE.md` com placeholders substituídos.
 - Estrutura completa de documentação e relatórios em `docs-ai/`.
 
 Para esteiras de CI e agentes de IA autônomos, utilize o modo não-interativo com saída JSON estruturada (e `-dry-run` para pré-visualizar arquivos `create`/`overwrite` sem gravar em disco, D-47):
@@ -128,10 +128,10 @@ Consulte o [Guia de Criação de Projetos](docs-ai/GUIA-CRIACAO-PROJETOS.md) par
 Requer Go 1.24 ou superior (a diretiva `tool` no `go.mod` é obrigatória):
 
 ```bash
-go get -tool github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-ai@v0.14.1
+go get -tool github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-ai@v0.15.0
 ```
 
-*(Os comandos legados `cmd/pipeline-hook@v0.14.1` e `cmd/pipeline-validate@v0.14.1` também permanecem disponíveis).*
+*(Os comandos legados `cmd/pipeline-hook@v0.15.0` e `cmd/pipeline-validate@v0.15.0` também permanecem disponíveis).*
 
 *(Se o repositório for privado, configure `go env -w GOPRIVATE="github.com/rodrigodosanjosoliveira/*"` e autentique o Git via SSH)*.
 
@@ -241,7 +241,7 @@ go tool pipeline-validate -json docs-ai/deliveries/DEL-001/report.md
 
 ---
 
-## Gestão de Entregas, Sensores e Módulos (v0.6.0 – v0.14.1)
+## Gestão de Entregas, Sensores e Módulos (v0.6.0 – v0.15.0)
 
 A CLI unificada expande os recursos de governança autônoma e determinística:
 
@@ -331,7 +331,7 @@ pipeline-ai -agent validate
 ```
 
 ### Avaliação Semântica Calibrada (`pipeline-ai eval`)
-Submete uma avaliação semântica calibrada (System One / Jev ou nativo Gemini) nos modos binário (`noul`), múltipla escolha (`choice`) ou pontuação contínua (`score`) (D-34, D-35, D-41):
+Submete uma avaliação semântica calibrada (System One / Jev, nativo Gemini ou provider local nativo Kronk via `/v1/decide`) nos modos binário (`noul`), múltipla escolha (`choice`) ou pontuação contínua (`score`), além de avaliação em lote via `-presets` (D-34, D-35, D-41):
 ```bash
 # Avaliação binária (default -mode noul) com provider nativo Gemini Hydrogen (Thinking Tier low):
 export GEMINI_API_KEY="AIzaSy..."
@@ -351,6 +351,9 @@ cat main.go | pipeline-ai eval -provider gemini -question "o pacote é main?" -j
 
 # Auditoria anti-overengineering usando o preset semântico calibrado YAGNI:
 git diff | pipeline-ai eval -preset yagni -threshold 0.8
+
+# Avaliação em lote de múltiplos presets com o provider local nativo Kronk (/v1/decide):
+git diff | pipeline-ai eval -provider kronk -presets yagni,minimalism -threshold 0.8
 ```
 Protegido por salvaguardas mandatórias: autenticação segura via header `x-goog-api-key` (SEC-01), anti-hallucination em escolhas (SEC-01), bounds e calibração normalizada em scores (SEC-02), redação de tokens (`[REDACTED]`), limite de 512KB no estado e timeout estrito (SEC-03).
 
