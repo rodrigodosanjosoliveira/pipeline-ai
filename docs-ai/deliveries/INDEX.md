@@ -7,6 +7,7 @@ Ordem: mais recente primeiro.
 
 | ID | Task | Título | Tipo | Data | Status |
 |---|---|---|---|---|---|
+| DEL-064 | TASK-064 | Workflow Seguro de Publicação Automática de Releases com GoReleaser (.github/workflows/release.yml) | ci | 2026-12-15 | concluida |
 | DEL-063 | TASK-063 | Distribuição Multiplataforma (.goreleaser.yaml) e Compatibilidade CLAUDE.md no Scaffold | feat | 2026-12-12 | concluida |
 | DEL-062 | TASK-062 | Batch de Múltiplos Presets (-presets) em pipeline-ai eval e EvalBatchNoul | feat | 2026-12-12 | concluida |
 | DEL-061 | TASK-061 | Provider Nativo Kronk (/v1/decide) no Sensor Semântico, CLI e MCP | feat | 2026-12-11 | concluida |
