@@ -13,6 +13,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/audit"
+	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/config"
 )
 
 // Directory and file constants for metrics storage.
@@ -107,6 +110,7 @@ type DORAMetrics struct {
 	TimeToRestore       time.Duration   `json:"time_to_restore"` // Average MTTR
 	RestoresTotal       int             `json:"restores_total"`
 	Semantic            SemanticSummary `json:"semantic"`
+	HookAudit           *audit.Summary  `json:"hook_audit,omitempty"`
 }
 
 // DORAOptions configures time-window parameters for DORA calculation.
@@ -737,15 +741,50 @@ func CalculateDORAWithOptions(rootDir string, opts ...DORAOptions) (DORAMetrics,
 	if err != nil {
 		return DORAMetrics{}, err
 	}
-	return CalculateDORA(data, opts...), nil
+	dora := CalculateDORA(data, opts...)
+	dora.HookAudit = loadHookAuditSummary(rootDir)
+	return dora, nil
 }
 
 // GetDORA loads data from rootDir and calculates DORA metrics.
 func GetDORA(rootDir string, opts ...DORAOptions) (*DORAMetrics, error) {
-	data, err := Load(rootDir)
+	dora, err := CalculateDORAWithOptions(rootDir, opts...)
 	if err != nil {
 		return nil, err
 	}
-	dora := CalculateDORA(data, opts...)
 	return &dora, nil
+}
+
+func loadHookAuditSummary(rootDir string) *audit.Summary {
+	auditRel := config.DefaultHookAuditPath
+	baseDir := rootDir
+	if cfg, err := config.Load(rootDir); err == nil && cfg != nil {
+		auditRel = cfg.HookAuditPath()
+		baseDir = cfg.Root()
+	} else if err != nil && !errors.Is(err, config.ErrNotFound) {
+		return &audit.Summary{
+			ByAgent:    map[string]int{},
+			ByPath:     map[string]int{},
+			ByReason:   map[string]int{},
+			ChainValid: false,
+			ChainError: fmt.Sprintf("invalid configuration: %v", err),
+		}
+	}
+	logPath := filepath.Join(baseDir, filepath.FromSlash(auditRel))
+	if _, err := os.Lstat(logPath); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+	}
+	sum, err := audit.SummarizeFile(logPath)
+	if err != nil {
+		return &audit.Summary{
+			ByAgent:    map[string]int{},
+			ByPath:     map[string]int{},
+			ByReason:   map[string]int{},
+			ChainValid: false,
+			ChainError: err.Error(),
+		}
+	}
+	return &sum
 }

@@ -352,8 +352,8 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "metrics",
-				Description:  "Display DORA engineering and governance metrics (summary, list)",
-				Usage:        "pipeline-ai metrics <summary|list> [-dir <path>] [-window <days>] [-json]",
+				Description:  "Display DORA engineering, governance, and hook audit metrics (summary, list, audit)",
+				Usage:        "pipeline-ai metrics <summary|list|audit> [-dir <path>] [-window <days>] [-json]",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
 					{Name: "dir", Type: "string", Default: ".", Description: "Project root directory"},
@@ -363,8 +363,9 @@ func buildCLISchema() CLISchema {
 				OutputSchema: map[string]any{
 					"type": "object",
 					"properties": map[string]any{
-						"summary": map[string]any{"type": "object"},
-						"events":  map[string]any{"type": "array"},
+						"summary":    map[string]any{"type": "object"},
+						"events":     map[string]any{"type": "array"},
+						"hook_audit": map[string]any{"type": "object"},
 					},
 				},
 			},

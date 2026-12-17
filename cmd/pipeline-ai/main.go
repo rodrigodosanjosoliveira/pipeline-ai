@@ -27,6 +27,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/audit"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/config"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/dashboard"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/debt"
@@ -375,7 +376,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  doctor     Diagnose the local environment (Go 1.24+, git, gh, hooks, and .pipeline-ai.json)")
 	fmt.Fprintln(w, "  module     Manage optional pipeline modules (list [-json], enable, disable)")
 	fmt.Fprintln(w, "  sensor     Run quality sensors (fmt, vet, test) with structured output")
-	fmt.Fprintln(w, "  metrics    Display DORA engineering and governance metrics (summary, list)")
+	fmt.Fprintln(w, "  metrics    Display DORA engineering and governance metrics (summary, list, audit)")
 	fmt.Fprintln(w, "  dashboard  Generate and render an interactive HTML engineering and metrics dashboard")
 	fmt.Fprintln(w, "  mcp        Run the MCP server over stdio (JSON-RPC 2.0)")
 	fmt.Fprintln(w, "  eval       Submit a calibrated semantic evaluation (System One / Jev)")
@@ -1247,7 +1248,7 @@ func runMetrics(args []string, agentMode bool, stdout, stderr io.Writer) int {
 		arg := args[i]
 		if strings.HasPrefix(arg, "-") {
 			flagArgs = append(flagArgs, arg)
-			if (arg == "-dir" || arg == "-window") && i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+			if (arg == "-dir" || arg == "--dir" || arg == "-window" || arg == "--window") && i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
 				flagArgs = append(flagArgs, args[i+1])
 				i++
 			}
@@ -1320,6 +1321,23 @@ func runMetrics(args []string, agentMode bool, stdout, stderr io.Writer) int {
 			dora.Semantic.AverageConfidence*100.0, dora.Semantic.AverageDuration)
 		fmt.Fprintf(stdout, "  By Mode:                 noul=%d, choice=%d, score=%d\n",
 			dora.Semantic.ByMode["noul"], dora.Semantic.ByMode["choice"], dora.Semantic.ByMode["score"])
+		if dora.HookAudit != nil {
+			fmt.Fprintln(stdout)
+			fmt.Fprintln(stdout, "Hook Audit Log:")
+			chainStatus := "VALID"
+			if !dora.HookAudit.ChainValid {
+				chainStatus = "TAMPERED"
+			}
+			fmt.Fprintf(stdout, "  Chain Integrity:         %s\n", chainStatus)
+			if dora.HookAudit.ChainError != "" {
+				fmt.Fprintf(stdout, "  Chain Error:             %s\n", dora.HookAudit.ChainError)
+			}
+			fmt.Fprintf(stdout, "  Total Entries:           %d (deny: %d, allow: %d)\n",
+				dora.HookAudit.TotalEntries, dora.HookAudit.DenyTotal, dora.HookAudit.AllowTotal)
+			if len(dora.HookAudit.FalsePositiveCandidates) > 0 {
+				fmt.Fprintf(stdout, "  False-Positive Alerts:   %d\n", len(dora.HookAudit.FalsePositiveCandidates))
+			}
+		}
 		return 0
 
 	case "list":
@@ -1366,10 +1384,98 @@ func runMetrics(args []string, agentMode bool, stdout, stderr io.Writer) int {
 		}
 		return 0
 
+	case "audit":
+		auditRel := config.DefaultHookAuditPath
+		baseDir := absDir
+		if cfg, cfgErr := config.Load(absDir); cfgErr == nil && cfg != nil {
+			auditRel = cfg.HookAuditPath()
+			baseDir = cfg.Root()
+		} else if cfgErr != nil && !errors.Is(cfgErr, config.ErrNotFound) {
+			fmt.Fprintf(stderr, "metrics audit: failed to load configuration: %v\n", cfgErr)
+			return 1
+		}
+
+		logPath := filepath.Join(baseDir, filepath.FromSlash(auditRel))
+		sum, err := audit.SummarizeFile(logPath)
+		if err != nil {
+			fmt.Fprintf(stderr, "metrics audit: failed to summarize audit log: %v\n", err)
+			return 1
+		}
+
+		if isJSON {
+			enc := json.NewEncoder(stdout)
+			enc.SetIndent("", "  ")
+			if err := enc.Encode(sum); err != nil {
+				fmt.Fprintf(stderr, "metrics audit: failed to encode JSON: %v\n", err)
+				return 1
+			}
+			if !sum.ChainValid {
+				return 1
+			}
+			return 0
+		}
+
+		chainStatus := "VALID"
+		if !sum.ChainValid {
+			chainStatus = "TAMPERED"
+		}
+		fmt.Fprintln(stdout, "Hook Audit Log Summary:")
+		fmt.Fprintf(stdout, "  Log Path:        %s\n", logPath)
+		fmt.Fprintf(stdout, "  Chain Integrity: %s\n", chainStatus)
+		if sum.ChainError != "" {
+			fmt.Fprintf(stdout, "  Chain Error:     %s\n", sum.ChainError)
+		}
+		fmt.Fprintf(stdout, "  Total Entries:   %d (deny: %d, allow: %d)\n",
+			sum.TotalEntries, sum.DenyTotal, sum.AllowTotal)
+
+		if len(sum.ByAgent) > 0 {
+			fmt.Fprintln(stdout, "\nDenials by Agent:")
+			for _, k := range sortedCountKeys(sum.ByAgent) {
+				fmt.Fprintf(stdout, "  - %-24s %d\n", k, sum.ByAgent[k])
+			}
+		}
+		if len(sum.ByPath) > 0 {
+			fmt.Fprintln(stdout, "\nDenials by Path:")
+			for _, k := range sortedCountKeys(sum.ByPath) {
+				fmt.Fprintf(stdout, "  - %-40s %d\n", k, sum.ByPath[k])
+			}
+		}
+		if len(sum.ByReason) > 0 {
+			fmt.Fprintln(stdout, "\nDenials by Reason:")
+			for _, k := range sortedCountKeys(sum.ByReason) {
+				fmt.Fprintf(stdout, "  - %-40s %d\n", k, sum.ByReason[k])
+			}
+		}
+		if len(sum.FalsePositiveCandidates) > 0 {
+			fmt.Fprintln(stdout, "\nFalse-Positive Candidates (repeated denials >= 2):")
+			for _, c := range sum.FalsePositiveCandidates {
+				fmt.Fprintf(stdout, "  - agent=%s path=%s count=%d\n", c.AgentType, c.TargetPath, c.Count)
+			}
+		}
+
+		if !sum.ChainValid {
+			return 1
+		}
+		return 0
+
 	default:
-		fmt.Fprintf(stderr, "metrics: unknown subcommand: %q (use 'summary' or 'list')\n", subcmd)
+		fmt.Fprintf(stderr, "metrics: unknown subcommand: %q (use 'summary', 'list', or 'audit')\n", subcmd)
 		return 1
 	}
+}
+
+func sortedCountKeys(m map[string]int) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if m[keys[i]] != m[keys[j]] {
+			return m[keys[i]] > m[keys[j]]
+		}
+		return keys[i] < keys[j]
+	})
+	return keys
 }
 
 func runDashboard(args []string, agentMode bool, stdout, stderr io.Writer) int {

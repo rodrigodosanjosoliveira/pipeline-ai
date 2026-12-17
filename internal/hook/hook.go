@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/audit"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/config"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/state"
 )
@@ -201,9 +202,19 @@ func Run(stdin io.Reader, stdout, stderr io.Writer) int {
 
 	path = resolveTargetPath(path, start, cfg.Root())
 
+	// SEC-01: Audit log self-tampering protection runs unconditionally before
+	// immutable, RBAC, editor-agent, or active-delivery checks.
+	if cfg.IsAuditLogPath(path) {
+		msg := fmt.Sprintf("BLOCKED by pipeline-ai: path %q is a protected hook audit log (no agent or active delivery may modify it).\n", path)
+		fmt.Fprint(stderr, msg)
+		recordAudit(cfg, agent, tool, path, "deny", "protected hook audit log (tampering blocked)", "", stderr)
+		return replyDeny(in.isAntigravity(), msg, stdout)
+	}
+
 	if cfg.IsImmutable(path) {
 		msg := fmt.Sprintf("BLOCKED by pipeline-ai: path %q is strictly immutable (no agent is allowed to write to it directly).\n", path)
 		fmt.Fprint(stderr, msg)
+		recordAudit(cfg, agent, tool, path, "deny", "strictly immutable path", "", stderr)
 		return replyDeny(in.isAntigravity(), msg, stdout)
 	}
 
@@ -211,14 +222,21 @@ func Run(stdin io.Reader, stdout, stderr io.Writer) int {
 		if allowed, rbacReason := cfg.CheckAgentWrite(agent, path); !allowed {
 			msg := rbacBlockMessage(path, agent, rbacReason)
 			fmt.Fprint(stderr, msg)
+			auditReason := "agent RBAC denied"
+			if rbacReason != "" {
+				auditReason = "agent RBAC: " + rbacReason
+			}
+			recordAudit(cfg, agent, tool, path, "deny", auditReason, "", stderr)
 			return replyDeny(in.isAntigravity(), msg, stdout)
 		}
 	}
 
 	if !cfg.IsProtected(path) {
+		recordAudit(cfg, agent, tool, path, "allow", "unprotected path", "", stderr)
 		return replyAllow(in.isAntigravity(), stdout)
 	}
 	if cfg.IsEditorAgent(agent) {
+		recordAudit(cfg, agent, tool, path, "allow", "authorized editor agent", "", stderr)
 		return replyAllow(in.isAntigravity(), stdout)
 	}
 
@@ -227,6 +245,7 @@ func Run(stdin io.Reader, stdout, stderr io.Writer) int {
 	if agent == "" {
 		active, activeErr := state.IsActive(cfg.Root())
 		if active {
+			recordAudit(cfg, agent, tool, path, "allow", "active delivery", "", stderr)
 			return replyAllow(in.isAntigravity(), stdout)
 		}
 		if errors.Is(activeErr, state.ErrExpired) {
@@ -238,13 +257,66 @@ func Run(stdin io.Reader, stdout, stderr io.Writer) int {
 			}
 			msg := fmt.Sprintf("BLOCKED by pipeline-ai: active delivery %s expired at %s. Renew with 'pipeline-ai delivery open %s' or finalize with 'pipeline-ai delivery close'.\n", delID, expStr, delID)
 			fmt.Fprint(stderr, msg)
+			recordAudit(cfg, agent, tool, path, "deny", "active delivery expired", delID, stderr)
 			return replyDeny(in.isAntigravity(), msg, stdout)
 		}
 	}
 
 	msg := blockMessage(path, agent, cfg)
 	fmt.Fprint(stderr, msg)
+	auditReason := "direct edit to protected path"
+	if agent != "" {
+		auditReason = "unauthorized agent on protected path"
+	}
+	recordAudit(cfg, agent, tool, path, "deny", auditReason, "", stderr)
 	return replyDeny(in.isAntigravity(), msg, stdout)
+}
+
+// recordAudit appends a structured hook decision to the configured JSONL audit
+// log. It never records file contents or tool payload bodies, and write errors
+// are emitted as warnings to stderr without altering the enforcement decision.
+func recordAudit(cfg *config.Config, agent, tool, absPath, decision, reason, deliveryID string, stderr io.Writer) {
+	if cfg == nil || !cfg.IsHookAuditEnabled() {
+		return
+	}
+	if decision == "allow" && !cfg.HookAuditLogAllow() {
+		return
+	}
+
+	targetPath := filepath.ToSlash(filepath.Clean(absPath))
+	if rel, ok := cfg.RelPath(absPath); ok {
+		targetPath = rel
+	}
+
+	if deliveryID == "" {
+		if activeDel, err := state.Get(cfg.Root()); err == nil && activeDel != nil {
+			deliveryID = activeDel.DeliveryID
+		}
+	}
+
+	auditPath := filepath.Join(cfg.Root(), filepath.FromSlash(cfg.HookAuditPath()))
+	// SEC-02: Verify canonical containment inside cfg.Root() before appending so
+	// intermediate directory symlinks cannot redirect audit writes outside root.
+	if rel, ok := cfg.RelPath(auditPath); !ok || !strings.EqualFold(rel, cfg.HookAuditPath()) {
+		fmt.Fprintf(stderr, "pipeline-hook: warning: refusing to append audit log outside configured path %q\n", cfg.HookAuditPath())
+		return
+	}
+
+	_, err := audit.Append(auditPath, audit.Entry{
+		AgentType:  agent,
+		Tool:       tool,
+		TargetPath: targetPath,
+		Decision:   decision,
+		Reason:     reason,
+		DeliveryID: deliveryID,
+	}, audit.Options{
+		RootDir:    cfg.Root(),
+		MaxBytes:   cfg.HookAuditMaxBytes(),
+		MaxBackups: cfg.HookAuditMaxBackups(),
+	})
+	if err != nil {
+		fmt.Fprintf(stderr, "pipeline-hook: warning: failed to append audit log: %v\n", err)
+	}
 }
 
 func replyAllow(isAntigravity bool, stdout io.Writer) int {

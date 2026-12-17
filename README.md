@@ -16,9 +16,9 @@ The core tool is the unified **`pipeline-ai`** CLI, statically compiled in pure 
 | `pipeline-ai run` | Deterministic Pipeline Runner that executes `doctor` → `sensor` → `validate` in batch with active delivery auto-detection, *Bounded Output* (`-max-output-bytes`, `-verbose-output`), and telemetry (D-27, D-39). |
 | `pipeline-ai plugin` | Official Antigravity plugin validator and installer (`verify`, `install`, `-dry-run`, `-json`) (DEL-023, D-40, D-47). |
 | `pipeline-ai dashboard` | Generates an interactive, responsive HTML dashboard (Generative UI) with DORA metrics, pipeline state, and deliveries (DEL-022). |
-| `pipeline-ai metrics` | Telemetry and observability engine with deterministic calculation of the four DORA metrics (`summary`, `list`, `-json`) (DEL-020). |
+| `pipeline-ai metrics` | Telemetry and observability engine with deterministic calculation of the four DORA metrics and PreToolUse audit log verification (`summary`, `list`, `audit`, `-json`) (DEL-020, DEL-070). |
 | `pipeline-ai handoff` | Automated parser and validator for inter-skill handoff contracts (`validate`) hardened with fuzz testing (C12). |
-| `pipeline-ai hook` | `PreToolUse` hook that enforces `immutable_paths`, per-agent file-pattern RBAC (`agent_permissions`), and `protected_paths`/`editor_agents` governance (D-11). |
+| `pipeline-ai hook` | `PreToolUse` hook that enforces `immutable_paths`, per-agent file-pattern RBAC (`agent_permissions`), `protected_paths`/`editor_agents` governance, and append-only SHA-256 hash-chained decision auditing (`hook_audit`) (D-11, DEL-069, DEL-070). |
 | `pipeline-ai validate` | Validates the delivery report before committing and opening a PR, enforcing strict Git safeguards (D-14). Supports `-json`. |
 | `pipeline-ai sync` | Synchronizes and updates skills (`.agents/skills`), rules, and hooks in existing projects without touching business code (`-dry-run`, `-json`) (D-40, D-47). |
 | `pipeline-ai delivery` | Manages the active delivery lifecycle (`open`, `close`, `status`, `-json`), with TTL support and temporal governance (D-21, D-40). |
@@ -258,6 +258,25 @@ Example configuration for a desktop project (`examples/desktop/.pipeline-ai.json
 - **Hardening Recommendation:** When using deny-only rules (such as `dev-implementation` with `deny: ["**/*_test.go"]`), add `.pipeline-ai.json` to `immutable_paths` so no agent can weaken its own RBAC ruleset.
 - **Diagnostics:** `pipeline-ai doctor` validates `agent_permissions` and reports the configured rule count (e.g., `3 agent RBAC rules`).
 
+### PreToolUse Hook Audit Log (`hook_audit`)
+
+`hook_audit` is an optional configuration block in `.pipeline-ai.json` that controls the append-only, tamper-evident JSONL audit log recorded by `pipeline-ai hook` (`PreToolUse`):
+
+```json
+"hook_audit": {
+  "enabled": true,
+  "path": ".pipeline-state/hook-audit.jsonl",
+  "log_allow": false,
+  "max_bytes": 1048576,
+  "max_backups": 3
+}
+```
+
+- **Deny-Only by Default:** Enabled out of the box (`enabled: true`) at `.pipeline-state/hook-audit.jsonl` (gitignored under `.pipeline-state/`), logging every `deny` decision while omitting `allow` decisions unless `log_allow: true` is opted in.
+- **Tamper-Evident SHA-256 Hash Chain:** Each JSONL record stores `ts`, `agent_type`, `tool`, `target_path`, `decision`, `reason`, `delivery_id`, `prev_hash`, and `hash` (linking back to the previous record's SHA-256 digest from a 64-zero genesis hash), written with `0600` permissions and zero file-content or secret leakage.
+- **Bounded Rotation:** When the active file reaches `max_bytes` (default `1 MiB`), it rotates up to `max_backups` generations (default `3`, e.g., `.1`, `.2`, `.3`), with each rotated file maintaining its own self-contained hash chain.
+- **Intrinsic Self-Tampering Protection:** `pipeline-ai hook` unconditionally denies and logs any edit targeting the configured audit log or its rotated backups, even for authorized `editor_agents` or during an active delivery. Path validation fails closed on traversal (`..`), absolute paths, control characters, and symlink escapes.
+
 ---
 
 ## Automation and Gates (`Taskfile.yml`)
@@ -492,7 +511,7 @@ The four DORA metrics are computed and adapted for machine-speed delivery:
 ### CLI Usage:
 
 ```bash
-# Human-readable summary of the 4 DORA metrics:
+# Human-readable summary of the 4 DORA metrics (includes Hook Audit summary when present):
 pipeline-ai metrics summary
 
 # Structured JSON output for integrations or dashboards:
@@ -500,9 +519,15 @@ pipeline-ai metrics summary -json
 
 # Detailed list of deliveries and per-stage durations:
 pipeline-ai metrics list
+
+# Verify PreToolUse audit log SHA-256 hash chain and inspect denial breakdowns:
+pipeline-ai metrics audit
+pipeline-ai metrics audit -dir . -json
 ```
 
-Atomic, fail-safe persistence in `.pipeline-state/metrics.json` (including `SemanticSummary` aggregation for Jev evaluations across `noul`, `choice`, and `score` modes), backed by a parser hardened with **continuous Fuzz Testing** (over 1.1M iterations without panics).
+`pipeline-ai metrics audit` verifies the SHA-256 hash chain across every canonical JSONL entry, surfaces denial counts by agent, target path, reason, and repeated-denial false-positive candidates, and exits with code `0` when the chain is valid or `1` if tampering or corruption is detected.
+
+Atomic, fail-safe persistence in `.pipeline-state/metrics.json` (including `SemanticSummary` aggregation for Jev evaluations across `noul`, `choice`, and `score` modes and `HookAudit` summaries), backed by parsers hardened with **continuous Fuzz Testing**.
 
 ---
 
