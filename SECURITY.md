@@ -1,38 +1,38 @@
-# Política de Segurança (Security Policy)
+# Security Policy
 
-## Versões Suportadas
+## Supported Versions
 
-Mantemos correções de segurança para a versão estável mais recente da linha `v0.x` e para a branch `main`:
+We maintain security fixes for the latest stable release in the `v0.x` line and for the `main` branch:
 
-| Versão | Suportada |
+| Version | Supported |
 | --- | --- |
-| `v0.15.x` / `main` | :white_check_mark: Sim |
-| `< v0.15.0` | :x: Não |
+| `v0.15.x` / `main` | :white_check_mark: Yes |
+| `< v0.15.0` | :x: No |
 
-## Como Reportar uma Vulnerabilidade
+## Reporting a Vulnerability
 
-**Por favor, não abra issues públicas para relatar vulnerabilidades de segurança.**
+**Please do not open public issues to report security vulnerabilities.**
 
-Se você descobrir uma falha de segurança no `pipeline-ai` (por exemplo: vazamento de credenciais em logs/CLI/MCP, bypass de hooks `PreToolUse`, falhas de validação em `pipeline-validate` ou vulnerabilidades em workflows CI):
+If you discover a security flaw in `pipeline-ai` (for example: credential leaks in logs/CLI/MCP, `PreToolUse` hook bypasses, validation flaws in `pipeline-validate`, or CI workflow vulnerabilities):
 
-1. Utilize o recurso **Report a vulnerability** na aba **Security → Advisories** deste repositório no GitHub:
+1. Use the **Report a vulnerability** feature under the **Security → Advisories** tab of this GitHub repository:
    `https://github.com/rodrigodosanjosoliveira/pipeline-ai/security/advisories/new`
-2. Inclua na descrição:
-   - Passos claros para reproduzir o problema;
-   - Versão do `pipeline-ai` e ambiente (OS / versão do Go);
-   - Impacto estimado e, se possível, sugestão de mitigação.
+2. Include in your description:
+   - Clear steps to reproduce the issue;
+   - `pipeline-ai` version and environment (OS / Go version);
+   - Estimated impact and, if possible, a suggested mitigation.
 
-### Prazo de Resposta
+### Response Timeline
 
-- **Confirmação de recebimento:** em até 72 horas.
-- **Triagem e avaliação:** em até 7 dias corridos.
-- **Correção e divulgação coordenada:** assim que a correção for validada e publicada em release.
+- **Acknowledgment:** within 72 hours.
+- **Triage and assessment:** within 7 calendar days.
+- **Fix and coordinated disclosure:** as soon as the fix is validated and published in a release.
 
-## Controles de Segurança Nativos do Projeto
+## Native Project Security Controls
 
-O `pipeline-ai` adota práticas defensivas verificadas continuamente:
+`pipeline-ai` enforces defensive practices that are continuously verified:
 
-- **Zero dependências externas no `go.mod`:** 100% Go stdlib para minimizar superfície de supply chain.
-- **Sensor `govulncheck` (`pipeline-ai sensor -vuln`):** auditoria de vulnerabilidades invocadas no grafo de chamadas.
-- **Redação obrigatória de segredos (`SEC-03`):** chaves (`GEMINI_API_KEY`, `JEV_API_KEY`, `KRONK_API_KEY`, `PIPELINE_SEMANTIC_API_KEY`) são enviadas exclusivamente via headers HTTP (nunca em URLs) e redigidas com `[REDACTED]` em mensagens de erro.
-- **Superfície de segurança (`security_surface_paths`):** alterações em `go.mod`, `go.sum` ou `.github/workflows/` exigem auditoria formal (`require_security: true`) no `pipeline-validate`.
+- **Zero external dependencies in `go.mod`:** 100% Go stdlib to minimize the supply-chain attack surface.
+- **`govulncheck` sensor (`pipeline-ai sensor -vuln`):** audits reachable vulnerabilities in the call graph.
+- **Mandatory secret redaction (`SEC-03`):** keys (`GEMINI_API_KEY`, `JEV_API_KEY`, `KRONK_API_KEY`, `PIPELINE_SEMANTIC_API_KEY`) are sent exclusively via HTTP headers (never in URLs) and redacted with `[REDACTED]` in error messages.
+- **Security surface (`security_surface_paths`):** changes to `go.mod`, `go.sum`, or `.github/workflows/` require a formal security audit (`require_security: true`) in `pipeline-validate`.

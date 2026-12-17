@@ -2,56 +2,55 @@ version: '3'
 
 tasks:
   default:
-    desc: Executa todas as verificações principais
+    desc: Run all primary verification checks
     cmds:
       - task: check
 
   fmt:
-    desc: Formata todos os arquivos Go
+    desc: Format all Go files
     cmds:
       - gofmt -w .
 
   fmt:check:
-    desc: Verifica se o código Go está formatado
+    desc: Check whether Go code is formatted
     cmds:
       - test -z "$(gofmt -l .)"
 
   vet:
-    desc: Roda análise estática da stdlib (go vet)
+    desc: Run stdlib static analysis (go vet)
     cmds:
       - go vet ./...
 
   test:
-    desc: Executa a suíte de testes unitários
+    desc: Run the unit test suite
     cmds:
       - go test -v ./...
 
   test:race:
-    desc: Executa testes com detector de concorrência (-race)
+    desc: Run tests with the race detector (-race)
     cmds:
       - go test -race -v ./...
 
   build:
-    desc: Compila todos os pacotes e comandos
+    desc: Build all packages and commands
     cmds:
       - go build -v ./...
 
   vuln:
-    desc: Verifica vulnerabilidades conhecidas com govulncheck
+    desc: Check known vulnerabilities with govulncheck
     cmds:
       - go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
   check:
-    desc: Executa format, vet e testes
+    desc: Run format check, vet, and tests
     cmds:
       - task: fmt:check
       - task: vet
       - task: test
 
   ci:
-    desc: Executa os mesmos gates exigidos na pipeline de CI
+    desc: Run the same gates required by the CI pipeline
     cmds:
       - task: fmt:check
       - task: vet
       - task: test:race
-

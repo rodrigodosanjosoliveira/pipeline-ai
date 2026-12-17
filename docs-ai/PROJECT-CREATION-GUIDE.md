@@ -1,103 +1,103 @@
-# Guia de Criação de Novos Projetos (pipeline-ai)
+# New Project Creation Guide (pipeline-ai)
 
-> Roteiro prático e determinístico para inicializar novos projetos com o padrão **pipeline-ai** integrado nativamente ao ecossistema **Antigravity**.
-
----
-
-## 1. Pré-requisitos no WSL2 / Linux
-
-- **Go 1.24+**: Obrigatório para suportar a diretiva `tool` no `go.mod`.
-- **Git** e **GitHub CLI (`gh`)**: Autenticado para submissão de Pull Requests.
-- **Node.js / npm**: Para projetos com frontend React / Wails.
+> Practical, deterministic playbook for initializing new projects with the **pipeline-ai** pattern natively integrated with the **Antigravity** ecosystem.
 
 ---
 
-## 2. Como Criar um Novo Projeto (1 Comando)
+## 1. Prerequisites on WSL2 / Linux
 
-Crie o diretório do novo projeto e execute o `pipeline-init` diretamente via `go run`:
+- **Go 1.24+**: Required to support the `tool` directive in `go.mod`.
+- **Git** and **GitHub CLI (`gh`)**: Authenticated for Pull Request submission.
+- **Node.js / npm**: Required for projects with a React / Wails frontend.
+
+---
+
+## 2. How to Create a New Project (1 Command)
+
+Create the new project directory and run `pipeline-init` directly via `go run`:
 
 ```bash
-mkdir ~/workspace/meu-novo-app
-cd ~/workspace/meu-novo-app
+mkdir ~/workspace/my-new-app
+cd ~/workspace/my-new-app
 
 go run github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-init@latest
 ```
 
-O utilitário iniciará o **modo interativo**, perguntando:
-1. **Nome do projeto** (ex: `meu-novo-app`)
-2. **Formato**:
-   - `1) desktop` (Go + Wails v3 + React em binário único)
-   - `2) api` (Servidor Go API + UI React)
-   - `3) cli` (Aplicação de terminal / linha de comando em Go)
-3. **Banco de dados**:
+The utility starts in **interactive mode**, prompting for:
+1. **Project name** (e.g., `my-new-app`)
+2. **Format**:
+   - `1) desktop` (Go + Wails v3 + React in a single binary)
+   - `2) api` (Go API server + React UI)
+   - `3) cli` (Go terminal / command-line application)
+3. **Database**:
    - `1) PostgreSQL`
    - `2) MongoDB`
    - `3) DynamoDB`
-4. **Caminho do módulo Go** (ex: `github.com/rodrigodosanjosoliveira/meu-novo-app`)
+4. **Go module path** (e.g., `github.com/rodrigodosanjosoliveira/my-new-app`)
 
 ---
 
-## 3. Criação Não Interativa (Via Flags)
+## 3. Non-Interactive Creation (Via Flags)
 
-Para scripts de automação ou inicialização rápida sem perguntas:
+For automation scripts or quick initialization without prompts:
 
-### Exemplo CLI / Terminal (Go puro):
+### CLI / Terminal Example (Pure Go):
 ```bash
 go run github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-ai@latest init \
-  -name=meu-cli \
+  -name=my-cli \
   -type=cli \
   -db=postgres \
-  -module=github.com/rodrigodosanjosoliveira/meu-cli
+  -module=github.com/rodrigodosanjosoliveira/my-cli
 ```
 
-### Exemplo Desktop (Wails v3 + PostgreSQL):
+### Desktop Example (Wails v3 + PostgreSQL):
 ```bash
 go run github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-init@latest \
-  -name=gestor-desktop \
+  -name=desktop-manager \
   -type=desktop \
   -db=postgres \
-  -module=github.com/rodrigodosanjosoliveira/gestor-desktop
+  -module=github.com/rodrigodosanjosoliveira/desktop-manager
 ```
 
-### Exemplo API (Go API + MongoDB):
+### API Example (Go API + MongoDB):
 ```bash
 go run github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-init@latest \
-  -name=catalogo-api \
+  -name=catalog-api \
   -type=api \
   -db=mongo \
-  -module=github.com/rodrigodosanjosoliveira/catalogo-api
+  -module=github.com/rodrigodosanjosoliveira/catalog-api
 ```
 
 ---
 
-## 4. O que é Gerado Automaticamente
+## 4. What Is Generated Automatically
 
-Ao executar o comando, o toolkit entrega o projeto 100% pronto para uso:
+Running the command scaffolds a ready-to-use project:
 
-| Componente | O que é configurado |
+| Component | What gets configured |
 |---|---|
-| **Git & Hooks** | `git init` executado, hook `.githooks/pre-push` instalado (bloqueando pushes diretos na `main`) e `.gitignore` configurado para Go e credenciais. |
-| **Go & Toolchain** | `go.mod` inicializado com diretivas `tool` apontando para `pipeline-hook` e `pipeline-validate`. |
-| **Antigravity Hooks** | `.agents/hooks.json` configurado com `PreToolUse` (bloqueio ativo de caminhos protegidos) e `PostToolUse` (`gofmt -w .`). |
-| **Skills Nativas** | Todas as skills do pipeline instaladas em `.agents/skills/` (`pm-triage`, `architecture-guardrails`, `test-writer`, `dev-implementation`, `code-reviewer`, `security-review`, `supply-chain-review`, `qa-validation`, `release-ops`, `docs-update`, `git-delivery`, `agent-auditor`). |
-| **Regras de Governança** | `AGENTS.md` e `GEMINI.md` com placeholders preenchidos; regras contextuais em `.agents/rules/`. |
-| **Governança Go** | `.pipeline-ai.json` configurado de acordo com o formato escolhido (`desktop` ou `api`). |
-| **Documentação Raiz** | `docs-ai/01-INVARIANTES-GLOBAIS.md`, `docs-ai/03-MAPA-RAPIDO-MODULOS.md`, `docs-ai/DECISOES.md` e estrutura de deliveries com `INDEX.md`. |
-| **Taskfile & Código Inicial** | `Taskfile.yml` com tarefas determinísticas (`build`, `test`, `vet`, `validate`) e ponto de entrada Go inicial (`main.go`). |
+| **Git & Hooks** | `git init` executed, `.githooks/pre-push` hook installed (blocking direct pushes to `main`), and `.gitignore` configured for Go and credentials. |
+| **Go & Toolchain** | `go.mod` initialized with `tool` directives pointing to `pipeline-hook` and `pipeline-validate`. |
+| **Antigravity Hooks** | `.agents/hooks.json` configured with `PreToolUse` (active blocking of protected paths) and `PostToolUse` (`gofmt -w .`). |
+| **Native Skills** | All pipeline skills installed under `.agents/skills/` (`pm-triage`, `architecture-guardrails`, `test-writer`, `dev-implementation`, `code-reviewer`, `security-review`, `supply-chain-review`, `qa-validation`, `release-ops`, `docs-update`, `git-delivery`, `agent-auditor`). |
+| **Governance Rules** | `AGENTS.md` and `GEMINI.md` populated from templates; contextual rules under `.agents/rules/`. |
+| **Go Governance** | `.pipeline-ai.json` configured according to the chosen format (`desktop`, `api`, or `cli`). |
+| **Root Documentation** | `docs-ai/01-GLOBAL-INVARIANTS.md`, `docs-ai/03-MODULE-QUICK-MAP.md`, `docs-ai/DECISIONS.md`, and deliveries structure with `INDEX.md`. |
+| **Taskfile & Starter Code** | `Taskfile.yml` with deterministic tasks (`build`, `test`, `vet`, `validate`) and initial Go entrypoint (`main.go`). |
 
 ---
 
-## 5. Como Iniciar o Desenvolvimento no Antigravity
+## 5. Getting Started in Antigravity
 
-1. **Abra o projeto no Antigravity IDE ou Antigravity:**
+1. **Open the project in Antigravity IDE or Antigravity:**
    ```bash
-   cd ~/workspace/meu-novo-app
+   cd ~/workspace/my-new-app
    ```
-   No Antigravity IDE: **File → Open Folder** → selecione a pasta do WSL2.
+   In Antigravity IDE: **File → Open Folder** → select your WSL2 directory.
 
-2. **Inicie sua primeira demanda:**
-   - No chat do Antigravity, acione a skill `pm-triage`:
+2. **Start your first request:**
+   - In the Antigravity chat, invoke the `pm-triage` skill:
    ```text
-   Olá! Gostaria de abrir uma nova demanda técnica para implementar a funcionalidade X.
+   Hi! I'd like to open a new technical request to implement feature X.
    ```
-   - O `pm-triage` lerá o `AGENTS.md`, atribuirá o `DEL-001` no `docs-ai/deliveries/INDEX.md` e conduzirá as etapas sequenciais com gates determinísticos comprovados!
+   - `pm-triage` reads `AGENTS.md`, assigns `DEL-001` in `docs-ai/deliveries/INDEX.md`, and drives the sequential stages with verified deterministic gates.

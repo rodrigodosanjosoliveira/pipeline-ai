@@ -1,137 +1,136 @@
-# Mapa Rápido dos Módulos da Aplicação
+# Application Module Quick Map
 
-> Este documento serve de guia para o `pm-triage` e os agentes técnicos identificarem módulos impactados pelo caminho de arquivos, sem necessidade de ler a base de código inteira.
+> This document serves as a guide for `pm-triage` and technical agents to identify impacted modules from file paths without needing to read the entire codebase.
 
 ---
 
-## Fluxo de Execução com Segurança Bidirecional
+## Execution Flow with Bidirectional Security
 
 ```text
 pm-triage
-  → architecture-guardrails [com REQUISITOS_SEGURANCA quando SECURITY: sim]
+  → architecture-guardrails [with SECURITY_REQUIREMENTS when SECURITY: yes]
   → [data-model]
   → test-writer
   → dev-implementation
   → code-reviewer
   → [migration-reviewer] [query-performance]
-  → security-review        [auditoria do diff vs requisitos do PRE]
-  → supply-chain-review    (quando go.mod/go.sum mudarem)
+  → security-review        [diff audit against PRE requirements]
+  → supply-chain-review    (when go.mod/go.sum change)
   → qa-validation
   → [release-ops]
   → docs-update
   → git-delivery
 ```
 
-### Papéis na Segurança Bidirecional:
-- **`architecture-guardrails [com REQUISITOS_SEGURANCA quando SECURITY: sim]`**: Quando a demanda toca superfície de segurança, o guardrails realiza a modelagem de ameaças e estabelece a lista de `REQUISITOS_SEGURANCA` para orientar os testes adversariais do `test-writer`.
-- **`security-review [auditoria do diff vs requisitos do PRE]`**: Realiza a auditoria cruzada do diff contra os `REQUISITOS_SEGURANCA` gerados no PRE e valida a ausência de vulnerabilidades invocadas via `govulncheck ./...`.
+### Roles in Bidirectional Security:
+- **`architecture-guardrails [with SECURITY_REQUIREMENTS when SECURITY: yes]`**: When a request touches the security surface, guardrails performs threat modeling and defines the `SECURITY_REQUIREMENTS` list to guide adversarial tests in `test-writer`.
+- **`security-review [diff audit against PRE requirements]`**: Cross-audits the diff against the `SECURITY_REQUIREMENTS` defined in PRE and verifies there are no called vulnerabilities via `govulncheck ./...`.
 
 ---
 
-## 1. Formato Desktop (Wails v3 + Go + React)
+## 1. Desktop Format (Wails v3 + Go + React)
 
-A arquitetura de um projeto desktop concentra backend Go e UI React empacotados num único executável binário.
+The desktop project architecture bundles the Go backend and React UI into a single executable binary.
 
 ```text
-├── main.go               # Ponto de entrada Go e inicialização da runtime Wails v3
-├── Taskfile.yml          # Tarefas determinísticas de build, dev e gates
-├── .pipeline-ai.json     # Configuração de governança (caminhos protegidos e módulos)
-├── .agents/              # Skills, regras e hooks do Antigravity
-├── build/                # Superfície de segurança: manifests Windows, ícones e empacotamento
-├── frontend/             # Interface do usuário (UI)
-│   └── src/              # Componentes React, hooks, estado (Zustand), Tailwind
-├── internal/             # Código de backend protegido
-│   ├── app/              # Orquestração da aplicação e bindings expostos ao Wails/JS
-│   ├── domain/           # Regras de negócio puras, entidades e interfaces (sem I/O)
-│   ├── storage/          # Superfície de segurança: persistência e drivers de banco
-│   └── config/           # Parsing e validação de variáveis de ambiente
-└── docs-ai/              # Relatórios de entregas e documentação de arquitetura
+├── main.go               # Go entrypoint and Wails v3 runtime initialization
+├── Taskfile.yml          # Deterministic build, dev, and gate tasks
+├── .pipeline-ai.json     # Governance configuration (protected paths and modules)
+├── .agents/              # Antigravity skills, rules, and hooks
+├── build/                # Security surface: Windows manifests, icons, and packaging
+├── frontend/             # User interface (UI)
+│   └── src/              # React components, hooks, state (Zustand), Tailwind
+├── internal/             # Protected backend code
+│   ├── app/              # Application orchestration and bindings exposed to Wails/JS
+│   ├── domain/           # Pure business rules, entities, and interfaces (no I/O)
+│   ├── storage/          # Security surface: persistence and database drivers
+│   └── config/           # Environment variable parsing and validation
+└── docs-ai/              # Delivery reports and architecture documentation
 ```
 
-### Guia de Roteamento por Caminho (Desktop):
-- Alterações em `internal/domain/`: lógica de negócio → `architecture-guardrails` → `test-writer` → `dev-implementation`.
-- Alterações em `internal/app/`: novos métodos expostos ao frontend → requer sincronização dos bindings do Wails.
-- Alterações em `internal/storage/` ou `internal/auth/`: superfície de segurança → ativa `SECURITY: sim`.
-- Alterações em `frontend/src/`: apenas UI → validação de build frontend (`npm run build`).
-- Alterações em `build/`: empacotamento ou privilégios de sistema Windows → ativa `release-ops` e `security-review`.
+### Path Routing Guide (Desktop):
+- Changes in `internal/domain/`: business logic → `architecture-guardrails` → `test-writer` → `dev-implementation`.
+- Changes in `internal/app/`: new methods exposed to the frontend → requires syncing Wails bindings.
+- Changes in `internal/storage/` or `internal/auth/`: security surface → activates `SECURITY: yes`.
+- Changes in `frontend/src/`: UI only → frontend build validation (`npm run build`).
+- Changes in `build/`: packaging or Windows system privileges → activates `release-ops` and `security-review`.
 
 ---
 
-## 2. Formato API (Go API + UI React Separada)
+## 2. API Format (Go API + Separate React UI)
 
-Projetos no formato API estruturam um servidor backend independente com pontos de entrada em `cmd/`.
+API-format projects structure an independent backend server with entrypoints under `cmd/`.
 
 ```text
 ├── cmd/
 │   └── api/
-│       └── main.go       # Ponto de entrada do servidor HTTP / daemon
-├── Taskfile.yml          # Automação de tarefas e gates
-├── .pipeline-ai.json     # Configuração de governança
-├── .agents/              # Skills, regras e hooks do Antigravity
-├── migrations/           # Scripts DDL de migração de banco (superfície de segurança)
-├── frontend/             # Aplicação SPA / Web consumidor
+│       └── main.go       # HTTP server / daemon entrypoint
+├── Taskfile.yml          # Task and gate automation
+├── .pipeline-ai.json     # Governance configuration
+├── .agents/              # Antigravity skills, rules, and hooks
+├── migrations/           # Database migration DDL scripts (security surface)
+├── frontend/             # SPA / consumer web application
 │   └── src/              # React, TypeScript, Tailwind
-├── internal/             # Código de backend protegido
-│   ├── http/             # Rotas, controllers HTTP, serialização e middlewares
-│   ├── domain/           # Entidades, casos de uso e regras de negócio
-│   ├── storage/          # Persistência e repositórios de dados
-│   └── config/           # Configuração de ambiente e flags
-└── docs-ai/              # Relatórios de entregas e documentação de arquitetura
+├── internal/             # Protected backend code
+│   ├── http/             # Routes, HTTP handlers/controllers, serialization, and middleware
+│   ├── domain/           # Entities, use cases, and business rules
+│   ├── storage/          # Persistence and data repositories
+│   └── config/           # Environment configuration and flags
+└── docs-ai/              # Delivery reports and architecture documentation
 ```
 
-### Guia de Roteamento por Caminho (API):
-- Alterações em `internal/http/middleware/` ou `internal/auth/`: ativa compulsoriamente `SECURITY: sim`.
-- Alterações em `migrations/`: ativa obrigatoriamente `MIGRATION: sim` e a skill `migration-reviewer`.
-- Alterações em `internal/storage/`: avaliar se índices ou queries exigem `PERFORMANCE: sim`.
-- Alterações em `cmd/`: ciclo de vida do servidor, sinais de SO e graceful shutdown.
+### Path Routing Guide (API):
+- Changes in `internal/http/middleware/` or `internal/auth/`: mandatorily activates `SECURITY: yes`.
+- Changes in `migrations/`: mandatorily activates `MIGRATION: yes` and the `migration-reviewer` skill.
+- Changes in `internal/storage/`: evaluate whether indexes or queries require `PERFORMANCE: yes`.
+- Changes in `cmd/`: server lifecycle, OS signals, and graceful shutdown.
 
 ---
 
-## 3. Formato CLI / Terminal (Aplicações de Linha de Comando em Go)
+## 3. CLI / Terminal Format (Go Command-Line Applications)
 
-Projetos no formato CLI estruturam ferramentas de terminal puras sem dependências de frontend.
+CLI-format projects structure pure terminal tools with no frontend dependencies.
 
 ```text
 ├── cmd/
-│   └── <nome-do-app>/
-│       └── main.go       # Ponto de entrada CLI, parsing de flags/comandos e streams
-├── Taskfile.yml          # Automação de tarefas e gates da CLI
-├── .pipeline-ai.json     # Configuração de governança (project_type: "cli")
-├── .agents/              # Skills, regras e hooks do Antigravity
-├── internal/             # Código protegido da CLI
-│   ├── app/              # Execução dos comandos e handlers da CLI
-│   ├── domain/           # Entidades e regras de negócio puras
-│   ├── storage/          # Persistência local ou conectores (quando houver)
-│   └── config/           # Configurações de ambiente e flags
-└── docs-ai/              # Relatórios de entregas e documentação de arquitetura
+│   └── <app-name>/
+│       └── main.go       # CLI entrypoint, flag/command parsing, and streams
+├── Taskfile.yml          # CLI task and gate automation
+├── .pipeline-ai.json     # Governance configuration (project_type: "cli")
+├── .agents/              # Antigravity skills, rules, and hooks
+├── internal/             # Protected CLI code
+│   ├── app/              # CLI command execution and handlers
+│   ├── domain/           # Entities and pure business rules
+│   ├── storage/          # Local persistence or connectors (when applicable)
+│   └── config/           # Environment configuration and flags
+└── docs-ai/              # Delivery reports and architecture documentation
 ```
 
-### Guia de Roteamento por Caminho (CLI):
-- Alterações em `cmd/<app>/`: pontos de entrada, flags, ajuda e streams stdout/stderr.
-- Alterações em `internal/app/`: orquestração e execução de fluxos da CLI.
-- Alterações em `internal/storage/` ou `internal/auth/`: ativa `SECURITY: sim`.
+### Path Routing Guide (CLI):
+- Changes in `cmd/<app>/`: entrypoints, flags, help text, and stdout/stderr streams.
+- Changes in `internal/app/`: orchestration and execution of CLI workflows.
+- Changes in `internal/storage/` or `internal/auth/`: activates `SECURITY: yes`.
 
 ---
 
-## 4. Módulos Internos de Governança (`pipeline-ai`)
+## 4. Internal Governance Modules (`pipeline-ai`)
 
-| Pacote / Comando | Responsabilidade | Símbolos / Ferramentas Principais |
+| Package / Command | Responsibility | Key Symbols / Tools |
 |---|---|---|
-| `internal/debt` | Inventário determinístico de atalhos deliberados (`// shortcut: <limite> \| upgrade: <gatilho>`) | `ParseComment`, `ScanDir`, `ShortcutItem`, `Summary` |
-| `internal/sensor/semantic` | Sensoriamento semântico Jev (`noul`, `choice`, `score`) e presets calibrados | `ResolvePreset` (preset `yagni`, aliases `minimalism` e `ponytail`) |
-| `internal/dashboard` | Geração de relatórios e Dashboard Generative UI HTML com DORA, Jev e Debt Ledger | `GenerateData`, `RenderHTML`, `RenderMarkdown` |
-| `cmd/pipeline-ai` | CLI unificada da esteira | Subcomandos `debt`, `eval -preset`, `dashboard`, `metrics`, `run` |
-| `internal/mcp` | Servidor MCP stdio nativo | Tools `pipeline_list_debt`, `pipeline_eval_semantic`, `pipeline_get_dashboard_html` |
+| `internal/debt` | Deterministic inventory of deliberate shortcuts (`// shortcut: <limit> \| upgrade: <trigger>`) | `ParseComment`, `ScanDir`, `ShortcutItem`, `Summary` |
+| `internal/sensor/semantic` | Jev semantic sensing (`noul`, `choice`, `score`) and calibrated presets | `ResolvePreset` (`yagni` preset, `minimalism` and `ponytail` aliases) |
+| `internal/dashboard` | Report generation and Generative UI HTML Dashboard with DORA, Jev, and Debt Ledger | `GenerateData`, `RenderHTML`, `RenderMarkdown` |
+| `cmd/pipeline-ai` | Unified pipeline CLI | Subcommands `debt`, `eval -preset`, `dashboard`, `metrics`, `run` |
+| `internal/mcp` | Native stdio MCP server | Tools `pipeline_list_debt`, `pipeline_eval_semantic`, `pipeline_get_dashboard_html` |
 
 ---
 
-## 5. Diretórios Globais do Padrão (Todos os Formatos)
+## 5. Global Pattern Directories (All Formats)
 
-| Diretório / Arquivo | Função | Nível de Acesso |
+| Directory / File | Purpose | Access Level |
 |---|---|---|
-| `.agents/` | Configurações, hooks e skills de automação do Antigravity | Protegido |
-| `.github/workflows/` | Automação de CI/CD e gates remotos | Superfície de Segurança |
-| `go.mod` / `go.sum` | Grafo de dependências e ferramentas do Go | Superfície de Segurança |
-| `docs-ai/deliveries/` | Relatórios de entregas (`report.md`) e índice (`INDEX.md`) | Aberto para escrita de relatórios |
-| `docs-ai/` | Decisões e invariantes de arquitetura | Aberto para leitura |
-
+| `.agents/` | Antigravity automation config, hooks, and skills | Protected |
+| `.github/workflows/` | CI/CD automation and remote gates | Security Surface |
+| `go.mod` / `go.sum` | Go dependency graph and tools | Security Surface |
+| `docs-ai/deliveries/` | Delivery reports (`report.md`) and index (`INDEX.md`) | Open for writing reports |
+| `docs-ai/` | Architecture decisions and invariants | Open for reading |

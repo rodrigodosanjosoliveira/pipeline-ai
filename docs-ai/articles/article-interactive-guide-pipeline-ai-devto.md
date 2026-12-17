@@ -2,7 +2,7 @@
 
 When building engineering tools for AI agents, you eventually hit a paradox: the more deterministic and well-engineered the architecture becomes, the harder it is to explain through a traditional `README.md`.
 
-In **`pipeline-ai`**, we accumulated six in-depth technical articles, dozens of architectural decisions in `docs-ai/DECISOES.md`, 16 modular skills, and a unified pure-Go CLI featuring *Bounded Output*, *Dual-Audience CLI*, Gemini 4 Hydrogen *Thinking Tier* routing, a native `govulncheck` supply-chain sensor, and DORA telemetry. Everything was documented — yet trapped inside a static "wall of text."
+In **`pipeline-ai`**, we accumulated six in-depth technical articles, dozens of architectural decisions in `docs-ai/DECISIONS.md`, 16 modular skills, and a unified pure-Go CLI featuring *Bounded Output*, *Dual-Audience CLI*, Gemini 4 Hydrogen *Thinking Tier* routing, a native `govulncheck` supply-chain sensor, and DORA telemetry. Everything was documented — yet trapped inside a static "wall of text."
 
 To solve this, we built and published the **[`pipeline-ai` Step-by-Step Interactive Guide](https://rodrigodosanjosoliveira.github.io/pipeline-ai/)** on GitHub Pages. In this 7th article of the series, we break down why we built it, its 100% self-contained zero-build architecture, the five real-world pain points it demonstrates visually, and how architectural rule **D-46** keeps it permanently up to date.
 
@@ -71,9 +71,9 @@ Publishing to `https://rodrigodosanjosoliveira.github.io/pipeline-ai/` is automa
 
 The biggest risk of any interactive guide is going stale two weeks after launch. In `pipeline-ai`, we solved this by making guide maintenance an **enforced pipeline rule**.
 
-Architectural decision **D-46** (recorded in `docs-ai/DECISOES.md` and embedded directly in `.agents/skills/docs-update/SKILL.md`) mandates:
+Architectural decision **D-46** (recorded in `docs-ai/DECISIONS.md` and embedded directly in `.agents/skills/docs-update/SKILL.md`) mandates:
 
-> Whenever a delivery introduces a user- or agent-facing feature worthy of demonstration, or publishes a new article in `docs-ai/artigos/`, the `docs-update` agent must update `LESSONS` and `LESSON_ARTICLES` in `docs/interactive/index.html`.
+> Whenever a delivery introduces a user- or agent-facing feature worthy of demonstration, or publishes a new article in `docs-ai/articles/`, the `docs-update` agent must update `LESSONS` and `LESSON_ARTICLES` in `docs/interactive/index.html`.
 
 This paid off immediately in the very next delivery (`DEL-048`, `-dry-run` preview mode): `docs-update` automatically updated lesson `03-dual-audience` and its references before opening the PR. The Interactive Guide is no longer a side project — it is a **living artifact synchronized on every delivery**.
 

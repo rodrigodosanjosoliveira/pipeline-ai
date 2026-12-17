@@ -1,23 +1,22 @@
 ---
-name: Proposta de Funcionalidade
-about: Sugira uma ideia ou nova capacidade para o pipeline-ai
+name: Feature Request
+about: Suggest an idea or new capability for pipeline-ai
 title: 'feat: '
 labels: 'enhancement'
 assignees: ''
 ---
 
-**Sua proposta está relacionada a um problema? Por favor, descreva.**
-Uma descrição clara e concisa de qual é a dor ou limitação.
+**Is your feature request related to a problem? Please describe.**
+A clear and concise description of the pain point or limitation.
 
-**Descreva a solução que você gostaria de ver**
-Uma descrição detalhada do que você deseja que aconteça ou de como a funcionalidade deve se comportar.
+**Describe the solution you'd like**
+A detailed description of what you want to happen or how the feature should behave.
 
-**Alternativas consideradas**
-Quaisquer abordagens ou ferramentas alternativas que você considerou.
+**Alternatives considered**
+Any alternative approaches or tools you considered.
 
-**Invariantes de Arquitetura**
-Como essa proposta se alinha aos invariantes do projeto (Go 1.24+, stdlib pura, ausência de dependências externas, etc.)?
+**Architectural Invariants**
+How does this proposal align with the project invariants (Go 1.24+, pure stdlib, zero external dependencies, etc.)?
 
-**Contexto Adicional**
-Adicione qualquer outro contexto, exemplos de uso ou referências sobre a proposta aqui.
-
+**Additional Context**
+Add any other context, usage examples, or references about the proposal here.

@@ -1,64 +1,63 @@
-# Invariantes Globais do Projeto
+# Global Project Invariants
 
-> Este documento estabelece as regras invioláveis de arquitetura, código, segurança e fluxo de trabalho.
-> Nenhuma decisão técnica ou implementação pode violar estes invariantes sem aprovação explícita do arquiteto.
-
----
-
-## 1. Stack e Ferramental
-
-1. **Go 1.24+ obrigatório:**
-   - O projeto utiliza a diretiva `tool` no `go.mod` para gerenciar ferramentas de desenvolvimento determinísticas (substituindo o antigo padrão `tools.go`). Versões anteriores do Go não são suportadas.
-2. **Testes com a stdlib `testing`:**
-   - Padrão **table-driven tests**.
-   - Asserções feitas com construções idiomáticas da biblioteca padrão (`t.Errorf`, `t.Fatalf`).
-   - `testify` ou outros frameworks de asserção são estritamente *opt-in* e precisam de justificativa formal.
-3. **Sem CGO em projetos Desktop:**
-   - O binário desktop (Go + Wails v3 + React) deve compilar sem CGO (`CGO_ENABLED=0`).
-   - Isso garante a cross-compilação direta a partir do ambiente WSL2 (Linux) gerando o binário Windows `.exe` sem necessidade de Docker ou toolchains cruzadas externas.
-   - O agente `architecture-guardrails` deve barrar qualquer dependência externa que exija CGO.
-4. **Wails v3 com versão fixada:**
-   - Em projetos desktop, a versão exata do `wails3` deve ser fixada no `go.mod` e no `Taskfile.yml`. Por ser uma versão em desenvolvimento, *builds* não podem variar entre ambientes.
-5. **Frontend em React + TypeScript:**
-   - Componentes funcionais com Hooks.
-   - Gerenciamento de estado compartilhado via **Zustand**.
-   - Estilização com **Tailwind CSS** (sem estilos inline ou CSS solto).
+> This document establishes the non-negotiable rules for architecture, code, security, and workflow.
+> No technical decision or implementation may violate these invariants without explicit architect approval.
 
 ---
 
-## 2. Dependências e Supply Chain
+## 1. Stack and Tooling
 
-1. **Dependência externa exige justificativa:**
-   - A biblioteca padrão do Go cobre a maior parte das necessidades. Qualquer inclusão de pacote externo em `go.mod` deve ser justificada no handoff de arquitetura.
-2. **Gatilho de Supply Chain:**
-   - Toda alteração em `go.mod` ou `go.sum` aciona compulsoriamente a skill `supply-chain-review`.
-   - É obrigatória a execução do `govulncheck ./...` e `go mod verify`.
+1. **Go 1.24+ required:**
+   - The project uses the `tool` directive in `go.mod` to manage deterministic development tools (replacing the legacy `tools.go` pattern). Earlier Go versions are not supported.
+2. **Tests with stdlib `testing`:**
+   - **Table-driven tests** by default.
+   - Assertions written with idiomatic standard library constructs (`t.Errorf`, `t.Fatalf`).
+   - `testify` or other assertion frameworks are strictly *opt-in* and require formal justification.
+3. **No CGO in Desktop projects:**
+   - The desktop binary (Go + Wails v3 + React) must compile without CGO (`CGO_ENABLED=0`).
+   - This ensures direct cross-compilation from WSL2 (Linux) producing a Windows `.exe` binary without Docker or external cross-compilation toolchains.
+   - The `architecture-guardrails` agent must block any external dependency that requires CGO.
+4. **Pinned Wails v3 version:**
+   - In desktop projects, the exact `wails3` version must be pinned in `go.mod` and `Taskfile.yml`. Because it is still in development, *builds* must not drift across environments.
+5. **React + TypeScript frontend:**
+   - Functional components with Hooks.
+   - Shared state management via **Zustand**.
+   - Styling with **Tailwind CSS** (no inline styles or loose CSS files).
 
 ---
 
-## 3. Segurança e Segredos
+## 2. Dependencies and Supply Chain
 
-1. **Zero credenciais em código:**
-   - Nenhum segredo, chave privada, token ou senha pode ser versionado no Git.
-   - Todas as configurações sensíveis são injetadas exclusivamente via variáveis de ambiente (`.env`).
-   - Arquivos `.env*`, `.pem`, `.key` e diretórios de credenciais são barrados por `.gitignore` e pelo validador de delivery.
-2. **Salvaguarda de Segurança (D-14):**
-   - Alterações que toquem a superfície de segurança (`security_surface_paths` em `.pipeline-ai.json`, incluindo `internal/auth/`, `internal/crypto/`, `go.mod`, `.github/workflows/`) exigem a flag `require_security: true` e a revisão formal pela skill `security-review`.
+1. **External dependencies require justification:**
+   - The Go standard library covers most needs. Any addition of an external package to `go.mod` must be justified in the architecture handoff.
+2. **Supply Chain trigger:**
+   - Every change to `go.mod` or `go.sum` mandatorily triggers the `supply-chain-review` skill.
+   - Running `govulncheck ./...` and `go mod verify` is mandatory.
 
 ---
 
-## 4. Governança e Git
+## 3. Security and Secrets
 
-1. **Sessão principal não edita código protegido:**
-   - O hook nativo `PreToolUse` do Antigravity bloqueia tentativas de edição direta da sessão principal em caminhos protegidos (`protected_paths`).
-   - Código de produção só é alterado por skills autorizadas (`dev-implementation`, `test-writer`, `docs-update`).
-2. **Padrão de Branch e Commit:**
-   - **Branch:** `task/{code}` ou `feat/{nome}`
+1. **Zero credentials in code:**
+   - No secret, private key, token, or password may be committed to Git.
+   - All sensitive configuration is injected exclusively via environment variables (`.env`).
+   - `.env*`, `.pem`, `.key` files and credential directories are blocked by `.gitignore` and the delivery validator.
+2. **Security Safeguard (D-14):**
+   - Changes touching the security surface (`security_surface_paths` in `.pipeline-ai.json`, including `internal/auth/`, `internal/crypto/`, `go.mod`, `.github/workflows/`) require `require_security: true` and formal review by the `security-review` skill.
+
+---
+
+## 4. Governance and Git
+
+1. **The main session does not edit protected code:**
+   - Antigravity's native `PreToolUse` hook blocks direct edit attempts from the main session on protected paths (`protected_paths`).
+   - Production code is only modified by authorized skills (`dev-implementation`, `test-writer`, `docs-update`).
+2. **Branch and Commit Convention:**
+   - **Branch:** `task/{code}` or `feat/{name}`
    - **Commit:** `{type}({scope}): {summary} [{task_code}]`
-3. **Pushes diretos na `main` são bloqueados:**
-   - O repositório utiliza `.githooks/pre-push` local. Pushes diretos para `main` falham fatalmente.
-   - Toda entrega entra via Pull Request (`gh pr create`).
-4. **Validação de Entrega:**
-   - Toda tarefa deve gerar um relatório em `docs-ai/deliveries/{DELIVERY_ID}/report.md` registrado no `INDEX.md`.
-   - O comando `go tool pipeline-validate` deve retornar código `0` antes da abertura do PR.
-
+3. **Direct pushes to `main` are blocked:**
+   - The repository uses a local `.githooks/pre-push` hook. Direct pushes to `main` fail fatally.
+   - Every delivery is submitted via Pull Request (`gh pr create`).
+4. **Delivery Validation:**
+   - Every task must produce a report at `docs-ai/deliveries/{DELIVERY_ID}/report.md` registered in `INDEX.md`.
+   - `go tool pipeline-validate` must exit with code `0` before opening a PR.

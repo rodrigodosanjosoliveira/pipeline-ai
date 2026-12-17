@@ -1,28 +1,27 @@
 ---
-name: Relatório de Bug
-about: Crie um relatório para nos ajudar a reproduzir e corrigir um problema
+name: Bug Report
+about: Create a report to help us reproduce and fix an issue
 title: 'fix: '
 labels: 'bug'
 assignees: ''
 ---
 
-**Descrição do Bug**
-Uma descrição clara e concisa do que aconteceu.
+**Bug Description**
+A clear and concise description of what happened.
 
-**Passos para Reproduzir**
-Passos para reproduzir o comportamento:
-1. Executar comando '...'
-2. Passar arquivo '...'
-3. Ver erro
+**Steps to Reproduce**
+Steps to reproduce the behavior:
+1. Run command '...'
+2. Pass file '...'
+3. See error
 
-**Comportamento Esperado**
-O que você esperava que acontecesse.
+**Expected Behavior**
+What you expected to happen.
 
-**Ambiente:**
-- SO: [ex: Ubuntu 24.04, WSL2, macOS]
-- Go Version: [ex: go version go1.24.0 linux/amd64]
-- Versão do pipeline-ai: [ex: v0.3.1]
+**Environment:**
+- OS: [e.g., Ubuntu 24.04, WSL2, macOS]
+- Go Version: [e.g., go version go1.24.0 linux/amd64]
+- pipeline-ai Version: [e.g., v0.15.0]
 
-**Contexto Adicional**
-Logs, mensagens de saída do terminal ou qualquer outro detalhe relevante.
-
+**Additional Context**
+Logs, terminal output, or any other relevant details.

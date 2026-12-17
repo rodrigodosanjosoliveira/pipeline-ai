@@ -1,20 +1,19 @@
-## Descrição
+## Description
 
-Breve resumo da motivação e do que foi implementado ou corrigido.
+Brief summary of the motivation and what was implemented or fixed.
 
-## Tipo de Alteração
+## Type of Change
 
-- [ ] `feat`: Nova funcionalidade
-- [ ] `fix`: Correção de bug
-- [ ] `docs`: Alteração em documentação
-- [ ] `refactor`: Refatoração sem alteração de comportamento
-- [ ] `test`: Adição ou melhoria de testes
-- [ ] `ci`: Alterações no pipeline de CI/CD ou automação
+- [ ] `feat`: New feature
+- [ ] `fix`: Bug fix
+- [ ] `docs`: Documentation change
+- [ ] `refactor`: Refactoring without behavioral change
+- [ ] `test`: Adding or improving tests
+- [ ] `ci`: Changes to CI/CD pipeline or automation
 
-## Checklist de Verificação
+## Verification Checklist
 
-- [ ] O código segue os invariantes do projeto (Go 1.24+, stdlib pura, sem dependências externas).
-- [ ] Testes unitários com a biblioteca `testing` foram incluídos/atualizados.
-- [ ] `task check` (ou `gofmt -l .`, `go vet ./...`, `go test -race ./...`) passou com sucesso.
-- [ ] A documentação relevante (`README.md`, `docs-ai/`) foi atualizada, se aplicável.
-
+- [ ] Code follows project invariants (Go 1.24+, pure stdlib, no external dependencies).
+- [ ] Unit tests using the `testing` package were added/updated.
+- [ ] `task check` (or `gofmt -l .`, `go vet ./...`, `go test -race ./...`) passed cleanly.
+- [ ] Relevant documentation (`README.md`, `docs-ai/`) was updated, if applicable.

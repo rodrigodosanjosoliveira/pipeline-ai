@@ -1,26 +1,26 @@
-# Declaração de Acessibilidade (Accessibility)
+# Accessibility Statement
 
-O projeto **pipeline-ai** tem o compromisso de manter suas interfaces — incluindo a CLI, o Dashboard HTML (`pipeline-ai dashboard`) e o [Guia Interativo Step-by-Step](https://rodrigodosanjosoliveira.github.io/pipeline-ai/) — acessíveis e utilizáveis pelo maior número possível de pessoas.
+The **pipeline-ai** project is committed to keeping its interfaces—including the CLI, the HTML Dashboard (`pipeline-ai dashboard`), and the [Step-by-Step Interactive Guide](https://rodrigodosanjosoliveira.github.io/pipeline-ai/)—accessible and usable by as many people as possible.
 
-## Recursos de Acessibilidade Suportados
+## Supported Accessibility Features
 
-- **Navegação completa por teclado no Guia Interativo:**
-  - `←` / `→`: navegar entre etapas;
-  - `Space`: pausar/retomar animações dos diagramas SVG;
-  - `R`: reiniciar a animação da etapa atual;
-  - `⌘K` / `Ctrl+K`: busca global por lições e conceitos;
-  - `Esc`: fechar modais e menus.
-- **Temas Light e Dark de alto contraste:** alternância nativa no Guia Interativo e no Dashboard HTML.
-- **Saída estruturada e limpa na CLI:** suporte a `-json`, `-agent`, detecção de `TTY` e mensagens de erro claras com `cause`, `hint` e `fix_command`.
-- **Atributos semânticos:** uso de `role="img"`, `aria-label` e estrutura semântica HTML5 (`<main>`, `<aside>`, `<header>`).
+- **Full keyboard navigation in the Interactive Guide:**
+  - `←` / `→`: navigate between steps;
+  - `Space`: pause/resume SVG diagram animations;
+  - `R`: restart the current step's animation;
+  - `⌘K` / `Ctrl+K`: global search across lessons and concepts;
+  - `Esc`: close modals and menus.
+- **High-contrast Light and Dark themes:** native theme toggling in both the Interactive Guide and the HTML Dashboard.
+- **Clean, structured CLI output:** support for `-json`, `-agent`, `TTY` detection, and clear error messages with `cause`, `hint`, and `fix_command`.
+- **Semantic markup:** use of `role="img"`, `aria-label`, and semantic HTML5 landmarks (`<main>`, `<aside>`, `<header>`).
 
-## Limitações Conhecidas
+## Known Limitations
 
-- Os diagramas SVG animados do Guia Interativo ainda não respeitam automaticamente a preferência do sistema `prefers-reduced-motion` (mas podem ser pausados imediatamente com a tecla `Space` ou pelo botão **Pausar**).
+- The animated SVG diagrams in the Interactive Guide do not yet automatically respect the system `prefers-reduced-motion` preference (however, animations can be paused immediately with the `Space` key or the **Pause** button).
 
-## Como Reportar Barreiras de Acessibilidade
+## Reporting Accessibility Barriers
 
-Se você encontrar qualquer barreira de acessibilidade na CLI, no Dashboard ou no Guia Interativo, abra uma issue em:
+If you encounter any accessibility barrier in the CLI, the Dashboard, or the Interactive Guide, please open an issue at:
 `https://github.com/rodrigodosanjosoliveira/pipeline-ai/issues/new`
 
-Descreva a tela/comando afetado, a tecnologia assistiva ou navegador utilizado e o comportamento esperado.
+Please describe the affected screen or command, the assistive technology or browser used, and the expected behavior.
