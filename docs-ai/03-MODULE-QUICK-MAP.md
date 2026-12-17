@@ -121,12 +121,12 @@ CLI-format projects structure pure terminal tools with no frontend dependencies.
 | `cmd/pipeline-hook` | Standalone `PreToolUse` hook binary (`go tool` compatible) | `hook.Run` |
 | `cmd/pipeline-validate` | Standalone delivery report validator binary (`go tool` compatible) | `validate.Run`, `validate.RunJSON` |
 | `cmd/pipeline-init` | Legacy standalone project scaffolding binary | `scaffold.Scaffold` |
-| `internal/config` | `.pipeline-ai.json` loader, validator, `model_routing`, and `routing_profile` (`hydrogen`/`neon`/`carbon`) | `Load`, `Config`, `ModelRoutingForProfile`, `ResolveSkillModel`, `EnableModule`, `DisableModule` |
+| `internal/config` | `.pipeline-ai.json` loader, validator, symlink-safe root resolution, per-agent RBAC glob engine (`agent_permissions`), `model_routing`, and `routing_profile` (`hydrogen`/`neon`/`carbon`) | `Load`, `Config`, `AgentPermission`, `CheckAgentWrite`, `IsImmutable`, `IsProtected`, `ModelRoutingForProfile`, `ResolveSkillModel`, `EnableModule`, `DisableModule` |
 | `internal/dashboard` | Generative UI HTML & Markdown dashboard with DORA, semantic telemetry, skills, and Debt Ledger | `CollectDashboardData`, `RenderHTML`, `RenderMarkdown` |
 | `internal/debt` | Deterministic inventory of deliberate shortcuts (`// shortcut: <limit> \| upgrade: <trigger>`) | `ParseComment`, `ScanDir`, `ShortcutItem`, `Summary` |
 | `internal/doctor` | Environment diagnostics (Go 1.24+, `gofmt`, `git`, `gh`, `core.hooksPath`, `.pipeline-ai.json`, `.agents/`) | `Collect`, `Run`, `RunJSON` |
 | `internal/handoff` | Inter-skill Handoff Contract parser & validator (canonical English + PT legacy aliases) | `Parse`, `Validate`, `ValidateContent`, `Handoff`, `Signals` |
-| `internal/hook` | `PreToolUse` deterministic guard enforcing `protected_paths`, `immutable_paths`, `editor_agents`, and active delivery TTL | `Evaluate`, `Run` |
+| `internal/hook` | Fail-closed `PreToolUse` deterministic guard enforcing `immutable_paths` > per-agent RBAC (`agent_permissions` `deny`/`allow`) > `protected_paths`/`editor_agents` > active delivery TTL | `Run`, `ExitAllow`, `ExitBlock` |
 | `internal/mcp` | Native JSON-RPC 2.0 stdio MCP server (13 tools, 5 `pipeline://` resources) | `NewServer`, `ServeStdio`, `ScaffoldDelivery` |
 | `internal/metrics` | Passive atomic telemetry store (`.pipeline-state/metrics.json`) and DORA + semantic aggregation | `GetDORA`, `RecordEvent`, `RecordDeliveryClose`, `RecordSemanticEvalWithProvider` |
 | `internal/plugin` | Antigravity plugin bundle validator and idempotent installer (`-dry-run` support) | `ValidateManifest`, `VerifyBundle`, `PlanInstallToDir`, `InstallToDir` |

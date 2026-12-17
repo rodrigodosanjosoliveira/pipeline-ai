@@ -24,6 +24,14 @@ const FileName = ".pipeline-ai.json"
 // projects that do not adopt the pipeline simply do not have the file.
 var ErrNotFound = errors.New("config: " + FileName + " not found")
 
+// AgentPermission defines per-agent file-pattern write rules (RBAC).
+// Deny patterns always take precedence over Allow patterns.
+// When Allow is non-empty, writes to unmatched paths are denied by default.
+type AgentPermission struct {
+	Allow []string `json:"allow,omitempty"`
+	Deny  []string `json:"deny,omitempty"`
+}
+
 // Config represents the contents of .pipeline-ai.json.
 type Config struct {
 	// Version allows evolving the schema without breaking older projects.
@@ -44,6 +52,9 @@ type Config struct {
 
 	// EditorAgents are agents authorized to edit code (D-11).
 	EditorAgents []string `json:"editor_agents"`
+
+	// AgentPermissions defines deterministic per-agent file-pattern write rules (RBAC).
+	AgentPermissions map[string]AgentPermission `json:"agent_permissions,omitempty"`
 
 	// SecuritySurfacePaths are paths whose modification automatically enables
 	// require_security, even if triage omitted it (D-14).
@@ -191,6 +202,9 @@ func (c *Config) validate() error {
 			return errors.New("model_routing must not contain empty keys or values")
 		}
 	}
+	if err := c.validateAgentPermissions(); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -330,11 +344,12 @@ func (c *Config) IsModuleEnabled(name string) bool {
 // IsEditorAgent reports whether agentType is authorized to edit code.
 // An empty agentType represents the main session, which is never authorized.
 func (c *Config) IsEditorAgent(agentType string) bool {
-	if agentType == "" {
+	norm := normalizeAgentName(agentType)
+	if norm == "" {
 		return false
 	}
 	for _, a := range c.EditorAgents {
-		if strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(agentType)) {
+		if normalizeAgentName(a) == norm {
 			return true
 		}
 	}
@@ -367,16 +382,45 @@ func (c *Config) IsSecuritySurface(relPath string) bool {
 	return matchesAny(filepath.ToSlash(relPath), c.SecuritySurfacePaths)
 }
 
-// relToRoot converts an absolute path to a path relative to the project root.
-// It returns ok=false if the path is outside the root.
-func (c *Config) relToRoot(absPath string) (string, bool) {
-	canonicalRoot := resolveSymlinkAncestors(c.root)
+// maxSymlinkHops caps recursive symlink expansion to prevent infinite loops.
+const maxSymlinkHops = 40
 
-	clean, err := filepath.Abs(absPath)
+// relToRoot converts an input path to a slash-separated path relative to the
+// project root. Relative paths are anchored to c.root (not process CWD),
+// backslashes are normalized to forward slashes, symlinks (including dangling
+// symlinks) are expanded, and symlink loops or out-of-root paths fail closed
+// with ok=false.
+func (c *Config) relToRoot(absPath string) (string, bool) {
+	if strings.ContainsRune(absPath, 0) || strings.TrimSpace(absPath) == "" {
+		return "", false
+	}
+	if strings.TrimSpace(c.root) == "" {
+		return "", false
+	}
+
+	norm := strings.ReplaceAll(absPath, "\\", "/")
+	if hasWindowsDrivePrefix(norm) && !filepath.IsAbs(norm) {
+		return "", false
+	}
+
+	canonicalRoot, err := resolveSymlinkAncestors(c.root)
 	if err != nil {
 		return "", false
 	}
-	clean = resolveSymlinkAncestors(clean)
+
+	candidate := norm
+	if !filepath.IsAbs(norm) {
+		candidate = filepath.Join(c.root, filepath.FromSlash(norm))
+	}
+
+	clean, err := filepath.Abs(candidate)
+	if err != nil {
+		return "", false
+	}
+	clean, err = resolveSymlinkAncestors(clean)
+	if err != nil {
+		return "", false
+	}
 
 	rel, err := filepath.Rel(canonicalRoot, clean)
 	if err != nil {
@@ -389,24 +433,59 @@ func (c *Config) relToRoot(absPath string) (string, bool) {
 	return rel, true
 }
 
-// resolveSymlinkAncestors resolves symlinks in absPath or in its nearest
-// existing ancestor when trailing subdirectories or files do not yet exist.
-func resolveSymlinkAncestors(absPath string) string {
+// resolveSymlinkAncestors resolves symlinks in absPath, including dangling
+// symlinks whose targets do not yet exist and symlinks in ancestor directories.
+// It returns an error on symlink loops (exceeding maxSymlinkHops) or unexpected
+// filesystem errors so callers can fail closed.
+func resolveSymlinkAncestors(absPath string) (string, error) {
 	current := filepath.Clean(absPath)
 	var tail []string
+	hops := 0
+
 	for {
 		if resolved, err := filepath.EvalSymlinks(current); err == nil {
 			for i := len(tail) - 1; i >= 0; i-- {
 				resolved = filepath.Join(resolved, tail[i])
 			}
-			return resolved
+			return resolved, nil
+		} else {
+			info, lstatErr := os.Lstat(current)
+			if lstatErr == nil {
+				if info.Mode()&os.ModeSymlink != 0 {
+					hops++
+					if hops > maxSymlinkHops {
+						return "", fmt.Errorf("config: symlink loop detected while resolving %q", absPath)
+					}
+					target, readErr := os.Readlink(current)
+					if readErr != nil {
+						return "", fmt.Errorf("config: failed to read symlink %q: %w", current, readErr)
+					}
+					if !filepath.IsAbs(target) {
+						resolvedDir, dirErr := filepath.EvalSymlinks(filepath.Dir(current))
+						if dirErr != nil {
+							return "", fmt.Errorf("config: failed to resolve symlink parent %q: %w", filepath.Dir(current), dirErr)
+						}
+						target = filepath.Join(resolvedDir, target)
+					}
+					for i := len(tail) - 1; i >= 0; i-- {
+						target = filepath.Join(target, tail[i])
+					}
+					current = filepath.Clean(target)
+					tail = tail[:0]
+					continue
+				}
+				return "", fmt.Errorf("config: failed to resolve path %q: %w", current, err)
+			}
+			if !errors.Is(lstatErr, os.ErrNotExist) {
+				return "", fmt.Errorf("config: failed to inspect path %q: %w", current, lstatErr)
+			}
+			parent := filepath.Dir(current)
+			if parent == current {
+				return "", fmt.Errorf("config: failed to resolve filesystem root for %q: %w", absPath, err)
+			}
+			tail = append(tail, filepath.Base(current))
+			current = parent
 		}
-		parent := filepath.Dir(current)
-		if parent == current {
-			return filepath.Clean(absPath)
-		}
-		tail = append(tail, filepath.Base(current))
-		current = parent
 	}
 }
 

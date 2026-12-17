@@ -18,6 +18,34 @@
     "docs-update"
   ],
 
+  "agent_permissions": {
+    "dev-implementation": {
+      "deny": [
+        "**/*_test.go",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/__tests__/**"
+      ]
+    },
+    "test-writer": {
+      "allow": [
+        "**/*_test.go",
+        "**/testdata/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/__tests__/**"
+      ]
+    },
+    "docs-update": {
+      "allow": [
+        "docs-ai/**",
+        "docs/**",
+        "**/*.md",
+        "CHANGELOG.md"
+      ]
+    }
+  },
+
   "enabled_modules": [
     "migration-reviewer",
     "query-performance",

@@ -7,6 +7,7 @@ Order: most recent first.
 
 | ID | Task | Title | Type | Date | Status |
 |---|---|---|---|---|---|
+| DEL-069 | TASK-069 | Deterministic Per-Agent File-Pattern RBAC (agent_permissions) in PreToolUse Hook | feat | 2026-12-17 | in review |
 | DEL-068 | TASK-068 | English Pipeline Diagram (pipeline-ai.png), GitHub About Metadata & Full Documentation Freshness Sync | docs | 2026-12-17 | completed |
 | DEL-067 | TASK-067 | Full Repository Migration to Canonical English (CLI, Contracts, Skills, Templates, Docs & Interactive Guide) | chore | 2026-12-16 | completed |
 | DEL-066 | TASK-066 | Correção do doctor (core.hooksPath), Hardening SEC-03 (KRONK_API_KEY), Workflows Node 24 e Higiene de Deliveries | fix | 2026-12-16 | concluida |

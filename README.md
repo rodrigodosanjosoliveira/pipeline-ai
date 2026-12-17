@@ -18,7 +18,7 @@ The core tool is the unified **`pipeline-ai`** CLI, statically compiled in pure 
 | `pipeline-ai dashboard` | Generates an interactive, responsive HTML dashboard (Generative UI) with DORA metrics, pipeline state, and deliveries (DEL-022). |
 | `pipeline-ai metrics` | Telemetry and observability engine with deterministic calculation of the four DORA metrics (`summary`, `list`, `-json`) (DEL-020). |
 | `pipeline-ai handoff` | Automated parser and validator for inter-skill handoff contracts (`validate`) hardened with fuzz testing (C12). |
-| `pipeline-ai hook` | `PreToolUse` hook that blocks direct edits to protected paths outside authorized agents/skills (D-11). |
+| `pipeline-ai hook` | `PreToolUse` hook that enforces `immutable_paths`, per-agent file-pattern RBAC (`agent_permissions`), and `protected_paths`/`editor_agents` governance (D-11). |
 | `pipeline-ai validate` | Validates the delivery report before committing and opening a PR, enforcing strict Git safeguards (D-14). Supports `-json`. |
 | `pipeline-ai sync` | Synchronizes and updates skills (`.agents/skills`), rules, and hooks in existing projects without touching business code (`-dry-run`, `-json`) (D-40, D-47). |
 | `pipeline-ai delivery` | Manages the active delivery lifecycle (`open`, `close`, `status`, `-json`), with TTL support and temporal governance (D-21, D-40). |
@@ -188,11 +188,43 @@ Example configuration for a desktop project (`examples/desktop/.pipeline-ai.json
     "go.sum",
     "Taskfile.yml"
   ],
+  "immutable_paths": [
+    ".pipeline-ai.json"
+  ],
   "editor_agents": [
     "dev-implementation",
     "test-writer",
     "docs-update"
   ],
+  "agent_permissions": {
+    "dev-implementation": {
+      "deny": [
+        "**/*_test.go",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.spec.ts",
+        "**/*.spec.tsx"
+      ]
+    },
+    "test-writer": {
+      "allow": [
+        "**/*_test.go",
+        "**/testdata/**",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.spec.ts",
+        "**/*.spec.tsx"
+      ]
+    },
+    "docs-update": {
+      "allow": [
+        "docs-ai/**",
+        "docs/**",
+        "**/*.md",
+        "CHANGELOG.md"
+      ]
+    }
+  },
   "enabled_modules": [
     "release-ops",
     "data-model"
@@ -211,6 +243,20 @@ Example configuration for a desktop project (`examples/desktop/.pipeline-ai.json
   "base_ref": "origin/main"
 }
 ```
+
+### Per-Agent File-Pattern RBAC (`agent_permissions`)
+
+`agent_permissions` is an optional map of agent names to `{ "allow": [...], "deny": [...] }` glob rules enforced deterministically by `pipeline-ai hook` (`PreToolUse`). Omitting `agent_permissions`—or leaving an agent unlisted—preserves 100% legacy behavior.
+
+- **Zero-Trust Precedence:**
+  1. `immutable_paths` (always blocked for every agent and session)
+  2. `agent_permissions.<agent>.deny` (explicit deny always overrides allow)
+  3. `agent_permissions.<agent>.allow` (when non-empty, enforces default-deny on unmatched paths)
+  4. `protected_paths` / `editor_agents` (named non-editor agents cannot write to protected paths even when listed in `agent_permissions`)
+  5. Active delivery TTL (allows writes to non-immutable `protected_paths` strictly for the main session, never bypassing RBAC or `editor_agents`)
+- **Glob Semantics:** Patterns are relative to the project root, validated against traversal (`..`), absolute paths, NUL bytes, and malformed syntax, and matched in `O(P*N)` time (immune to ReDoS) with standard `path.Match` wildcards (`*`, `?`, `[...]`) plus recursive `**` (zero or more directory segments). A trailing slash (`docs-ai/`) is treated as a recursive directory glob (`docs-ai/**`) matching everything beneath `docs-ai`, whereas a bare path without a trailing slash (`docs-ai`) matches only that exact path segment.
+- **Hardening Recommendation:** When using deny-only rules (such as `dev-implementation` with `deny: ["**/*_test.go"]`), add `.pipeline-ai.json` to `immutable_paths` so no agent can weaken its own RBAC ruleset.
+- **Diagnostics:** `pipeline-ai doctor` validates `agent_permissions` and reports the configured rule count (e.g., `3 agent RBAC rules`).
 
 ---
 

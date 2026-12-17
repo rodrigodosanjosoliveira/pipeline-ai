@@ -133,6 +133,13 @@ func CheckConfig(rootDir string) CheckResult {
 
 	details := fmt.Sprintf("type=%s, %d protected paths, %d editor agents",
 		cfg.ProjectType, len(cfg.ProtectedPaths), len(cfg.EditorAgents))
+	if len(cfg.AgentPermissions) > 0 {
+		ruleWord := "rules"
+		if len(cfg.AgentPermissions) == 1 {
+			ruleWord = "rule"
+		}
+		details += fmt.Sprintf(", %d agent RBAC %s", len(cfg.AgentPermissions), ruleWord)
+	}
 	if len(cfg.EnabledModules) > 0 {
 		details += fmt.Sprintf(", %d enabled modules (%s)", len(cfg.EnabledModules), strings.Join(cfg.EnabledModules, ", "))
 	}
