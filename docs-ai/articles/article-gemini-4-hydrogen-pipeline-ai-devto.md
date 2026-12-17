@@ -5,7 +5,7 @@ description: How Pipeline-AI uses Gemini 4 Hydrogen for deterministic Thinking T
 tags: go, ai, gemini, opensource
 ---
 
-![Infographic: Gemini 4 Hydrogen in Pipeline-AI](infografico-gemini-hydrogen-pipeline-ai.jpg)
+![Infographic: Gemini 4 Hydrogen in Pipeline-AI](pt-br/infografico-gemini-hydrogen-pipeline-ai.jpg)
 
 When a multi-agent workflow grows from two or three ad-hoc prompts into **16 specialized skills** — spanning triage and data modeling through TDD, code review, security auditing, and PR creation — a quiet engineering bottleneck emerges: **the cost and latency of Single-Model Orchestration.**
 

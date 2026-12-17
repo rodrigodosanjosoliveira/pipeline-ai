@@ -27,11 +27,15 @@ The core tool is the unified **`pipeline-ai`** CLI, statically compiled in pure 
 | `pipeline-ai doctor` | Diagnoses local environment integrity (Go 1.24+, git, gh, pre-push hook, and `.pipeline-ai.json`). Supports `--json` for automation and CI. |
 | `pipeline-ai debt` | Lists and audits the deterministic inventory of deliberate shortcuts (`// shortcut: <limit> \| upgrade: <trigger>`) in Go code (`-dir`, `-json`) (D-38). |
 | `pipeline-ai eval` | Runs calibrated semantic evaluation (`Jev`, `Gemini`, and `Kronk` providers) in `noul`, `choice`, and `score` modes, via `-preset` or in batch via `-presets` (D-34, D-35, D-38, D-41). |
+| `pipeline-ai triage` | Zero-token deterministic hybrid triage classifier (`classify`) with security surface detection, skill recommendations, and **Clarity Gate** (`-text`, `-paths`, `-labels`, `-json`) (DEL-053). |
+| `pipeline-ai pr` | Collects unresolved PR review comments and failing checks via `gh` (`comments`) with deterministic `blocker`/`suggestion`/`question`/`nitpick` classification and *Bounded Output* (`-pr`, `-json`) (DEL-054). |
+| `pipeline-ai queue` | Lightweight JSON task queue (`add`, `next`, `done`, `fail`, `list`) with fixed priority (`resolve_pr > finalize > implement`) and automatic circuit breaker (`blocked` at `max_attempts`) (DEL-056). |
+| `pipeline-ai schema` | Declarative JSON introspection catalog (`pipeline-ai schema [command]` / `--schema`) listing all 20 commands, global flags, and environment variables with zero side effects (D-42). |
 | `pipeline-ai version` | Displays the installed CLI version in plain text or structured JSON (`-json`) (D-40). |
-| `pipeline-ai mcp` | Native MCP server (JSON-RPC 2.0 over stdio) exposing governance tools to Antigravity and IDEs. |
+| `pipeline-ai mcp` | Native MCP server (JSON-RPC 2.0 over stdio) exposing 13 governance tools and 5 `pipeline://` resources to Antigravity, Gemini, and Claude. |
 
 > [!TIP]
-> **Dual-Audience CLI & Agent Mode (D-40):** The CLI operates natively for both humans and AI agents. Passing `-agent` or setting `PIPELINE_AGENT_MODE=1` (or `AI_AGENT=1`) automatically enables strict non-interactive mode and structured JSON output across 100% of subcommands (`version`, `delivery status`, `module list`, `plugin verify/install`, `sync`, `init`, `run`, `sensor`, `doctor`, `validate`, `handoff`, `debt`, `eval`, `metrics`). Blocking `stdin` reads are prevented via terminal detection (`isTTY`).
+> **Dual-Audience CLI & Agent Mode (D-40):** The CLI operates natively for both humans and AI agents. Passing `-agent` or setting `PIPELINE_AGENT_MODE=1` (or `AI_AGENT=1`) automatically enables strict non-interactive mode and structured JSON output across 100% of subcommands (`version`, `delivery`, `module`, `plugin`, `sync`, `init`, `run`, `sensor`, `doctor`, `validate`, `handoff`, `debt`, `eval`, `metrics`, `triage`, `pr`, `queue`, `schema`). Blocking `stdin` reads are prevented via terminal detection (`isTTY`).
 
 *(The standalone binaries `pipeline-hook`, `pipeline-validate`, and `pipeline-init` remain available for backward compatibility with existing `tool` directives).*
 
@@ -89,7 +93,7 @@ flowchart LR
 ## Status
 
 - Built and tested with **100% pass rate on Go 1.24+** (pure stdlib, compatible with the `-race` detector).
-- Natively integrated with the **Antigravity** ecosystem via `.agents/hooks.json`, rules, and **16 modular skills**.
+- Natively integrated with the **Antigravity**, **Gemini**, and **Claude** ecosystems via `.agents/hooks.json`, rules (`AGENTS.md`, `GEMINI.md`, `CLAUDE.md`), and **17 modular skills**.
 - Automated with **`Taskfile.yml`**, multi-platform distribution via **GoReleaser v2** (`.goreleaser.yaml`), and **GitHub Actions** workflows (`.github/workflows/ci.yml` and `.github/workflows/release.yml`).
 - Current stable version: **`v0.15.0`**.
 
@@ -108,7 +112,7 @@ go run github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-ai@latest ini
 The utility walks you through setup interactively (or via `-name`, `-type`, `-db`, `-module`, `-dir`, `-non-interactive`, `-json`) and delivers a ready-to-use project:
 - `git init` and `.githooks/pre-push` hook installed (blocking direct pushes to `main`).
 - `go.mod` initialized with `tool` directives pointing to the stable version of `pipeline-ai`.
-- `.agents/` configured with `hooks.json`, rules, and all 16 standard skills.
+- `.agents/` configured with `hooks.json`, rules, and all 17 standard skills.
 - `AGENTS.md`, `GEMINI.md`, and `CLAUDE.md` with placeholders interpolated.
 - Full documentation and delivery reporting layout under `docs-ai/`.
 
@@ -137,7 +141,7 @@ go get -tool github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-ai@v0.1
 
 ---
 
-## Native Skills Catalog (16 Skills)
+## Native Skills Catalog (17 Skills)
 
 The Antigravity workflow is orchestrated by specialized skills in `.agents/skills/`:
 
@@ -155,7 +159,7 @@ The Antigravity workflow is orchestrated by specialized skills in `.agents/skill
 | `docs-update` | Updates affected documentation and assembles the report under `docs-ai/deliveries/`. | `git-delivery` |
 | `git-delivery` | Creates the `task/*` branch, standardized commit, and opens the Pull Request (`gh pr create`). | Completion |
 
-### Optional Modules (6)
+### Optional & Operational Modules (7)
 | Skill | Activation | Responsibility |
 |---|---|---|
 | `release-ops` | `"release-ops"` | SemVer versioning, manifest checklists, and release notes. |
@@ -164,6 +168,7 @@ The Antigravity workflow is orchestrated by specialized skills in `.agents/skill
 | `query-performance` | `"query-performance"` | Execution plan analysis (`EXPLAIN`), index validation, and N+1 elimination. |
 | `context-loader` | `"context-loader"` | On-demand selective loading of external documentation and API contracts. |
 | `agent-auditor` | `"agent-auditor"` | Integrity audit against hallucinations, drift, and scope creep. |
+| `pr-resolver` | On demand (PR review) | Collects unresolved PR comments and failing checks via `pipeline-ai pr comments -json`, classifies blockers/suggestions/nitpicks, and guides fixes and reviewer replies (DEL-054). |
 
 ---
 
@@ -291,13 +296,35 @@ go tool pipeline-validate -json docs-ai/deliveries/DEL-001/report.md
 
 The unified CLI expands autonomous, deterministic governance capabilities:
 
-### Delivery Lifecycle (`pipeline-ai delivery`)
-Manages the active state and temporal lifecycle of deliveries (D-21, D-40):
+### Delivery Lifecycle & Worktree Isolation (`pipeline-ai delivery`)
+Manages the active state, TTL governance, and optional isolated `git worktree` per delivery (D-21, D-40, DEL-055):
 ```bash
-pipeline-ai delivery open DEL-035 TASK-035 "Release v0.11.0" 168h # Open delivery with a 7-day TTL
-pipeline-ai delivery status                                       # Show status and remaining time
-pipeline-ai delivery status -json                                 # Structured JSON output for automation
-pipeline-ai delivery close                                        # Close active delivery and record DORA metrics
+pipeline-ai delivery open DEL-068 -task TASK-068 -ttl 168h           # Open delivery with a 7-day TTL
+pipeline-ai delivery open DEL-068 -task TASK-068 -ttl 4h -worktree   # Open delivery in an isolated git worktree
+pipeline-ai delivery status -json                                    # Structured JSON output for automation
+pipeline-ai delivery close -remove-worktree                          # Close active delivery, clean worktree, and record DORA metrics
+```
+
+### Deterministic Hybrid Triage (`pipeline-ai triage`)
+Zero-token classifier that determines request type (`feat`, `fix`, `hotfix`, `refactor`, `docs`, `chore`), detects security surfaces, recommends modules/skills, and runs the **Clarity Gate** before invoking an LLM (DEL-053):
+```bash
+pipeline-ai triage classify -text "Fix JWT token validation on login" -paths "internal/auth/jwt.go" -json
+```
+
+### PR Review Comments Resolver (`pipeline-ai pr`)
+Collects unresolved PR comments and failing checks via `gh`, classifies severity deterministically (`blocker`, `suggestion`, `question`, `nitpick`), and bounds body output for agents (`pr-resolver` skill, DEL-054):
+```bash
+pipeline-ai pr comments -json                 # Collect comments for the current branch's PR
+pipeline-ai pr comments -pr 93 -json          # Target a specific PR number
+```
+
+### Lightweight JSON Task Queue (`pipeline-ai queue`)
+File-backed task queue (`.pipeline-state/queue.json`, zero SQLite) with fixed priority ordering (`resolve_pr > finalize > implement`) and automatic circuit breaker (`blocked` when `max_attempts` is reached, DEL-056):
+```bash
+pipeline-ai queue add -kind implement -title "Add metrics endpoint" -max-attempts 3
+pipeline-ai queue next -claim -json
+pipeline-ai queue done -id <task-id>
+pipeline-ai queue list -json
 ```
 
 ### Deliberate Shortcut Inventory (`pipeline-ai debt`)
@@ -425,7 +452,7 @@ Supports `-json` for emitting a structured payload with duration and status per 
 
 ## Official Google Antigravity Plugin (`pipeline-ai plugin`)
 
-`pipeline-ai` is officially distributed as a native Antigravity plugin (`plugin/`), bundling the 16 specialized skills, orchestration rules (`rules/AGENTS.md`), lifecycle hooks (`hooks.json`), and MCP server into a single package:
+`pipeline-ai` is officially distributed as a native Antigravity plugin (`plugin/`), bundling the 17 specialized skills, orchestration rules (`rules/AGENTS.md`), lifecycle hooks (`hooks.json`), and MCP server into a single package:
 
 ### 1-Command Installation in Antigravity:
 ```bash
@@ -533,7 +560,7 @@ pipeline-ai handoff validate -json handoff.txt
 - **`pipeline_run_pipeline`**: Runs the complete deterministic pipeline in batch (`doctor` → `sensor` → `validate`, and optionally `semantic_gate`) with automatic telemetry, *Bounded Output*, and `govulncheck` auditing (`delivery_id`, `report_path`, `dir`, `max_output_bytes`, `verbose_output`, `include_vuln`, `semantic_gate`).
 - **`pipeline_get_dashboard_html`**: Generates the self-contained, responsive interactive HTML dashboard with DORA metrics, pipeline status, and history (`dir`).
 - **`pipeline_get_metrics`**: Returns DORA metrics and agent telemetry history as JSON (`dir`, `window_days`).
-- **`pipeline_validate_handoff`**: Validates syntax and completeness of Handoff Contract blocks (`contract`, `file`).
+- **`pipeline_validate_handoff`**: Validates syntax and completeness of Handoff Contract blocks (`content`, `file`).
 - **`pipeline_scaffold_delivery`**: Scaffolds the next delivery (`title`, `type`, `task_code`), generates `report.md` with required sections, and registers it in `INDEX.md`.
 - **`pipeline_sync_skills`**: Synchronizes and updates `.agents/skills` and rules from embedded templates (`dir`).
 - **`pipeline_close_delivery`**: Closes the active delivery in the repository.

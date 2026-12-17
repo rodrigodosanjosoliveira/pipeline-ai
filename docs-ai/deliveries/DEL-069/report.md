@@ -13,7 +13,7 @@ date: 2026-12-17
 
 # Context
 
-Previously, `pipeline-ai hook` (`PreToolUse`) enforced binary write access: any agent listed in `editor_agents` (`dev-implementation`, `test-writer`, `docs-update`) could edit any non-immutable path in the repository. Role boundaries—such as preventing `dev-implementation` from altering tests written during TDD, restricting `test-writer` to test files and fixtures, or confining `docs-update` to documentation—relied purely on prompt discipline rather than a deterministic runtime gate. Adding deterministic per-agent file-pattern RBAC (`agent_permissions`) enforces least-privilege write boundaries directly inside the `PreToolUse` hook with fail-closed path and symlink resolution.
+Resolves GitHub Issue [#96](https://github.com/rodrigodosanjosoliveira/pipeline-ai/issues/96). Previously, `pipeline-ai hook` (`PreToolUse`) enforced binary write access: any agent listed in `editor_agents` (`dev-implementation`, `test-writer`, `docs-update`) could edit any non-immutable path in the repository. Role boundaries—such as preventing `dev-implementation` from altering tests written during TDD, restricting `test-writer` to test files and fixtures, or confining `docs-update` to documentation—relied purely on prompt discipline rather than a deterministic runtime gate. Adding deterministic per-agent file-pattern RBAC (`agent_permissions`) enforces least-privilege write boundaries directly inside the `PreToolUse` hook with fail-closed path and symlink resolution.
 
 # Scope
 
