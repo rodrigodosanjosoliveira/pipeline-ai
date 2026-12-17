@@ -93,6 +93,9 @@ type Config struct {
 	// ModelRouting maps skill -> recommended model.
 	ModelRouting map[string]string `json:"model_routing,omitempty"`
 
+	// HookAudit configures the append-only JSONL audit log for PreToolUse hook decisions.
+	HookAudit *HookAuditConfig `json:"hook_audit,omitempty"`
+
 	// root is the project root directory, populated on load.
 	root string
 }
@@ -203,6 +206,9 @@ func (c *Config) validate() error {
 		}
 	}
 	if err := c.validateAgentPermissions(); err != nil {
+		return err
+	}
+	if err := c.validateHookAudit(); err != nil {
 		return err
 	}
 	return nil
@@ -380,6 +386,16 @@ func (c *Config) IsImmutable(absPath string) bool {
 // security surface. It takes a relative path because the source is `git diff --name-only`.
 func (c *Config) IsSecuritySurface(relPath string) bool {
 	return matchesAny(filepath.ToSlash(relPath), c.SecuritySurfacePaths)
+}
+
+// RelPath resolves absPath relative to the project root using forward slashes,
+// expanding symlinks (including dangling symlinks). It returns ("", false) when
+// c is nil or absPath falls outside the project root or cannot be resolved safely.
+func (c *Config) RelPath(absPath string) (string, bool) {
+	if c == nil {
+		return "", false
+	}
+	return c.relToRoot(absPath)
 }
 
 // maxSymlinkHops caps recursive symlink expansion to prevent infinite loops.
