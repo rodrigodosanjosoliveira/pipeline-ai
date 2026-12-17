@@ -117,11 +117,29 @@ CLI-format projects structure pure terminal tools with no frontend dependencies.
 
 | Package / Command | Responsibility | Key Symbols / Tools |
 |---|---|---|
+| `cmd/pipeline-ai` | Unified Dual-Audience CLI (20 subcommands, Agent Mode, `--schema`, Helpful Errors) | `run`, `init`, `sync`, `doctor`, `validate`, `handoff`, `sensor`, `delivery`, `module`, `metrics`, `dashboard`, `mcp`, `plugin`, `eval`, `debt`, `triage`, `pr`, `queue`, `schema`, `version` |
+| `cmd/pipeline-hook` | Standalone `PreToolUse` hook binary (`go tool` compatible) | `hook.Run` |
+| `cmd/pipeline-validate` | Standalone delivery report validator binary (`go tool` compatible) | `validate.Run`, `validate.RunJSON` |
+| `cmd/pipeline-init` | Legacy standalone project scaffolding binary | `scaffold.Scaffold` |
+| `internal/config` | `.pipeline-ai.json` loader, validator, `model_routing`, and `routing_profile` (`hydrogen`/`neon`/`carbon`) | `Load`, `Config`, `ModelRoutingForProfile`, `ResolveSkillModel`, `EnableModule`, `DisableModule` |
+| `internal/dashboard` | Generative UI HTML & Markdown dashboard with DORA, semantic telemetry, skills, and Debt Ledger | `CollectDashboardData`, `RenderHTML`, `RenderMarkdown` |
 | `internal/debt` | Deterministic inventory of deliberate shortcuts (`// shortcut: <limit> \| upgrade: <trigger>`) | `ParseComment`, `ScanDir`, `ShortcutItem`, `Summary` |
-| `internal/sensor/semantic` | Jev semantic sensing (`noul`, `choice`, `score`) and calibrated presets | `ResolvePreset` (`yagni` preset, `minimalism` and `ponytail` aliases) |
-| `internal/dashboard` | Report generation and Generative UI HTML Dashboard with DORA, Jev, and Debt Ledger | `GenerateData`, `RenderHTML`, `RenderMarkdown` |
-| `cmd/pipeline-ai` | Unified pipeline CLI | Subcommands `debt`, `eval -preset`, `dashboard`, `metrics`, `run` |
-| `internal/mcp` | Native stdio MCP server | Tools `pipeline_list_debt`, `pipeline_eval_semantic`, `pipeline_get_dashboard_html` |
+| `internal/doctor` | Environment diagnostics (Go 1.24+, `gofmt`, `git`, `gh`, `core.hooksPath`, `.pipeline-ai.json`, `.agents/`) | `Collect`, `Run`, `RunJSON` |
+| `internal/handoff` | Inter-skill Handoff Contract parser & validator (canonical English + PT legacy aliases) | `Parse`, `Validate`, `ValidateContent`, `Handoff`, `Signals` |
+| `internal/hook` | `PreToolUse` deterministic guard enforcing `protected_paths`, `immutable_paths`, `editor_agents`, and active delivery TTL | `Evaluate`, `Run` |
+| `internal/mcp` | Native JSON-RPC 2.0 stdio MCP server (13 tools, 5 `pipeline://` resources) | `NewServer`, `ServeStdio`, `ScaffoldDelivery` |
+| `internal/metrics` | Passive atomic telemetry store (`.pipeline-state/metrics.json`) and DORA + semantic aggregation | `GetDORA`, `RecordEvent`, `RecordDeliveryClose`, `RecordSemanticEvalWithProvider` |
+| `internal/plugin` | Antigravity plugin bundle validator and idempotent installer (`-dry-run` support) | `ValidateManifest`, `VerifyBundle`, `PlanInstallToDir`, `InstallToDir` |
+| `internal/pr` | GitHub PR comments & failing checks collector with deterministic severity classification | `CollectComments`, `ClassifyComment`, `CommentsResult` |
+| `internal/queue` | Lightweight JSON task queue (`.pipeline-state/queue.json`) with priority ordering and circuit breaker | `Add`, `Next`, `Done`, `Fail`, `List` |
+| `internal/report` | Delivery `report.md` front matter, required sections, rollback, checklist, and test-evidence validator | `Parse`, `Validate`, `ValidateWithConfig`, `Finding` |
+| `internal/runner` | Deterministic batch Pipeline Runner (`doctor` → `sensor` → `validate` → optional `-semantic-gate`) | `Run`, `Options`, `Result` |
+| `internal/scaffold` | Embedded project scaffolding (`desktop`/`api`/`cli`), `.agents/` sync, and `-dry-run` planning | `Scaffold`, `PlanInit`, `Sync`, `PlanSync` |
+| `internal/sensor` | Toolchain quality sensors (`gofmt`, `go vet`, `go test`, `govulncheck`) with *Bounded Output* & *Smart Test Filtering* | `Run`, `BoundOutput`, `BoundTestOutput` |
+| `internal/sensor/semantic` | Calibrated semantic sensing (`jev`, `gemini`, `kronk`) in `noul`/`choice`/`score` & batch `-presets` modes | `EvalNoul`, `EvalBatchNoul`, `EvalChoice`, `EvalScore`, `ResolvePreset` |
+| `internal/state` | Active delivery TTL state (`.pipeline-state/active-delivery.json`) and `git worktree` isolation | `Open`, `OpenWithWorktree`, `Close`, `Get`, `CreateWorktree`, `RemoveWorktree` |
+| `internal/triage` | Zero-token deterministic hybrid triage classifier, security surface detector, and Clarity Gate | `Classify`, `Input`, `Result`, `ClarityResult` |
+| `internal/validate` | Delivery validation orchestrator cross-checking `report.md`, `INDEX.md`, and `git diff` security surface | `Run`, `RunJSON`, `ValidationResult` |
 
 ---
 
