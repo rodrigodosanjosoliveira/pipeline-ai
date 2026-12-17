@@ -6,73 +6,73 @@ import (
 )
 
 const (
-	// ProviderJev identifica o sensor semântico System One (Jev).
+	// ProviderJev identifies the System One (Jev) semantic sensor.
 	ProviderJev = "jev"
 
-	// ProviderGemini identifica o sensor semântico via Google Gemini API nativa.
+	// ProviderGemini identifies the native Google Gemini API semantic sensor.
 	ProviderGemini = "gemini"
 
-	// ProviderKronk identifica o sensor semântico local via servidor Kronk (/v1/decide).
+	// ProviderKronk identifies the local Kronk server semantic sensor (/v1/decide).
 	ProviderKronk = "kronk"
 
-	// DefaultGeminiModel é o modelo padrão para avaliações semânticas.
+	// DefaultGeminiModel is the default model for semantic evaluations.
 	DefaultGeminiModel = "gemini-4-hydrogen-low"
 
-	// DefaultGeminiThinkingLevel é o nível de raciocínio padrão (low).
+	// DefaultGeminiThinkingLevel is the default reasoning level (low).
 	DefaultGeminiThinkingLevel = "low"
 
-	// DefaultKronkEndpoint é o endpoint padrão do servidor local Kronk.
+	// DefaultKronkEndpoint is the default endpoint of the local Kronk server.
 	DefaultKronkEndpoint = "http://localhost:11435/v1/decide"
 
-	// DefaultKronkModel é o modelo padrão para avaliações semânticas via Kronk.
+	// DefaultKronkModel is the default model for semantic evaluations via Kronk.
 	DefaultKronkModel = "chaoliangUNSW/Jev-Style-0.8B-Decision-v3-Q8_0"
 
-	// GeminiEndpointHost é o host padrão da API do Google Gemini.
+	// GeminiEndpointHost is the default host for the Google Gemini API.
 	GeminiEndpointHost = "generativelanguage.googleapis.com"
 
-	// GeminiGenerateContentEndpointFormat é o template de URL para chamadas generateContent do Gemini.
+	// GeminiGenerateContentEndpointFormat is the URL template for Gemini generateContent calls.
 	GeminiGenerateContentEndpointFormat = "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent"
 
-	// EnvSemanticEndpoint é a variável de ambiente genérica de endpoint do sensor semântico.
+	// EnvSemanticEndpoint is the generic environment variable for the semantic sensor endpoint.
 	EnvSemanticEndpoint = "PIPELINE_SEMANTIC_ENDPOINT"
 
-	// EnvJevEndpoint é a variável de ambiente de endpoint do servidor Jev.
+	// EnvJevEndpoint is the environment variable for the Jev server endpoint.
 	EnvJevEndpoint = "JEV_ENDPOINT"
 
-	// EnvKronkEndpoint é a variável de ambiente de endpoint do servidor local Kronk.
+	// EnvKronkEndpoint is the environment variable for the local Kronk server endpoint.
 	EnvKronkEndpoint = "KRONK_ENDPOINT"
 
-	// EnvKronkModel é a variável de ambiente do modelo do servidor local Kronk.
+	// EnvKronkModel is the environment variable for the local Kronk server model.
 	EnvKronkModel = "KRONK_MODEL"
 
-	// EnvKronkAPIKey é a variável de ambiente de API key opcional do servidor local Kronk.
+	// EnvKronkAPIKey is the environment variable for the optional local Kronk server API key.
 	EnvKronkAPIKey = "KRONK_API_KEY"
 )
 
 var (
-	// ErrInvalidRequest indica que os parâmetros da requisição são inválidos.
+	// ErrInvalidRequest indicates that the request parameters are invalid.
 	ErrInvalidRequest = errors.New("invalid request: state and question must not be empty, threshold must be between 0.0 and 1.0")
 
-	// ErrInsufficientConfidence indica que o score de confiança retornou abaixo do threshold requerido.
+	// ErrInsufficientConfidence indicates that the returned confidence score fell below the required threshold.
 	ErrInsufficientConfidence = errors.New("insufficient confidence score")
 
-	// ErrResponseTooLarge indica que o corpo da resposta excedeu MaxBodyBytes.
+	// ErrResponseTooLarge indicates that the response body exceeded MaxBodyBytes.
 	ErrResponseTooLarge = errors.New("response body exceeds max allowed bytes")
 
-	// ErrUnauthorized indica falha de autenticação com a API do sensor.
+	// ErrUnauthorized indicates an authentication failure with the sensor API.
 	ErrUnauthorized = errors.New("unauthorized: invalid or missing api key")
 
-	// ErrServerFailure indica falha interna (5xx) no servidor remoto do sensor.
+	// ErrServerFailure indicates an internal server error (5xx) from the remote sensor.
 	ErrServerFailure = errors.New("server failure")
 
-	// ErrInvalidChoice indica que a opção selecionada pelo sensor não pertence à lista permitida.
+	// ErrInvalidChoice indicates that the option selected by the sensor is not in the allowed list.
 	ErrInvalidChoice = errors.New("invalid choice: selected option is not in allowed choices")
 
-	// ErrInvalidScore indica que o score retornado ou max_score estão fora dos limites válidos.
+	// ErrInvalidScore indicates that the returned score or max_score is out of valid bounds.
 	ErrInvalidScore = errors.New("invalid score: score out of bounds")
 )
 
-// NoulDecision representa uma decisão booleana com confiança e justificativa do sensor semântico.
+// NoulDecision represents a boolean decision with confidence and rationale from the semantic sensor.
 type NoulDecision struct {
 	Decision   bool    `json:"decision"`
 	Confidence float64 `json:"confidence"`
@@ -80,7 +80,7 @@ type NoulDecision struct {
 	LatencyMs  int64   `json:"latency_ms,omitempty"`
 }
 
-// ChoiceDecision representa uma decisão de múltipla escolha com distribuição de probabilidades.
+// ChoiceDecision represents a multiple-choice decision with a probability distribution.
 type ChoiceDecision struct {
 	Selected   string             `json:"selected"`
 	Confidence float64            `json:"confidence"`
@@ -89,7 +89,7 @@ type ChoiceDecision struct {
 	LatencyMs  int64              `json:"latency_ms,omitempty"`
 }
 
-// ScoreDecision representa uma avaliação com pontuação numérica contínua.
+// ScoreDecision represents an evaluation with a continuous numerical score.
 type ScoreDecision struct {
 	Score     float64 `json:"score"`
 	MaxScore  float64 `json:"max_score"`
@@ -97,7 +97,7 @@ type ScoreDecision struct {
 	LatencyMs int64   `json:"latency_ms,omitempty"`
 }
 
-// EvalRequest define os parâmetros para avaliação de um estado semântico.
+// EvalRequest defines the parameters for evaluating a semantic state.
 type EvalRequest struct {
 	Mode      string   `json:"mode,omitempty"`
 	State     string   `json:"state"`
@@ -107,7 +107,7 @@ type EvalRequest struct {
 	MaxScore  float64  `json:"max_score,omitempty"`
 }
 
-// ClientConfig armazena as configurações de conexão e restrições de segurança do cliente semântico.
+// ClientConfig holds connection settings and security constraints for the semantic client.
 type ClientConfig struct {
 	Endpoint      string
 	APIKey        string

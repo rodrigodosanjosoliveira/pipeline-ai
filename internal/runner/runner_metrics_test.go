@@ -14,7 +14,7 @@ func TestRunner_RecordsMetrics(t *testing.T) {
 		wantStages []string
 	}{
 		{
-			name:       "execução do runner deve persistir métricas de execução e estágios",
+			name:       "runner execution persists run and stage metrics",
 			deliveryID: "DEL-020",
 			taskCode:   "TASK-020",
 			wantStages: []string{"doctor", "sensor", "validate"},
@@ -34,27 +34,27 @@ func TestRunner_RecordsMetrics(t *testing.T) {
 
 			res, err := Run(opts)
 			if err != nil {
-				t.Fatalf("Run falhou inesperadamente: %v", err)
+				t.Fatalf("Run failed unexpectedly: %v", err)
 			}
 			if res == nil || !res.OK {
-				t.Fatalf("esperava execução com sucesso, obteve: %+v", res)
+				t.Fatalf("expected successful execution, got: %+v", res)
 			}
 
-			// Carrega as métricas geradas na raiz do workspace
+			// Load generated metrics from the workspace root
 			data, err := metrics.Load(dir)
 			if err != nil {
-				t.Fatalf("falha ao carregar métricas persistidas: %v", err)
+				t.Fatalf("failed to load persisted metrics: %v", err)
 			}
 			if data == nil {
-				t.Fatal("esperava métricas persistidas não-nulas após execução do runner")
+				t.Fatal("expected non-nil persisted metrics after runner execution")
 			}
 
-			// Deve conter ao menos um evento registrado
+			// Must contain at least one recorded event
 			if len(data.Events) == 0 {
-				t.Error("esperava eventos registrados em metrics.Events após Run, obteve 0")
+				t.Error("expected recorded events in metrics.Events after Run, got 0")
 			}
 
-			// Deve conter as métricas dos estágios executados
+			// Must contain metrics for each executed stage
 			recordedStages := make(map[string]bool)
 			for _, st := range data.Stages {
 				recordedStages[st.Stage] = true
@@ -62,7 +62,7 @@ func TestRunner_RecordsMetrics(t *testing.T) {
 
 			for _, want := range tt.wantStages {
 				if !recordedStages[want] {
-					t.Errorf("estágio obrigatório %q não foi registrado em metrics.Stages", want)
+					t.Errorf("required stage %q was not recorded in metrics.Stages", want)
 				}
 			}
 		})

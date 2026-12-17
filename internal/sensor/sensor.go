@@ -1,4 +1,4 @@
-// Package sensor executa baterias de sensores de qualidade (fmt, vet, test) com saída estruturada e salvaguarda contra falsos positivos.
+// Package sensor runs quality sensor suites (fmt, vet, test, and optional vuln) with structured output and a safeguard against false positives.
 package sensor
 
 import (
@@ -12,10 +12,10 @@ import (
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/config"
 )
 
-// DefaultMaxOutputBytes define o limite padrão de bytes por saída de sensor (8 KB).
+// DefaultMaxOutputBytes defines the default byte limit per sensor output (8 KB).
 const DefaultMaxOutputBytes = 8192
 
-// Options configura limites de saída e nível de verbosidade da execução dos sensores.
+// Options configures output limits and verbosity for sensor execution.
 type Options struct {
 	MaxOutputBytes int    `json:"max_output_bytes,omitempty"`
 	VerboseOutput  bool   `json:"verbose_output,omitempty"`
@@ -23,7 +23,7 @@ type Options struct {
 	VulnBinary     string `json:"-"`
 }
 
-// SensorStatus representa o status de execução de um sensor.
+// SensorStatus represents the execution status of a sensor.
 type SensorStatus string
 
 const (
@@ -32,7 +32,7 @@ const (
 	StatusSkip SensorStatus = "SKIP"
 )
 
-// CheckResult descreve o resultado da execução de um sensor individual.
+// CheckResult describes the execution result of an individual sensor.
 type CheckResult struct {
 	Name         string       `json:"name"`
 	Status       SensorStatus `json:"status"`
@@ -44,7 +44,7 @@ type CheckResult struct {
 	FailedTests  []string     `json:"failed_tests,omitempty"`
 }
 
-// Result representa o resultado consolidado e estruturado de todos os sensores.
+// Result represents the consolidated, structured result of all sensors.
 type Result struct {
 	Overall  SensorStatus  `json:"overall"`
 	OK       bool          `json:"ok"`
@@ -101,7 +101,7 @@ func resolveVulnBinary(override string) (string, bool) {
 	return "", false
 }
 
-// BoundOutput limita o tamanho da saída em bytes garantindo corte seguro em fronteira de runa UTF-8.
+// BoundOutput limits output size in bytes while ensuring a safe cut on UTF-8 rune boundaries.
 func BoundOutput(raw string, maxBytes int) (bounded string, truncated bool, totalBytes int, omittedBytes int) {
 	totalBytes = len(raw)
 	if maxBytes <= 0 {
@@ -118,8 +118,8 @@ func BoundOutput(raw string, maxBytes int) (bounded string, truncated bool, tota
 	return raw[:cut], true, totalBytes, totalBytes - cut
 }
 
-// BoundTestOutput extrai os nomes dos testes falhos, filtra blocos de testes aprovados (quando !verbose)
-// e limita o tamanho em bytes preservando fronteiras UTF-8 válidas.
+// BoundTestOutput extracts failing test names, filters out passing test blocks (when !verbose),
+// and limits the byte size while preserving valid UTF-8 boundaries.
 func BoundTestOutput(raw string, maxBytes int, verbose bool) (bounded string, failedTests []string, truncated bool, totalBytes int, omittedBytes int) {
 	totalBytes = len(raw)
 	if maxBytes <= 0 {
@@ -202,16 +202,16 @@ func BoundTestOutput(raw string, maxBytes int, verbose bool) (bounded string, fa
 	return bounded, failedTests, truncated, totalBytes, omittedBytes
 }
 
-// Run executa os sensores de qualidade no diretório indicado com as opções padrão.
+// Run executes the quality sensors in the specified directory with default options.
 func Run(dir string) (*Result, error) {
 	return RunWithOptions(dir, Options{MaxOutputBytes: DefaultMaxOutputBytes})
 }
 
-// RunWithOptions executa os sensores de qualidade no diretório indicado respeitando Options.
+// RunWithOptions executes the quality sensors in the specified directory using the provided Options.
 func RunWithOptions(dir string, opts Options) (*Result, error) {
 	absDir, err := filepath.Abs(dir)
 	if err != nil {
-		return nil, fmt.Errorf("caminho inválido: %w", err)
+		return nil, fmt.Errorf("invalid path: %w", err)
 	}
 
 	cfg, _ := config.Load(absDir)
@@ -223,7 +223,7 @@ func RunWithOptions(dir string, opts Options) (*Result, error) {
 	var checks []CheckResult
 	overallOK := true
 
-	// 1. Sensor FMT: gofmt -l .
+	// 1. FMT sensor: gofmt -l .
 	gofmtBin := findBinary("gofmt")
 	fmtCmd := exec.Command(gofmtBin, "-l", ".")
 	fmtCmd.Dir = absDir
@@ -236,19 +236,19 @@ func RunWithOptions(dir string, opts Options) (*Result, error) {
 		fmtCheck.Status = StatusFail
 		overallOK = false
 		if fmtErr != nil && len(trimmedFmt) == 0 {
-			fmtCheck.Message = fmt.Sprintf("Erro ao executar gofmt: %v", fmtErr)
+			fmtCheck.Message = fmt.Sprintf("Failed to run gofmt: %v", fmtErr)
 		} else {
 			lines := strings.Split(trimmedFmt, "\n")
-			fmtCheck.Message = fmt.Sprintf("Arquivos fora do padrão de formatação (%d): %s", len(lines), strings.Join(lines, ", "))
+			fmtCheck.Message = fmt.Sprintf("Unformatted files (%d): %s", len(lines), strings.Join(lines, ", "))
 			fmtCheck.Output, fmtCheck.Truncated, fmtCheck.TotalBytes, fmtCheck.OmittedBytes = BoundOutput(trimmedFmt, opts.MaxOutputBytes)
 		}
 	} else {
 		fmtCheck.Status = StatusPass
-		fmtCheck.Message = "Todos os arquivos estão formatados segundo o padrão gofmt."
+		fmtCheck.Message = "All files are properly formatted according to gofmt."
 	}
 	checks = append(checks, fmtCheck)
 
-	// 2. Sensor VET: go vet ./...
+	// 2. VET sensor: go vet ./...
 	goBin := findBinary("go")
 	vetCmd := exec.Command(goBin, "vet", "./...")
 	vetCmd.Dir = absDir
@@ -262,16 +262,16 @@ func RunWithOptions(dir string, opts Options) (*Result, error) {
 	vetCheck.Name = "vet"
 	if vetErr != nil {
 		vetCheck.Status = StatusFail
-		vetCheck.Message = "go vet encontrou violações de conformidade estática."
+		vetCheck.Message = "go vet reported static analysis issues."
 		vetCheck.Output, vetCheck.Truncated, vetCheck.TotalBytes, vetCheck.OmittedBytes = BoundOutput(trimmedVet, opts.MaxOutputBytes)
 		overallOK = false
 	} else {
 		vetCheck.Status = StatusPass
-		vetCheck.Message = "go vet executado com sucesso sem avisos ou erros."
+		vetCheck.Message = "go vet passed with no warnings or errors."
 	}
 	checks = append(checks, vetCheck)
 
-	// 3. Sensor TEST: go test -v ./...
+	// 3. TEST sensor: go test -v ./...
 	testCmd := exec.Command(goBin, "test", "-v", "./...")
 	testCmd.Dir = absDir
 	if cmdEnv != nil {
@@ -300,29 +300,29 @@ func RunWithOptions(dir string, opts Options) (*Result, error) {
 	trimmedTest := strings.TrimSpace(testStr)
 	testCheck.Output, testCheck.FailedTests, testCheck.Truncated, testCheck.TotalBytes, testCheck.OmittedBytes = BoundTestOutput(trimmedTest, opts.MaxOutputBytes, opts.VerboseOutput)
 
-	// Salvaguarda contra falso positivo: zero testes executados reprova
+	// False-positive safeguard: zero tests executed fails the check
 	if testsRun == 0 {
 		testCheck.Status = StatusFail
-		testCheck.Message = "Salvaguarda ativada: zero testes executados (falso positivo evitado / no tests run)."
+		testCheck.Message = "Safeguard triggered: zero tests executed (false positive prevented / no tests run)."
 		overallOK = false
 	} else if testErr != nil || testsFail > 0 {
 		testCheck.Status = StatusFail
-		testCheck.Message = fmt.Sprintf("Falha na execução dos testes (%d falhas, %d pulados, %d passaram de %d no total).", testsFail, testsSkip, testsPass, testsRun)
+		testCheck.Message = fmt.Sprintf("Tests failed (%d failed, %d skipped, %d passed out of %d total).", testsFail, testsSkip, testsPass, testsRun)
 		overallOK = false
 	} else {
 		testCheck.Status = StatusPass
-		testCheck.Message = fmt.Sprintf("Todos os testes passaram (%d testes executados, %d pulados).", testsRun, testsSkip)
+		testCheck.Message = fmt.Sprintf("All tests passed (%d tests run, %d skipped).", testsRun, testsSkip)
 	}
 	checks = append(checks, testCheck)
 
-	// 4. Sensor VULN (opcional): govulncheck ./...
+	// 4. VULN sensor (optional): govulncheck ./...
 	if opts.IncludeVuln {
 		vulnBin, found := resolveVulnBinary(opts.VulnBinary)
 		if !found {
 			checks = append(checks, CheckResult{
 				Name:    "vuln",
 				Status:  StatusSkip,
-				Message: "govulncheck não instalado (instale com: go install golang.org/x/vuln/cmd/govulncheck@latest)",
+				Message: "govulncheck is not installed (install with: go install golang.org/x/vuln/cmd/govulncheck@latest)",
 			})
 		} else {
 			vulnCmd := exec.Command(vulnBin, "./...")
@@ -339,11 +339,11 @@ func RunWithOptions(dir string, opts Options) (*Result, error) {
 			vulnCheck.Output, vulnCheck.Truncated, vulnCheck.TotalBytes, vulnCheck.OmittedBytes = BoundOutput(trimmedVuln, opts.MaxOutputBytes)
 			if vulnErr != nil {
 				vulnCheck.Status = StatusFail
-				vulnCheck.Message = "govulncheck detectou vulnerabilidades ou erro na verificação."
+				vulnCheck.Message = "govulncheck detected vulnerabilities or encountered an error."
 				overallOK = false
 			} else {
 				vulnCheck.Status = StatusPass
-				vulnCheck.Message = "govulncheck executado com sucesso: nenhuma vulnerabilidade invocada detectada."
+				vulnCheck.Message = "govulncheck passed: no invoked vulnerabilities detected."
 			}
 			checks = append(checks, vulnCheck)
 		}
@@ -354,12 +354,12 @@ func RunWithOptions(dir string, opts Options) (*Result, error) {
 	if !overallOK {
 		overallStatus = StatusFail
 		if testsRun == 0 {
-			message = "Salvaguarda ativada: zero testes executados (falso positivo evitado)."
+			message = "Safeguard triggered: zero tests executed (false positive prevented)."
 		} else {
-			message = "Um ou mais sensores de qualidade reprovaram a verificação."
+			message = "One or more quality sensors failed."
 		}
 	} else {
-		message = fmt.Sprintf("Todos os sensores passaram com sucesso (%d testes executados).", testsRun)
+		message = fmt.Sprintf("All sensors passed (%d tests run).", testsRun)
 	}
 
 	return &Result{

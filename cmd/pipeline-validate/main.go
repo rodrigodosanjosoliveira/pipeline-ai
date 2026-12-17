@@ -1,4 +1,4 @@
-// Command pipeline-validate valida um relatório de delivery antes do commit.
+// Command pipeline-validate validates a delivery report before commit.
 package main
 
 import (
@@ -24,12 +24,12 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("pipeline-validate", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 
-	baseRef := fs.String("base", "", "referência git para o diff (default: base_ref do config)")
-	noGit := fs.Bool("no-git", false, "pula as checagens que dependem do git")
-	asJSON := fs.Bool("json", false, "emite o resultado estruturado em JSON")
+	baseRef := fs.String("base", "", "git reference for diff (default: base_ref from config)")
+	noGit := fs.Bool("no-git", false, "skip checks that depend on git")
+	asJSON := fs.Bool("json", false, "emit structured JSON output")
 
 	fs.Usage = func() {
-		fmt.Fprintf(stderr, "uso: pipeline-validate [flags] <caminho-do-relatorio.md>\n\n")
+		fmt.Fprintf(stderr, "usage: pipeline-validate [flags] <report-path.md>\n\n")
 		fs.PrintDefaults()
 	}
 

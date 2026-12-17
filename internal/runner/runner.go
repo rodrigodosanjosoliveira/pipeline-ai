@@ -1,4 +1,4 @@
-// Package runner executa os gates de qualidade e governança (doctor, sensor, validate) de forma integrada.
+// Package runner executes quality and governance gates (doctor, sensor, validate) in an integrated workflow.
 package runner
 
 import (
@@ -21,7 +21,7 @@ import (
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/validate"
 )
 
-// Status define o estado de execução de um gate ou do runner global.
+// Status defines the execution state of a gate or the overall runner.
 type Status string
 
 const (
@@ -31,7 +31,7 @@ const (
 	StatusWarn Status = "WARN"
 )
 
-// StepResult descreve a execução de um step individual do pipeline (doctor, sensor, validate).
+// StepResult describes the execution of an individual pipeline step (doctor, sensor, validate).
 type StepResult struct {
 	Name    string `json:"name"`
 	Status  Status `json:"status"`
@@ -39,7 +39,7 @@ type StepResult struct {
 	Details any    `json:"details,omitempty"`
 }
 
-// Result consolida os resultados de todos os gates executados.
+// Result aggregates the outcomes of all executed gates.
 type Result struct {
 	Overall    Status       `json:"overall"`
 	OK         bool         `json:"ok"`
@@ -48,7 +48,7 @@ type Result struct {
 	Message    string       `json:"message,omitempty"`
 }
 
-// Options configura a execução do runner.
+// Options configures runner execution.
 type Options struct {
 	Dir              string `json:"dir"`
 	DeliveryID       string `json:"delivery_id,omitempty"`
@@ -65,7 +65,7 @@ type Options struct {
 	SemanticAPIKey   string `json:"-"`
 }
 
-// Run executa os gates integrados do pipeline.
+// Run executes the integrated pipeline gates.
 func Run(opts Options) (*Result, error) {
 	dir := opts.Dir
 	if strings.TrimSpace(dir) == "" {
@@ -73,7 +73,7 @@ func Run(opts Options) (*Result, error) {
 	}
 	absRoot, err := filepath.Abs(dir)
 	if err != nil {
-		return nil, fmt.Errorf("caminho inválido: %w", err)
+		return nil, fmt.Errorf("invalid path: %w", err)
 	}
 
 	cfg, err := config.Load(absRoot)
@@ -132,10 +132,10 @@ func Run(opts Options) (*Result, error) {
 				failures = append(failures, fmt.Sprintf("%s: %s", r.Name, r.Message))
 			}
 		}
-		docStep.Message = fmt.Sprintf("falhas no ambiente (%d): %s", len(failures), strings.Join(failures, "; "))
+		docStep.Message = fmt.Sprintf("environment failures (%d): %s", len(failures), strings.Join(failures, "; "))
 	} else {
 		docStep.Status = StatusPass
-		docStep.Message = "Ambiente validado com sucesso"
+		docStep.Message = "Environment validated successfully"
 	}
 	steps = append(steps, docStep)
 	_ = metrics.RecordStageDuration(absRoot, deliveryID, "doctor", docDur, docOK)
@@ -160,20 +160,20 @@ func Run(opts Options) (*Result, error) {
 	}
 	if err != nil {
 		sensorStep.Status = StatusFail
-		sensorStep.Message = fmt.Sprintf("erro ao executar sensores: %v", err)
+		sensorStep.Message = fmt.Sprintf("failed to run sensors: %v", err)
 	} else if sensorRes == nil || !sensorRes.OK || sensorRes.Overall != sensor.StatusPass {
 		sensorStep.Status = StatusFail
 		if sensorRes != nil && sensorRes.Message != "" {
-			sensorStep.Message = fmt.Sprintf("sensores reprovados: %s", sensorRes.Message)
+			sensorStep.Message = fmt.Sprintf("sensors failed: %s", sensorRes.Message)
 		} else {
-			sensorStep.Message = "sensores reprovados"
+			sensorStep.Message = "sensors failed"
 		}
 	} else {
 		sensorStep.Status = StatusPass
-		sensorStep.Message = fmt.Sprintf("sensores aprovados (%d testes executados)", sensorRes.TestsRun)
+		sensorStep.Message = fmt.Sprintf("sensors passed (%d tests executed)", sensorRes.TestsRun)
 	}
 	if autoVulnTriggered {
-		sensorStep.Message += " (govulncheck acionado automaticamente por alteração em go.mod/go.sum)"
+		sensorStep.Message += " (govulncheck automatically triggered by changes in go.mod/go.sum)"
 	}
 	steps = append(steps, sensorStep)
 	_ = metrics.RecordStageDuration(absRoot, deliveryID, "sensor", sensorDur, sensorStep.Status == StatusPass)
@@ -186,18 +186,18 @@ func Run(opts Options) (*Result, error) {
 
 	if reportPath == "" {
 		validateStep.Status = StatusSkip
-		validateStep.Message = "Nenhuma delivery ativa ou relatório informado; validação ignorada"
+		validateStep.Message = "No active delivery or report specified; validation skipped"
 	} else {
 		if fi, err := os.Stat(reportPath); err != nil {
 			validateStep.Status = StatusFail
 			if os.IsNotExist(err) {
-				validateStep.Message = fmt.Sprintf("relatório de delivery não encontrado: %s", reportPath)
+				validateStep.Message = fmt.Sprintf("delivery report not found: %s", reportPath)
 			} else {
-				validateStep.Message = fmt.Sprintf("erro ao acessar relatório: %v", err)
+				validateStep.Message = fmt.Sprintf("failed to access report: %v", err)
 			}
 		} else if fi.IsDir() {
 			validateStep.Status = StatusFail
-			validateStep.Message = fmt.Sprintf("caminho do relatório aponta para um diretório: %s", reportPath)
+			validateStep.Message = fmt.Sprintf("report path points to a directory: %s", reportPath)
 		} else {
 			var outBuf, errBuf bytes.Buffer
 			baseRef := opts.BaseRef
@@ -208,21 +208,21 @@ func Run(opts Options) (*Result, error) {
 			var valRes validate.ValidationResult
 			if err := json.Unmarshal(outBuf.Bytes(), &valRes); err != nil {
 				validateStep.Status = StatusFail
-				validateStep.Message = fmt.Sprintf("falha ao interpretar resultado da validação: %v (stderr: %s)", err, errBuf.String())
+				validateStep.Message = fmt.Sprintf("failed to parse validation result: %v (stderr: %s)", err, errBuf.String())
 			} else {
 				validateStep.Details = valRes
 				if !valRes.OK || code != 0 {
 					validateStep.Status = StatusFail
 					var msgs []string
 					for _, f := range valRes.Findings {
-						if f.Level == "ERRO" {
+						if f.Level == "ERROR" || f.Level == "ERRO" {
 							msgs = append(msgs, f.Message)
 						}
 					}
-					validateStep.Message = fmt.Sprintf("validação reprovada com %d erro(s): %s", valRes.Errors, strings.Join(msgs, "; "))
+					validateStep.Message = fmt.Sprintf("validation failed with %d error(s): %s", valRes.Errors, strings.Join(msgs, "; "))
 				} else {
 					validateStep.Status = StatusPass
-					validateStep.Message = fmt.Sprintf("validação aprovada (%d erros, %d avisos)", valRes.Errors, valRes.Warnings)
+					validateStep.Message = fmt.Sprintf("validation passed (%d errors, %d warnings)", valRes.Errors, valRes.Warnings)
 				}
 			}
 		}
@@ -231,7 +231,7 @@ func Run(opts Options) (*Result, error) {
 	steps = append(steps, validateStep)
 	_ = metrics.RecordStageDuration(absRoot, deliveryID, "validate", valDur, validateStep.Status == StatusPass)
 
-	// 4. semantic (gate opcional advisory)
+	// 4. semantic (optional advisory gate)
 	if opts.SemanticGate {
 		semStart := time.Now()
 		semStep := runSemanticGate(absRoot, deliveryID, reportPath, opts)
@@ -249,10 +249,10 @@ func Run(opts Options) (*Result, error) {
 	}
 
 	overall := StatusPass
-	msg := "Pipeline executado com sucesso"
+	msg := "Pipeline executed successfully"
 	if !allOK {
 		overall = StatusFail
-		msg = "Pipeline reprovado em um ou mais gates"
+		msg = "Pipeline failed in one or more gates"
 	}
 
 	totalDur := time.Since(runStart)
@@ -327,13 +327,13 @@ func runSemanticGate(absRoot, deliveryID, reportPath string, opts Options) StepR
 
 	if apiKey == "" || (provider != semantic.ProviderGemini && endpoint == "") || endpoint == "" {
 		step.Status = StatusSkip
-		step.Message = "gate semântico ignorado (credenciais ausentes)"
+		step.Message = "semantic gate skipped (missing credentials)"
 		return step
 	}
 
 	_, question, err := semantic.ResolvePreset("yagni")
 	if err != nil {
-		question = "A mudança proposta respeita o princípio YAGNI e evita complexidade desnecessária?"
+		question = "Does the proposed change respect the YAGNI principle and avoid unnecessary complexity?"
 	}
 
 	evalState := ""
@@ -392,22 +392,22 @@ func runSemanticGate(absRoot, deliveryID, reportPath string, opts Options) StepR
 		}
 		sanitized := redactSecrets(evalErr.Error(), secrets...)
 		step.Status = StatusWarn
-		step.Message = fmt.Sprintf("gate semântico indisponível (advisory): %s", sanitized)
+		step.Message = fmt.Sprintf("semantic gate unavailable (advisory): %s", sanitized)
 		return step
 	}
 
 	if dec != nil && dec.Decision {
 		step.Status = StatusPass
-		step.Message = fmt.Sprintf("gate semântico aprovado (confiança %.2f)", dec.Confidence)
+		step.Message = fmt.Sprintf("semantic gate passed (confidence %.2f)", dec.Confidence)
 		return step
 	}
 
-	reason := "sem justificativa"
+	reason := "no justification provided"
 	if dec != nil && strings.TrimSpace(dec.Reason) != "" {
 		reason = strings.TrimSpace(dec.Reason)
 	}
 	step.Status = StatusWarn
-	step.Message = fmt.Sprintf("gate semântico em alerta (YAGNI): %s", reason)
+	step.Message = fmt.Sprintf("semantic gate warning (YAGNI): %s", reason)
 	return step
 }
 

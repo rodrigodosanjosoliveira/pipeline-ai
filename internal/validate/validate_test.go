@@ -22,23 +22,23 @@ func gitCmd(t *testing.T, dir string, args ...string) {
 		"GIT_COMMITTER_EMAIL=test@example.com",
 	)
 	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("git %s falhou: %v\n%s", strings.Join(args, " "), err, out)
+		t.Fatalf("git %s failed: %v\n%s", strings.Join(args, " "), err, out)
 	}
 }
 
 func writeFile(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatalf("mkdir %s falhou: %v", filepath.Dir(path), err)
+		t.Fatalf("mkdir %s failed: %v", filepath.Dir(path), err)
 	}
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		t.Fatalf("write %s falhou: %v", path, err)
+		t.Fatalf("write %s failed: %v", path, err)
 	}
 }
 
 func TestChangedFiles(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git não encontrado no PATH")
+		t.Skip("git not found in PATH")
 	}
 
 	root := t.TempDir()
@@ -47,40 +47,40 @@ func TestChangedFiles(t *testing.T) {
 	gitCmd(t, root, "config", "user.email", "test@example.com")
 
 	writeFile(t, filepath.Join(root, "base.txt"), "base content\n")
-	writeFile(t, filepath.Join(root, "modified_unstaged.txt"), "versao 1\n")
+	writeFile(t, filepath.Join(root, "modified_unstaged.txt"), "version 1\n")
 	gitCmd(t, root, "add", ".")
-	gitCmd(t, root, "commit", "-m", "commit inicial em main")
+	gitCmd(t, root, "commit", "-m", "initial commit on main")
 
 	gitCmd(t, root, "checkout", "-b", "task/TASK-008")
 
-	// 1. Arquivo commitado na branch de trabalho
-	writeFile(t, filepath.Join(root, "committed_branch.txt"), "conteudo da branch\n")
+	// 1. Committed file on the working branch
+	writeFile(t, filepath.Join(root, "committed_branch.txt"), "branch content\n")
 	gitCmd(t, root, "add", "committed_branch.txt")
-	gitCmd(t, root, "commit", "-m", "commit na branch")
+	gitCmd(t, root, "commit", "-m", "commit on branch")
 
-	// 2. Modificação no working tree (não commitada / unstaged)
-	writeFile(t, filepath.Join(root, "modified_unstaged.txt"), "versao 2 unstaged\n")
+	// 2. Unstaged modification in the working tree
+	writeFile(t, filepath.Join(root, "modified_unstaged.txt"), "version 2 unstaged\n")
 
-	// 3. Arquivo na staging area (git add)
-	writeFile(t, filepath.Join(root, "staged_file.txt"), "conteudo staged\n")
+	// 3. Staged file (git add)
+	writeFile(t, filepath.Join(root, "staged_file.txt"), "staged content\n")
 	gitCmd(t, root, "add", "staged_file.txt")
 
-	// 4. Arquivo untracked novo
-	writeFile(t, filepath.Join(root, "untracked_file.txt"), "conteudo untracked\n")
+	// 4. New untracked file
+	writeFile(t, filepath.Join(root, "untracked_file.txt"), "untracked content\n")
 
 	files, err := changedFiles(root, "main")
 	if err != nil {
-		t.Fatalf("changedFiles falhou: %v", err)
+		t.Fatalf("changedFiles failed: %v", err)
 	}
 
 	expected := []struct {
 		name string
 		path string
 	}{
-		{name: "arquivo commitado na branch", path: "committed_branch.txt"},
-		{name: "modificado no working tree (unstaged)", path: "modified_unstaged.txt"},
-		{name: "arquivo staged (git add)", path: "staged_file.txt"},
-		{name: "arquivo untracked novo", path: "untracked_file.txt"},
+		{name: "committed file on branch", path: "committed_branch.txt"},
+		{name: "modified in working tree (unstaged)", path: "modified_unstaged.txt"},
+		{name: "staged file (git add)", path: "staged_file.txt"},
+		{name: "new untracked file", path: "untracked_file.txt"},
 	}
 
 	fileMap := make(map[string]bool)
@@ -91,7 +91,7 @@ func TestChangedFiles(t *testing.T) {
 	for _, tc := range expected {
 		t.Run(tc.name, func(t *testing.T) {
 			if !fileMap[tc.path] {
-				t.Errorf("changedFiles não detectou %s (%s). Arquivos detectados: %v", tc.name, tc.path, files)
+				t.Errorf("changedFiles did not detect %s (%s). Detected files: %v", tc.name, tc.path, files)
 			}
 		})
 	}
@@ -102,6 +102,33 @@ func boolPtr(b bool) *bool {
 }
 
 const validReportContent = `---
+delivery_id: DEL-001
+task_code: TASK-42
+title: Flexible validation
+status: done
+require_security: false
+---
+
+# Context
+Explanatory context.
+
+# Scope
+Files in scope.
+
+# Implementation
+Implementation details.
+
+# Tests
+Tests verified with PASS.
+
+# Code Review
+Approved with no blockers.
+
+# Final Checklist
+- [x] items completed
+`
+
+const legacyPTReportContent = `---
 delivery_id: DEL-001
 task_code: TASK-42
 title: Validação flexível
@@ -119,7 +146,7 @@ Arquivos no escopo.
 Detalhes da implementação.
 
 # Testes
-Testes executados.
+PASS ok
 
 # Code Review
 Aprovado sem ressalvas.
@@ -138,49 +165,49 @@ func TestValidateRequireIndex(t *testing.T) {
 		wantOutput   string
 	}{
 		{
-			name:         "require_index false sem INDEX.md aprova",
+			name:         "require_index false without INDEX.md passes",
 			requireIndex: boolPtr(false),
 			hasIndex:     false,
 			wantExitCode: ExitOK,
-			wantOutput:   "APROVADO",
+			wantOutput:   "PASSED",
 		},
 		{
-			name:         "require_index false com INDEX.md sem o ID aprova",
+			name:         "require_index false with INDEX.md missing ID passes",
 			requireIndex: boolPtr(false),
 			hasIndex:     true,
 			indexHasID:   false,
 			wantExitCode: ExitOK,
-			wantOutput:   "APROVADO",
+			wantOutput:   "PASSED",
 		},
 		{
-			name:         "require_index true sem INDEX.md falha",
+			name:         "require_index true without INDEX.md fails",
 			requireIndex: boolPtr(true),
 			hasIndex:     false,
 			wantExitCode: ExitFail,
-			wantOutput:   "REPROVADO",
+			wantOutput:   "FAILED",
 		},
 		{
-			name:         "require_index true com INDEX.md sem o ID falha",
+			name:         "require_index true with INDEX.md missing ID fails",
 			requireIndex: boolPtr(true),
 			hasIndex:     true,
 			indexHasID:   false,
 			wantExitCode: ExitFail,
-			wantOutput:   "REPROVADO",
+			wantOutput:   "FAILED",
 		},
 		{
-			name:         "require_index omitido sem INDEX.md falha",
+			name:         "require_index omitted without INDEX.md fails",
 			requireIndex: nil,
 			hasIndex:     false,
 			wantExitCode: ExitFail,
-			wantOutput:   "REPROVADO",
+			wantOutput:   "FAILED",
 		},
 		{
-			name:         "require_index omitido com INDEX.md contendo ID aprova",
+			name:         "require_index omitted with INDEX.md containing ID passes",
 			requireIndex: nil,
 			hasIndex:     true,
 			indexHasID:   true,
 			wantExitCode: ExitOK,
-			wantOutput:   "APROVADO",
+			wantOutput:   "PASSED",
 		},
 	}
 
@@ -203,9 +230,9 @@ func TestValidateRequireIndex(t *testing.T) {
 				indexPath := filepath.Join(root, "docs-ai", "deliveries", "INDEX.md")
 				var indexBody string
 				if tt.indexHasID {
-					indexBody = "# Índice\n\n| DEL-001 | TASK-42 | Validação flexível | feat | 2026-10-26 | done |\n"
+					indexBody = "# Index\n\n| DEL-001 | TASK-42 | Flexible validation | feat | 2026-10-26 | done |\n"
 				} else {
-					indexBody = "# Índice\n\n| DEL-999 | TASK-99 | Outra | feat | 2026-10-26 | done |\n"
+					indexBody = "# Index\n\n| DEL-999 | TASK-99 | Other | feat | 2026-10-26 | done |\n"
 				}
 				writeFile(t, indexPath, indexBody)
 			}
@@ -214,12 +241,12 @@ func TestValidateRequireIndex(t *testing.T) {
 			code := Run(reportPath, "", true, &stdout, &stderr)
 
 			if code != tt.wantExitCode {
-				t.Errorf("Run exit code = %d, quer %d (stdout: %q, stderr: %q)", code, tt.wantExitCode, stdout.String(), stderr.String())
+				t.Errorf("Run exit code = %d, want %d (stdout: %q, stderr: %q)", code, tt.wantExitCode, stdout.String(), stderr.String())
 			}
 
 			fullOutput := stdout.String() + stderr.String()
 			if !strings.Contains(fullOutput, tt.wantOutput) {
-				t.Errorf("saída esperada contendo %q não encontrada. Saída obtida:\n%s", tt.wantOutput, fullOutput)
+				t.Errorf("expected output containing %q, got:\n%s", tt.wantOutput, fullOutput)
 			}
 		})
 	}
@@ -235,7 +262,7 @@ func TestValidateJSONOutput(t *testing.T) {
 		wantMinErr   int
 	}{
 		{
-			name:         "relatório válido emite JSON com status PASS e ok true",
+			name:         "valid English report emits JSON with status PASS and ok true",
 			report:       validReportContent,
 			wantExitCode: ExitOK,
 			wantStatus:   "PASS",
@@ -243,8 +270,16 @@ func TestValidateJSONOutput(t *testing.T) {
 			wantMinErr:   0,
 		},
 		{
-			name:         "relatório inválido com checklist incompleto emite FAIL",
-			report:       strings.Replace(validReportContent, "- [x] itens concluídos", "- [ ] itens concluídos", 1),
+			name:         "legacy Portuguese report emits JSON with status PASS and ok true",
+			report:       legacyPTReportContent,
+			wantExitCode: ExitOK,
+			wantStatus:   "PASS",
+			wantOK:       true,
+			wantMinErr:   0,
+		},
+		{
+			name:         "invalid report with incomplete checklist emits FAIL",
+			report:       strings.Replace(validReportContent, "- [x] items completed", "- [ ] items completed", 1),
 			wantExitCode: ExitFail,
 			wantStatus:   "FAIL",
 			wantOK:       false,
@@ -265,28 +300,28 @@ func TestValidateJSONOutput(t *testing.T) {
 			code := RunJSON(reportPath, "", true, &stdout, &stderr)
 
 			if code != tt.wantExitCode {
-				t.Errorf("RunJSON exit code = %d, quer %d (stderr: %q)", code, tt.wantExitCode, stderr.String())
+				t.Errorf("RunJSON exit code = %d, want %d (stderr: %q)", code, tt.wantExitCode, stderr.String())
 			}
 
 			var res ValidationResult
 			if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-				t.Fatalf("stdout não é JSON válido de ValidationResult: %v (raw: %q)", err, stdout.String())
+				t.Fatalf("stdout is not valid ValidationResult JSON: %v (raw: %q)", err, stdout.String())
 			}
 
 			if res.Status != tt.wantStatus {
-				t.Errorf("res.Status = %q, quer %q", res.Status, tt.wantStatus)
+				t.Errorf("res.Status = %q, want %q", res.Status, tt.wantStatus)
 			}
 			if res.OK != tt.wantOK {
-				t.Errorf("res.OK = %v, quer %v", res.OK, tt.wantOK)
+				t.Errorf("res.OK = %v, want %v", res.OK, tt.wantOK)
 			}
 			if res.Errors < tt.wantMinErr {
-				t.Errorf("res.Errors = %d, quer ao menos %d", res.Errors, tt.wantMinErr)
+				t.Errorf("res.Errors = %d, want at least %d", res.Errors, tt.wantMinErr)
 			}
 			if res.Report == "" {
-				t.Errorf("res.Report veio vazio no JSON")
+				t.Errorf("res.Report was empty in JSON output")
 			}
 			if tt.wantMinErr > 0 && len(res.Findings) == 0 {
-				t.Errorf("res.Findings veio vazio para relatório com erro")
+				t.Errorf("res.Findings was empty for report with errors")
 			}
 		})
 	}

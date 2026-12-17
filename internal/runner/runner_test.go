@@ -18,10 +18,10 @@ import (
 func writeFile(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatalf("mkdir falhou para %s: %v", path, err)
+		t.Fatalf("mkdir failed for %s: %v", path, err)
 	}
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		t.Fatalf("writeFile falhou para %s: %v", path, err)
+		t.Fatalf("writeFile failed for %s: %v", path, err)
 	}
 }
 
@@ -29,7 +29,7 @@ func setupBaseWorkspace(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 
-	// Configuração do pipeline-ai
+	// pipeline-ai configuration
 	cfgContent := `{
   "version": 1,
   "project_type": "api",
@@ -38,12 +38,12 @@ func setupBaseWorkspace(t *testing.T) string {
 }`
 	writeFile(t, filepath.Join(dir, ".pipeline-ai.json"), cfgContent)
 
-	// Módulo Go com código válido formatado e teste que passa
+	// Go module with valid formatted code and a passing test
 	writeFile(t, filepath.Join(dir, "go.mod"), "module sampleapp\n\ngo 1.24\n")
 	writeFile(t, filepath.Join(dir, "sample.go"), "package sampleapp\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n")
-	writeFile(t, filepath.Join(dir, "sample_test.go"), "package sampleapp\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"soma incorreta\")\n\t}\n}\n")
+	writeFile(t, filepath.Join(dir, "sample_test.go"), "package sampleapp\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"incorrect sum\")\n\t}\n}\n")
 
-	// Estrutura de hooks e skills para o doctor passar
+	// Hooks and skills layout required for doctor to pass
 	writeFile(t, filepath.Join(dir, ".githooks", "pre-push"), "#!/bin/sh\nexit 0\n")
 	writeFile(t, filepath.Join(dir, ".git", "HEAD"), "ref: refs/heads/main\n")
 	writeFile(t, filepath.Join(dir, ".agents", "hooks.json"), "{}")
@@ -55,32 +55,32 @@ func setupBaseWorkspace(t *testing.T) string {
 func setupValidDelivery(t *testing.T, dir, deliveryID, taskCode string) {
 	t.Helper()
 	if err := state.Open(dir, deliveryID, taskCode, 24*time.Hour); err != nil {
-		t.Fatalf("state.Open falhou: %v", err)
+		t.Fatalf("state.Open failed: %v", err)
 	}
 
 	reportContent := `---
 delivery_id: ` + deliveryID + `
 task_code: ` + taskCode + `
-title: Delivery Teste
+title: Test Delivery
 status: ready
 require_security: false
 require_migration: false
 require_performance: false
 ---
 
-# Contexto
+# Context
 
-Contexto da delivery de teste.
+Test delivery context.
 
-# Escopo
+# Scope
 
-Escopo da delivery de teste.
+Test delivery scope.
 
-# Implementação
+# Implementation
 
-Implementação da delivery de teste.
+Test delivery implementation.
 
-# Testes
+# Tests
 
 === RUN   TestAdd
 --- PASS: TestAdd (0.00s)
@@ -89,16 +89,16 @@ ok  	sampleapp	0.002s
 
 # Code Review
 
-Aprovado sem ressalvas.
+Approved with no blockers.
 
 # Final Checklist
 
-- [x] Testes passando
-- [x] Formatação gofmt
-- [x] Análise go vet
+- [x] Tests passing
+- [x] gofmt formatting
+- [x] go vet analysis
 `
 	writeFile(t, filepath.Join(dir, "docs-ai", "deliveries", deliveryID, "report.md"), reportContent)
-	writeFile(t, filepath.Join(dir, "docs-ai", "deliveries", "INDEX.md"), "| "+deliveryID+" | "+taskCode+" | Delivery Teste | ready |\n")
+	writeFile(t, filepath.Join(dir, "docs-ai", "deliveries", "INDEX.md"), "| "+deliveryID+" | "+taskCode+" | Test Delivery | ready |\n")
 }
 
 func findStep(steps []StepResult, name string) *StepResult {
@@ -121,34 +121,34 @@ func TestRunner_SuccessWithActiveDelivery(t *testing.T) {
 
 	res, err := Run(opts)
 	if err != nil {
-		t.Fatalf("Run retornou erro inesperado: %v", err)
+		t.Fatalf("Run returned unexpected error: %v", err)
 	}
 	if res == nil {
-		t.Fatal("res retornado é nil (Run não implementado)")
+		t.Fatal("returned res is nil")
 	}
 
 	if res.Overall != StatusPass {
-		t.Errorf("res.Overall = %q, esperado %q", res.Overall, StatusPass)
+		t.Errorf("res.Overall = %q, want %q", res.Overall, StatusPass)
 	}
 	if !res.OK {
-		t.Errorf("res.OK = false, esperado true")
+		t.Errorf("res.OK = false, want true")
 	}
 
 	stepsExpected := []string{"doctor", "sensor", "validate"}
 	for _, stepName := range stepsExpected {
 		step := findStep(res.Steps, stepName)
 		if step == nil {
-			t.Fatalf("step %q não encontrado em res.Steps: %+v", stepName, res.Steps)
+			t.Fatalf("step %q not found in res.Steps: %+v", stepName, res.Steps)
 		}
 		if step.Status != StatusPass {
-			t.Errorf("step %q status = %q, esperado %q (msg: %s)", stepName, step.Status, StatusPass, step.Message)
+			t.Errorf("step %q status = %q, want %q (msg: %s)", stepName, step.Status, StatusPass, step.Message)
 		}
 	}
 }
 
 func TestRunner_NoActiveDelivery_SensorsAndDoctorOnly(t *testing.T) {
 	dir := setupBaseWorkspace(t)
-	// Sem active delivery e sem relatório configurado
+	// No active delivery and no report path configured
 
 	opts := Options{
 		Dir:   dir,
@@ -157,35 +157,35 @@ func TestRunner_NoActiveDelivery_SensorsAndDoctorOnly(t *testing.T) {
 
 	res, err := Run(opts)
 	if err != nil {
-		t.Fatalf("Run retornou erro inesperado: %v", err)
+		t.Fatalf("Run returned unexpected error: %v", err)
 	}
 	if res == nil {
-		t.Fatal("res retornado é nil (Run não implementado)")
+		t.Fatal("returned res is nil")
 	}
 
 	if res.Overall != StatusPass {
-		t.Errorf("res.Overall = %q, esperado %q", res.Overall, StatusPass)
+		t.Errorf("res.Overall = %q, want %q", res.Overall, StatusPass)
 	}
 	if !res.OK {
-		t.Errorf("res.OK = false, esperado true")
+		t.Errorf("res.OK = false, want true")
 	}
 
 	doctorStep := findStep(res.Steps, "doctor")
 	if doctorStep == nil || doctorStep.Status != StatusPass {
-		t.Errorf("doctorStep = %+v, esperado StatusPass", doctorStep)
+		t.Errorf("doctorStep = %+v, want StatusPass", doctorStep)
 	}
 
 	sensorStep := findStep(res.Steps, "sensor")
 	if sensorStep == nil || sensorStep.Status != StatusPass {
-		t.Errorf("sensorStep = %+v, esperado StatusPass", sensorStep)
+		t.Errorf("sensorStep = %+v, want StatusPass", sensorStep)
 	}
 
 	validateStep := findStep(res.Steps, "validate")
 	if validateStep == nil {
-		t.Fatal("validateStep não encontrado em res.Steps")
+		t.Fatal("validateStep not found in res.Steps")
 	}
 	if validateStep.Status != StatusSkip {
-		t.Errorf("validateStep status = %q, esperado %q quando não há delivery ativa", validateStep.Status, StatusSkip)
+		t.Errorf("validateStep status = %q, want %q when there is no active delivery", validateStep.Status, StatusSkip)
 	}
 }
 
@@ -195,17 +195,17 @@ func TestRunner_SensorFailure(t *testing.T) {
 		setupCorrupt func(t *testing.T, dir string)
 	}{
 		{
-			name: "falha_gofmt",
+			name: "gofmt_failure",
 			setupCorrupt: func(t *testing.T, dir string) {
-				// Arquivo Go com formatação fora do padrão gofmt
+				// Go file with non-gofmt formatting
 				badGo := "package sampleapp\n\nfunc Unformatted(  a int  )   int{\nreturn a\n}\n"
 				writeFile(t, filepath.Join(dir, "badfmt.go"), badGo)
 			},
 		},
 		{
-			name: "falha_teste_quebrando",
+			name: "failing_test",
 			setupCorrupt: func(t *testing.T, dir string) {
-				failingTest := "package sampleapp\n\nimport \"testing\"\n\nfunc TestBroken(t *testing.T) {\n\tt.Fatal(\"falha intencional de teste\")\n}\n"
+				failingTest := "package sampleapp\n\nimport \"testing\"\n\nfunc TestBroken(t *testing.T) {\n\tt.Fatal(\"intentional test failure\")\n}\n"
 				writeFile(t, filepath.Join(dir, "broken_test.go"), failingTest)
 			},
 		},
@@ -224,25 +224,25 @@ func TestRunner_SensorFailure(t *testing.T) {
 
 			res, err := Run(opts)
 			if err != nil {
-				t.Fatalf("Run retornou erro inesperado: %v", err)
+				t.Fatalf("Run returned unexpected error: %v", err)
 			}
 			if res == nil {
-				t.Fatal("res retornado é nil (Run não implementado)")
+				t.Fatal("returned res is nil")
 			}
 
 			if res.Overall != StatusFail {
-				t.Errorf("res.Overall = %q, esperado %q", res.Overall, StatusFail)
+				t.Errorf("res.Overall = %q, want %q", res.Overall, StatusFail)
 			}
 			if res.OK {
-				t.Errorf("res.OK = true, esperado false em caso de falha de sensor")
+				t.Errorf("res.OK = true, want false on sensor failure")
 			}
 
 			sensorStep := findStep(res.Steps, "sensor")
 			if sensorStep == nil {
-				t.Fatal("sensorStep ausente em res.Steps")
+				t.Fatal("sensorStep missing from res.Steps")
 			}
 			if sensorStep.Status != StatusFail {
-				t.Errorf("sensorStep status = %q, esperado %q", sensorStep.Status, StatusFail)
+				t.Errorf("sensorStep status = %q, want %q", sensorStep.Status, StatusFail)
 			}
 		})
 	}
@@ -254,48 +254,48 @@ func TestRunner_ValidateFailure(t *testing.T) {
 		setupInvalid func(t *testing.T, dir string)
 	}{
 		{
-			name: "checklist_incompleto",
+			name: "incomplete_checklist",
 			setupInvalid: func(t *testing.T, dir string) {
 				setupValidDelivery(t, dir, "DEL-001", "TASK-001")
 				reportPath := filepath.Join(dir, "docs-ai", "deliveries", "DEL-001", "report.md")
 				content, err := os.ReadFile(reportPath)
 				if err != nil {
-					t.Fatalf("leitura do report falhou: %v", err)
+					t.Fatalf("failed to read report: %v", err)
 				}
-				// Substitui um item marcado por desmarcado
-				corrupted := string(content) + "\n- [ ] Checklist pendente obrigatório\n"
+				// Append an unchecked required item
+				corrupted := string(content) + "\n- [ ] Pending required checklist item\n"
 				writeFile(t, reportPath, corrupted)
 			},
 		},
 		{
-			name: "sem_evidencia_de_testes",
+			name: "missing_test_evidence",
 			setupInvalid: func(t *testing.T, dir string) {
 				setupValidDelivery(t, dir, "DEL-001", "TASK-001")
 				reportPath := filepath.Join(dir, "docs-ai", "deliveries", "DEL-001", "report.md")
 				badReport := `---
 delivery_id: DEL-001
 task_code: TASK-001
-title: Delivery Teste
+title: Test Delivery
 status: ready
 require_security: false
 require_migration: false
 require_performance: false
 ---
 
-# Contexto
-Contexto.
+# Context
+Context.
 
-# Escopo
-Escopo.
+# Scope
+Scope.
 
-# Implementação
-Implementação.
+# Implementation
+Implementation.
 
-# Testes
-go test ./... foram executados com sucesso mas sem log real.
+# Tests
+go test ./... ran successfully but without real log output.
 
 # Code Review
-Aprovado sem ressalvas.
+Approved with no blockers.
 
 # Final Checklist
 - [x] Item 1
@@ -304,12 +304,12 @@ Aprovado sem ressalvas.
 			},
 		},
 		{
-			name: "relatorio_inexistente_com_delivery_ativa",
+			name: "missing_report_with_active_delivery",
 			setupInvalid: func(t *testing.T, dir string) {
 				if err := state.Open(dir, "DEL-404", "TASK-404", 24*time.Hour); err != nil {
-					t.Fatalf("state.Open falhou: %v", err)
+					t.Fatalf("state.Open failed: %v", err)
 				}
-				// Não cria docs-ai/deliveries/DEL-404/report.md
+				// Intentionally do not create docs-ai/deliveries/DEL-404/report.md
 			},
 		},
 	}
@@ -326,25 +326,25 @@ Aprovado sem ressalvas.
 
 			res, err := Run(opts)
 			if err != nil {
-				t.Fatalf("Run retornou erro inesperado: %v", err)
+				t.Fatalf("Run returned unexpected error: %v", err)
 			}
 			if res == nil {
-				t.Fatal("res retornado é nil (Run não implementado)")
+				t.Fatal("returned res is nil")
 			}
 
 			if res.Overall != StatusFail {
-				t.Errorf("res.Overall = %q, esperado %q", res.Overall, StatusFail)
+				t.Errorf("res.Overall = %q, want %q", res.Overall, StatusFail)
 			}
 			if res.OK {
-				t.Errorf("res.OK = true, esperado false quando validate falha")
+				t.Errorf("res.OK = true, want false when validate fails")
 			}
 
 			validateStep := findStep(res.Steps, "validate")
 			if validateStep == nil {
-				t.Fatal("validateStep ausente em res.Steps")
+				t.Fatal("validateStep missing from res.Steps")
 			}
 			if validateStep.Status != StatusFail {
-				t.Errorf("validateStep status = %q, esperado %q", validateStep.Status, StatusFail)
+				t.Errorf("validateStep status = %q, want %q", validateStep.Status, StatusFail)
 			}
 		})
 	}
@@ -370,23 +370,23 @@ func TestRun_PropagatesMaxOutputBytes(t *testing.T) {
 
 	res, err := Run(opts)
 	if err != nil {
-		t.Fatalf("Run retornou erro inesperado: %v", err)
+		t.Fatalf("Run returned unexpected error: %v", err)
 	}
 	if res == nil {
-		t.Fatal("res retornado é nil")
+		t.Fatal("returned res is nil")
 	}
 	if !res.OK || res.Overall != StatusPass {
-		t.Fatalf("res.Overall = %q, res.OK = %v, esperado PASS/true", res.Overall, res.OK)
+		t.Fatalf("res.Overall = %q, res.OK = %v, want PASS/true", res.Overall, res.OK)
 	}
 
 	sensorStep := findStep(res.Steps, "sensor")
 	if sensorStep == nil {
-		t.Fatal("sensorStep ausente em res.Steps")
+		t.Fatal("sensorStep missing from res.Steps")
 	}
 
 	sensorRes, ok := sensorStep.Details.(*sensor.Result)
 	if !ok || sensorRes == nil {
-		t.Fatalf("sensorStep.Details não é *sensor.Result válido: %T", sensorStep.Details)
+		t.Fatalf("sensorStep.Details is not a valid *sensor.Result: %T", sensorStep.Details)
 	}
 
 	var testCheck *sensor.CheckResult
@@ -397,18 +397,18 @@ func TestRun_PropagatesMaxOutputBytes(t *testing.T) {
 		}
 	}
 	if testCheck == nil {
-		t.Fatal("sensor 'test' não encontrado em sensorRes.Sensors")
+		t.Fatal("sensor 'test' not found in sensorRes.Sensors")
 	}
 	if !testCheck.Truncated {
-		t.Errorf("testCheck.Truncated = false, esperado true com MaxOutputBytes=128 e VerboseOutput=false")
+		t.Errorf("testCheck.Truncated = false, want true with MaxOutputBytes=128 and VerboseOutput=false")
 	}
 	if testCheck.OmittedBytes <= 0 {
-		t.Errorf("testCheck.OmittedBytes = %d, esperado > 0", testCheck.OmittedBytes)
+		t.Errorf("testCheck.OmittedBytes = %d, want > 0", testCheck.OmittedBytes)
 	}
 }
 
 func TestRunnerSemanticGate(t *testing.T) {
-	t.Run("SemanticGate=true sem credenciais faz skip do step semantic", func(t *testing.T) {
+	t.Run("SemanticGate=true without credentials skips semantic step", func(t *testing.T) {
 		t.Setenv("GEMINI_API_KEY", "")
 		t.Setenv("PIPELINE_SEMANTIC_API_KEY", "")
 		t.Setenv("JEV_API_KEY", "")
@@ -423,25 +423,25 @@ func TestRunnerSemanticGate(t *testing.T) {
 			SemanticGate: true,
 		})
 		if err != nil {
-			t.Fatalf("Run retornou erro inesperado: %v", err)
+			t.Fatalf("Run returned unexpected error: %v", err)
 		}
 		if res == nil {
-			t.Fatal("res retornado é nil")
+			t.Fatal("returned res is nil")
 		}
 
 		semStep := findStep(res.Steps, "semantic")
 		if semStep == nil {
-			t.Fatalf("step 'semantic' não encontrado em res.Steps: %+v", res.Steps)
+			t.Fatalf("step 'semantic' not found in res.Steps: %+v", res.Steps)
 		}
 		if semStep.Status != StatusSkip {
-			t.Errorf("semStep.Status = %q, esperado %q", semStep.Status, StatusSkip)
+			t.Errorf("semStep.Status = %q, want %q", semStep.Status, StatusSkip)
 		}
 	})
 
-	t.Run("SemanticGate=true com mock Gemini aprova e retorna StatusPass", func(t *testing.T) {
+	t.Run("SemanticGate=true with Gemini mock passes and returns StatusPass", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"candidates":[{"content":{"parts":[{"text":"{\"decision\":true,\"confidence\":0.95,\"reasoning\":\"aprovado\"}"}]}}]}`))
+			_, _ = w.Write([]byte(`{"candidates":[{"content":{"parts":[{"text":"{\"decision\":true,\"confidence\":0.95,\"reasoning\":\"approved\"}"}]}}]}`))
 		}))
 		defer srv.Close()
 
@@ -457,22 +457,22 @@ func TestRunnerSemanticGate(t *testing.T) {
 			SemanticAPIKey:   "gem-runner-secret",
 		})
 		if err != nil {
-			t.Fatalf("Run retornou erro inesperado: %v", err)
+			t.Fatalf("Run returned unexpected error: %v", err)
 		}
 		if res == nil {
-			t.Fatal("res retornado é nil")
+			t.Fatal("returned res is nil")
 		}
 
 		semStep := findStep(res.Steps, "semantic")
 		if semStep == nil {
-			t.Fatalf("step 'semantic' não encontrado em res.Steps: %+v", res.Steps)
+			t.Fatalf("step 'semantic' not found in res.Steps: %+v", res.Steps)
 		}
 		if semStep.Status != StatusPass {
-			t.Errorf("semStep.Status = %q, esperado %q (msg: %s)", semStep.Status, StatusPass, semStep.Message)
+			t.Errorf("semStep.Status = %q, want %q (msg: %s)", semStep.Status, StatusPass, semStep.Message)
 		}
 	})
 
-	t.Run("SEC-03 erro 500 com segredo no body retorna StatusWarn e nao vaza API key", func(t *testing.T) {
+	t.Run("SEC-03 HTTP 500 error with secret in body returns StatusWarn and does not leak API key", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusInternalServerError)
 			_, _ = w.Write([]byte(`{"error":"upstream failed with key gem-runner-secret"}`))
@@ -491,28 +491,28 @@ func TestRunnerSemanticGate(t *testing.T) {
 			SemanticAPIKey:   "gem-runner-secret",
 		})
 		if err != nil {
-			t.Fatalf("Run retornou erro inesperado: %v", err)
+			t.Fatalf("Run returned unexpected error: %v", err)
 		}
 		if res == nil {
-			t.Fatal("res retornado é nil")
+			t.Fatal("returned res is nil")
 		}
 		if !res.OK {
-			t.Errorf("res.OK = false, esperado true (gate semântico em falha de API não deve quebrar build determinístico)")
+			t.Errorf("res.OK = false, want true (advisory semantic gate API failure must not break deterministic build)")
 		}
 
 		semStep := findStep(res.Steps, "semantic")
 		if semStep == nil {
-			t.Fatalf("step 'semantic' não encontrado em res.Steps: %+v", res.Steps)
+			t.Fatalf("step 'semantic' not found in res.Steps: %+v", res.Steps)
 		}
 		if semStep.Status != StatusWarn {
-			t.Errorf("semStep.Status = %q, esperado %q (msg: %s)", semStep.Status, StatusWarn, semStep.Message)
+			t.Errorf("semStep.Status = %q, want %q (msg: %s)", semStep.Status, StatusWarn, semStep.Message)
 		}
 		if strings.Contains(semStep.Message, "gem-runner-secret") {
-			t.Errorf("semStep.Message vazou API key: %q", semStep.Message)
+			t.Errorf("semStep.Message leaked API key: %q", semStep.Message)
 		}
 	})
 
-	t.Run("SEC-03 erro upstream nao vaza KRONK_API_KEY mesmo quando SemanticAPIKey sobrescreve apiKey", func(t *testing.T) {
+	t.Run("SEC-03 upstream error does not leak KRONK_API_KEY even when SemanticAPIKey overrides apiKey", func(t *testing.T) {
 		const (
 			envKronkSecret = "kronk-runner-secret-env-token"
 			overrideKey    = "other-override-key"
@@ -544,30 +544,30 @@ func TestRunnerSemanticGate(t *testing.T) {
 					SemanticAPIKey:   overrideKey,
 				})
 				if err != nil {
-					t.Fatalf("Run retornou erro inesperado: %v", err)
+					t.Fatalf("Run returned unexpected error: %v", err)
 				}
 				if res == nil {
-					t.Fatal("res retornado é nil")
+					t.Fatal("returned res is nil")
 				}
 				if !res.OK {
-					t.Errorf("res.OK = false, esperado true (gate semântico em falha de API é advisory)")
+					t.Errorf("res.OK = false, want true (semantic gate API failure is advisory)")
 				}
 
 				semStep := findStep(res.Steps, "semantic")
 				if semStep == nil {
-					t.Fatalf("step 'semantic' não encontrado em res.Steps: %+v", res.Steps)
+					t.Fatalf("step 'semantic' not found in res.Steps: %+v", res.Steps)
 				}
 				if semStep.Status != StatusWarn {
-					t.Errorf("semStep.Status = %q, esperado %q (msg: %s)", semStep.Status, StatusWarn, semStep.Message)
+					t.Errorf("semStep.Status = %q, want %q (msg: %s)", semStep.Status, StatusWarn, semStep.Message)
 				}
 				if strings.Contains(semStep.Message, envKronkSecret) {
-					t.Errorf("SEC-03 violação: semStep.Message vazou KRONK_API_KEY: %q", semStep.Message)
+					t.Errorf("SEC-03 violation: semStep.Message leaked KRONK_API_KEY: %q", semStep.Message)
 				}
 				if strings.Contains(semStep.Message, overrideKey) {
-					t.Errorf("SEC-03 violação: semStep.Message vazou SemanticAPIKey: %q", semStep.Message)
+					t.Errorf("SEC-03 violation: semStep.Message leaked SemanticAPIKey: %q", semStep.Message)
 				}
 				if !strings.Contains(semStep.Message, "[REDACTED]") {
-					t.Errorf("esperava marcador [REDACTED] em semStep.Message, obteve: %q", semStep.Message)
+					t.Errorf("expected [REDACTED] marker in semStep.Message, got: %q", semStep.Message)
 				}
 			})
 		}
@@ -584,20 +584,20 @@ func TestRunnerIncludeVulnOption(t *testing.T) {
 		IncludeVuln: true,
 	})
 	if err != nil {
-		t.Fatalf("Run retornou erro inesperado: %v", err)
+		t.Fatalf("Run returned unexpected error: %v", err)
 	}
 	if res == nil {
-		t.Fatal("res retornado é nil")
+		t.Fatal("returned res is nil")
 	}
 
 	sensorStep := findStep(res.Steps, "sensor")
 	if sensorStep == nil {
-		t.Fatal("sensorStep ausente em res.Steps")
+		t.Fatal("sensorStep missing from res.Steps")
 	}
 
 	sensorRes, ok := sensorStep.Details.(*sensor.Result)
 	if !ok || sensorRes == nil {
-		t.Fatalf("sensorStep.Details não é *sensor.Result válido: %T", sensorStep.Details)
+		t.Fatalf("sensorStep.Details is not a valid *sensor.Result: %T", sensorStep.Details)
 	}
 
 	var foundVuln bool
@@ -608,7 +608,7 @@ func TestRunnerIncludeVulnOption(t *testing.T) {
 		}
 	}
 	if !foundVuln {
-		t.Errorf("check 'vuln' não encontrado no detalhe do step 'sensor': %+v", sensorRes.Sensors)
+		t.Errorf("check 'vuln' not found in 'sensor' step details: %+v", sensorRes.Sensors)
 	}
 }
 
@@ -618,7 +618,7 @@ func runGit(t *testing.T, dir string, args ...string) {
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		t.Fatalf("git %v falhou em %s: %v\n%s", args, dir, err, string(out))
+		t.Fatalf("git %v failed in %s: %v\n%s", args, dir, err, string(out))
 	}
 }
 
@@ -637,14 +637,14 @@ func TestHasGoModChanges(t *testing.T) {
 		want  bool
 	}{
 		{
-			name: "diretorio_sem_git",
+			name: "directory_without_git",
 			setup: func(t *testing.T, dir string) {
 				writeFile(t, filepath.Join(dir, "go.mod"), "module sampleapp\n\ngo 1.24\n")
 			},
 			want: false,
 		},
 		{
-			name: "repo_git_limpo",
+			name: "clean_git_repo",
 			setup: func(t *testing.T, dir string) {
 				initGitRepo(t, dir)
 				writeFile(t, filepath.Join(dir, "go.mod"), "module sampleapp\n\ngo 1.24\n")
@@ -655,7 +655,7 @@ func TestHasGoModChanges(t *testing.T) {
 			want: false,
 		},
 		{
-			name: "apenas_main_go_modificado",
+			name: "only_main_go_modified",
 			setup: func(t *testing.T, dir string) {
 				initGitRepo(t, dir)
 				writeFile(t, filepath.Join(dir, "go.mod"), "module sampleapp\n\ngo 1.24\n")
@@ -667,7 +667,7 @@ func TestHasGoModChanges(t *testing.T) {
 			want: false,
 		},
 		{
-			name: "go_mod_modificado_unstaged",
+			name: "go_mod_modified_unstaged",
 			setup: func(t *testing.T, dir string) {
 				initGitRepo(t, dir)
 				writeFile(t, filepath.Join(dir, "go.mod"), "module sampleapp\n\ngo 1.24\n")
@@ -679,7 +679,7 @@ func TestHasGoModChanges(t *testing.T) {
 			want: true,
 		},
 		{
-			name: "go_sum_criado_staged",
+			name: "go_sum_created_staged",
 			setup: func(t *testing.T, dir string) {
 				initGitRepo(t, dir)
 				writeFile(t, filepath.Join(dir, "go.mod"), "module sampleapp\n\ngo 1.24\n")
@@ -692,7 +692,7 @@ func TestHasGoModChanges(t *testing.T) {
 			want: true,
 		},
 		{
-			name: "branch_feat_dep_com_commit_alterando_go_mod",
+			name: "feat_dep_branch_with_go_mod_commit",
 			setup: func(t *testing.T, dir string) {
 				initGitRepo(t, dir)
 				writeFile(t, filepath.Join(dir, "go.mod"), "module sampleapp\n\ngo 1.24\n")
@@ -715,7 +715,7 @@ func TestHasGoModChanges(t *testing.T) {
 
 			got := hasGoModChanges(dir)
 			if got != tt.want {
-				t.Errorf("hasGoModChanges(%q) = %v, esperado %v", dir, got, tt.want)
+				t.Errorf("hasGoModChanges(%q) = %v, want %v", dir, got, tt.want)
 			}
 		})
 	}
@@ -723,15 +723,15 @@ func TestHasGoModChanges(t *testing.T) {
 
 func TestRunnerAutoVulnOnGoModChange(t *testing.T) {
 	tmpDir := setupBaseWorkspace(t)
-	// Remove o .git falso criado por setupBaseWorkspace para inicializar um repo git real.
+	// Remove the mock .git created by setupBaseWorkspace to initialize a real git repository.
 	if err := os.RemoveAll(filepath.Join(tmpDir, ".git")); err != nil {
-		t.Fatalf("falha ao remover .git inicial: %v", err)
+		t.Fatalf("failed to remove initial .git: %v", err)
 	}
 	initGitRepo(t, tmpDir)
 	runGit(t, tmpDir, "add", ".")
 	runGit(t, tmpDir, "commit", "-m", "initial commit")
 
-	// Altera go.mod para acionar govulncheck automaticamente mesmo com IncludeVuln=false.
+	// Modify go.mod to trigger govulncheck automatically even with IncludeVuln=false.
 	writeFile(t, filepath.Join(tmpDir, "go.mod"), "module sampleapp\n\ngo 1.24\n\n// auto-vuln trigger\n")
 
 	res, err := Run(Options{
@@ -739,20 +739,20 @@ func TestRunnerAutoVulnOnGoModChange(t *testing.T) {
 		IncludeVuln: false,
 	})
 	if err != nil {
-		t.Fatalf("Run retornou erro inesperado: %v", err)
+		t.Fatalf("Run returned unexpected error: %v", err)
 	}
 	if res == nil {
-		t.Fatal("res retornado é nil")
+		t.Fatal("returned res is nil")
 	}
 
 	sensorStep := findStep(res.Steps, "sensor")
 	if sensorStep == nil {
-		t.Fatal("sensorStep ausente em res.Steps")
+		t.Fatal("sensorStep missing from res.Steps")
 	}
 
 	sensorRes, ok := sensorStep.Details.(*sensor.Result)
 	if !ok || sensorRes == nil {
-		t.Fatalf("sensorStep.Details não é *sensor.Result válido: %T", sensorStep.Details)
+		t.Fatalf("sensorStep.Details is not a valid *sensor.Result: %T", sensorStep.Details)
 	}
 
 	var foundVuln bool
@@ -763,10 +763,10 @@ func TestRunnerAutoVulnOnGoModChange(t *testing.T) {
 		}
 	}
 	if !foundVuln {
-		t.Errorf("check 'vuln' não encontrado no detalhe do step 'sensor' mesmo com go.mod alterado: %+v", sensorRes.Sensors)
+		t.Errorf("check 'vuln' not found in 'sensor' step details despite go.mod change: %+v", sensorRes.Sensors)
 	}
 
 	if !strings.Contains(sensorStep.Message, "go.mod") {
-		t.Errorf("sensorStep.Message = %q, esperado mencionar acionamento automático por alteração em go.mod/go.sum", sensorStep.Message)
+		t.Errorf("sensorStep.Message = %q, expected mention of automatic trigger from go.mod/go.sum changes", sensorStep.Message)
 	}
 }
