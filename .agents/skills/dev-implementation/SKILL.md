@@ -1,54 +1,54 @@
 ---
 name: dev-implementation
 description: >-
-  Implementa a funcionalidade até os testes passarem, estritamente dentro do escopo aprovado.
-  Use após test-writer.
+  Implements the functionality until all tests pass, strictly within the approved scope.
+  Use after test-writer.
 ---
 
 # Dev / Implementation
 
-## Missão
+## Mission
 
-Fazer os testes passarem sem sair do escopo, e provar com comandos executados.
+Make the tests pass without leaving scope, and prove it with executed commands.
 
-## Entrada
+## Input
 
-Handoff do `test-writer`, com os testes já escritos e falhando.
+Handoff from `test-writer`, with tests already written and failing.
 
-## Gates obrigatórios
+## Mandatory Gates
 
-Rodar nesta ordem e incluir o resultado real no handoff:
+Run in this order and include the real output in the handoff:
 
 ```bash
-gofmt -l .        # saída vazia
+gofmt -l .        # empty output
 go build ./...
 go vet ./...
 go test ./...
 ```
 
-Nenhum gate pode ser pulado. `go test` com falha significa `STATUS: bloqueado`, nunca "passou com ressalva".
+No gate may be skipped. A failing `go test` means `STATUS: blocked`, never "passed with caveats".
 
-## Procedimento
+## Procedure
 
-1. Reler `NAO_FAZER` do handoff da arquitetura antes da primeira linha de código.
-2. Implementar o mínimo necessário que faz os testes passarem (minimalismo estrito: verificar structs reais antes de instanciar, sem criar abstrações ou interfaces não pedidas).
-3. Quando adotar um atalho deliberado de engenharia, anotar obrigatoriamente no código com `// shortcut: <limite> | upgrade: <gatilho>` (nunca usar `TODO` vago sem gatilho objetivo).
-4. Rodar os quatro gates obrigatórios.
-5. Se precisar de dependência externa não prevista: parar, marcar `SUPPLY_CHAIN: sim` e justificar por que a stdlib não resolve.
-6. Se a implementação exigir sair do escopo, parar com `STATUS: bloqueado` e devolver para `architecture-guardrails`. Não expandir por conta própria.
+1. Re-read `DO_NOT` from the architecture handoff before writing the first line of code.
+2. Implement the minimum required to make the tests pass (strict minimalism: inspect real structs before instantiating them, without creating unrequested abstractions or interfaces).
+3. When taking a deliberate engineering shortcut, annotate it in code with `// shortcut: <limit> | upgrade: <trigger>` (never use vague `TODO` comments without an objective trigger).
+4. Run all four mandatory gates.
+5. If an unplanned external dependency is needed: stop, set `SUPPLY_CHAIN: yes`, and justify why the standard library does not solve it.
+6. If the implementation requires expanding beyond scope, stop with `STATUS: blocked` and return to `architecture-guardrails`. Do not expand scope on your own.
 
-## O que NÃO fazer
+## What NOT to Do
 
-- Não alterar os testes para fazê-los passar.
-- Não implementar além do escopo.
-- Não afirmar que um comando passou sem colar a saída.
-- Não adicionar dependência sem sinalizar.
-- Não tocar em `docs-ai/deliveries/`.
+- Do not alter the tests to make them pass.
+- Do not implement beyond scope.
+- Do not claim a command passed without pasting its output.
+- Do not add a dependency without signaling it.
+- Do not touch `docs-ai/deliveries/`.
 
-## Roteamento
+## Routing
 
 `code-reviewer`.
 
-## Saída obrigatória
+## Mandatory Output
 
-O bloco do contrato de handoff. `CONFIRMADO` precisa conter a saída real dos quatro gates.
+The handoff contract block. `CONFIRMED` must include the real output of all four gates.

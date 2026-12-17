@@ -1,40 +1,40 @@
-# Orquestração Contínua e Princípio da Não-Interrupção
+# Continuous Orchestration and the Non-Interruption Principle
 
-Este documento estabelece o modelo de execução operacional do **pipeline-ai** no ecossistema Antigravity.
-
----
-
-## 1. Princípio da Não-Interrupção
-
-Com IA, a eficiência do ciclo de desenvolvimento depende de gates determinísticos e verificações automatizadas, sem sobrecarregar o usuário humano com confirmações protocolares a cada transição de etapa.
-
-- **A sessão principal atua como Orquestrador:** Uma vez iniciada uma demanda técnica (via `pm-triage` ou comando inicial do usuário), o orquestrador conduz o fluxo de ponta a ponta chamando os subagents (`test-writer`, `dev-implementation`, etc.), passando o contexto via contrato de handoff e validando cada gate da toolchain.
-- **Transição Automática:** Quando uma etapa conclui com `STATUS: ok`, o orquestrador **NÃO DEVE** pausar para pedir autorização ou perguntar se deve prosseguir. Ele deve invocar imediatamente a etapa seguinte indicada em `PROXIMO`.
-- **A intervenção humana ocorre por exceção, nunca por rotina.**
+This document establishes the operational execution model of **pipeline-ai** in the Antigravity ecosystem.
 
 ---
 
-## 2. Condições Exclusivas de Interrupção
+## 1. Non-Interruption Principle
 
-O orquestrador só interrompe a esteira autônoma e devolve o controle ao usuário em três situações estritas:
+With AI, development efficiency depends on deterministic gates and automated verification—without overloading the human user with ceremonial confirmation pauses at every stage transition.
 
-1. **Ambiguidade de Requisitos ou Decisão de Design:**
-   - Durante `pm-triage` ou `architecture-guardrails`, se houver indefinição grave de escopo, regras de negócio conflitantes ou trade-offs de arquitetura que exijam validação humana explícita.
-2. **`STATUS: bloqueado` em Qualquer Gate:**
-   - Violação de invariante que não pode ser resolvida pelo subagent.
-   - Reprovação ou bloqueio no `code-reviewer` ou `security-review`.
-   - Falha irrecuperável de compilação ou testes no `qa-validation`.
-   - Nesse caso, o orquestrador detalha a evidência do bloqueio e solicita intervenção ou decisão do usuário.
-3. **Pull Request Criado (`git-delivery`):**
-   - O fluxo técnico completou com sucesso, os artefatos foram validados pelo `pipeline-validate` e o Pull Request foi aberto no GitHub (`gh pr create`). A bola passa ao usuário para review e merge.
+- **The main session acts as the Orchestrator:** Once a technical request starts (via `pm-triage` or an initial user command), the orchestrator drives the flow end-to-end by invoking subagents (`test-writer`, `dev-implementation`, etc.), passing context through the handoff contract, and verifying every toolchain gate.
+- **Automatic Transition:** When a stage finishes with `STATUS: ok`, the orchestrator **MUST NOT** pause to ask for permission or check whether to proceed. It must immediately invoke the next stage specified in `NEXT`.
+- **Human intervention happens by exception, never by routine.**
 
 ---
 
-## 3. Protocolo de Despacho de Subagents
+## 2. Exclusive Interruption Conditions
 
-1. A sessão principal não edita arquivos de produção em `protected_paths` diretamente.
-2. Para cada etapa técnica de código:
-   - Invoca o subagent correspondente (`invoke_subagent`).
-   - Aguarda a notificação de término via mensagens reativas da plataforma (sem polling manual).
-   - Inspeciona o bloco de handoff e a evidência de `CONFIRMADO`.
-   - Se `STATUS: ok`, despacha imediatamente a próxima skill.
+The orchestrator only pauses the autonomous pipeline and returns control to the user in three strict situations:
+
+1. **Requirements Ambiguity or Design Decision:**
+   - During `pm-triage` or `architecture-guardrails`, if there is serious scope ambiguity, conflicting business rules, or architectural trade-offs that require explicit human sign-off.
+2. **`STATUS: blocked` at Any Gate:**
+   - An invariant violation that the subagent cannot resolve.
+   - Rejection or blocking findings in `code-reviewer` or `security-review`.
+   - Unrecoverable compilation or test failure in `qa-validation`.
+   - In this case, the orchestrator reports the blocking evidence and asks the user for intervention or a decision.
+3. **Pull Request Created (`git-delivery`):**
+   - The technical workflow completed successfully, artifacts passed `pipeline-validate`, and the Pull Request was opened on GitHub (`gh pr create`). Control returns to the user for review and merge.
+
+---
+
+## 3. Subagent Dispatch Protocol
+
+1. The main session does not directly edit production files in `protected_paths`.
+2. For each technical code stage:
+   - Invoke the corresponding subagent (`invoke_subagent`).
+   - Wait for completion notifications via platform reactive messaging (no manual polling).
+   - Inspect the handoff block and `CONFIRMED` evidence.
+   - If `STATUS: ok`, immediately dispatch the next skill.

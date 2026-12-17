@@ -1,73 +1,82 @@
-# Pipeline-AI: Regras e Governança do Agente
+# Pipeline-AI: Agent Rules and Governance
 
-Toolkit de governança determinística, orquestração autônoma, runner e telemetria DORA para múltiplos agentes de IA.
+Deterministic governance toolkit, autonomous orchestration, runner, and DORA telemetry for multi-agent AI workflows.
 
 ---
 
-## Como o trabalho acontece aqui
+## How Work Happens Here
 
-Este projeto adota o padrão **pipeline-ai** integrado nativamente ao ecossistema **Antigravity**. **Você, na sessão principal, atua como o Orquestrador da esteira e não edita código diretamente.** O hook de ciclo de vida `PreToolUse` bloqueia edições em caminhos protegidos quando a chamada não vem de um agent autorizado em `.pipeline-ai.json`.
+This project adopts the **pipeline-ai** pattern natively integrated with the **Antigravity** ecosystem. **In the main session, you act as the pipeline Orchestrator and do not edit code directly.** The `PreToolUse` lifecycle hook blocks edits to protected paths whenever the call does not originate from an authorized agent configured in `.pipeline-ai.json`.
 
-Com IA, o gargalo do desenvolvimento não é gerar código, mas verificá-lo. Os agents e skills existem para que cada etapa tenha um gate determinístico e evidências comprovadas.
+With AI, the bottleneck in software development is not generating code—it is verifying it. Agents and skills exist so that every stage enforces a deterministic gate with verified evidence.
 
-**Princípio da Não-Interrupção:** Uma vez iniciada uma demanda, o orquestrador conduz as transições entre skills de ponta a ponta sem pausas protocolares para confirmação quando o status for `ok`. A intervenção humana só é solicitada em caso de ambiguidade crítica de negócio/design, falha bloqueante (`STATUS: bloqueado`) ou ao concluir com o Pull Request aberto.
+**Non-Interruption Principle:** Once a request starts, the orchestrator drives transitions between skills end-to-end without ceremonial confirmation pauses whenever the status is `ok`. Human intervention is only requested for critical business/design ambiguity, blocking failures (`STATUS: blocked`), or upon completion with an open Pull Request.
 
-**Toda demanda técnica começa na skill `pm-triage`.** O triage define o escopo e roteia para as próximas etapas.
+**Every technical request starts in the `pm-triage` skill.** Triage defines the scope and routes work to the next stages.
 
-## Fluxo de Execução
+## Execution Flow
 
 ```text
 pm-triage
-  → architecture-guardrails [com REQUISITOS_SEGURANCA quando SECURITY: sim]
+  → architecture-guardrails [with SECURITY_REQUIREMENTS when SECURITY: yes]
   → [data-model]
   → test-writer
   → dev-implementation
   → code-reviewer
   → [migration-reviewer] [query-performance]
-  → security-review        (auditoria do diff vs requisitos do PRE)
-  → supply-chain-review    (quando go.mod/go.sum mudarem)
+  → security-review        (diff audit against PRE requirements)
+  → supply-chain-review    (when go.mod/go.sum change)
   → qa-validation
   → [release-ops]
   → docs-update
   → git-delivery
 ```
 
-Colchetes representam módulos opcionais ativados via configuração ou sob demanda.
+Bracketed stages are optional modules enabled via configuration or on demand.
 
-## Gates Obrigatórios da Toolchain
+## Mandatory Toolchain Gates
 
-| Comando | Quando | Motivo |
+| Command | When | Purpose |
 |---|---|---|
-| `gofmt -l .` | a cada edição (automático via hook `PostToolUse`) | Formatação determinística sem gastar turnos |
-| `go build ./...` | dev | Validação de compilação do projeto |
-| `go vet ./...` | dev e CI | Análise estática da stdlib |
-| `go test ./...` | dev, QA e CI | Execução da suíte completa de testes |
-| `govulncheck ./...` | supply-chain-review e CI | Detecção de símbolos vulneráveis invocados |
-| `go test -fuzz=. -fuzztime=30s` | parsing, validação e desserialização | Fuzz sempre com `-fuzztime` explícito |
+| `gofmt -l .` | every edit (automatic via `PostToolUse` hook) | Deterministic formatting without spending turns |
+| `go build ./...` | dev | Project compilation check |
+| `go vet ./...` | dev and CI | Standard library static analysis |
+| `go test ./...` | dev, QA, and CI | Full test suite execution |
+| `govulncheck ./...` | supply-chain-review and CI | Detection of called vulnerable symbols |
+| `go test -fuzz=. -fuzztime=30s` | parsing, validation, and deserialization | Fuzzing always with an explicit `-fuzztime` |
 
-## Invariantes
+## Invariants
 
-1. **Go 1.24+**: A diretiva `tool` no `go.mod` não é aceita por versões anteriores.
-2. **Testes com a stdlib `testing`**, table-driven. Testify só se o projeto optar explicitamente.
-3. **Sem CGO** em projeto desktop para manter cross-compilação WSL2 -> Windows.
-4. **Dependência externa precisa de justificativa**. A stdlib cobre a maior parte. Mudanças em `go.mod` disparam `supply-chain-review`.
-5. **Nada de segredos em código**. Credenciais sempre via variáveis de ambiente.
-6. **Proteção de código ativo**: Edições diretas em caminhos protegidos fora de agentes autorizados são barradas em tempo de execução via hook `PreToolUse`.
-7. **Formatação automática determinística**: Todo arquivo editado passa pelo `gofmt -w` no hook `PostToolUse`.
+1. **Go 1.24+**: The `tool` directive in `go.mod` is not supported by earlier versions.
+2. **Tests with stdlib `testing`**, table-driven. Use `testify` only if the project explicitly opts in.
+3. **No CGO** in desktop projects to preserve WSL2 -> Windows cross-compilation.
+4. **External dependencies require justification**. The standard library covers most needs. Changes to `go.mod` trigger `supply-chain-review`.
+5. **No secrets in code**. Credentials must always be supplied via environment variables.
+6. **Active code protection**: Direct edits to protected paths outside authorized agents are blocked at runtime via the `PreToolUse` hook.
+7. **Deterministic automatic formatting**: Every edited file is formatted with `gofmt -w` via the `PostToolUse` hook.
 
-## Contrato de Handoff
+## Handoff Contract
 
-Toda transição entre agentes deve ser registrada estritamente no bloco padrão:
+Every transition between agents must strictly follow the canonical handoff block:
 
 ```text
-=== HANDOFF CONTRACT ===
-DE: <agent-origem>
-PARA: <agent-destino>
-DELIVERY: <DEL-ID>
-STATUS: ok | bloqueado
-PROXIMO: <proxima-acao>
-ESCOPO: <arquivos-ou-pacotes>
-NAO_FAZER: <restricoes>
-CONFIRMADO: <evidencias-ou-gates>
-========================
+FROM: <skill>
+TO: <next-skill>
+DELIVERY_ID: DEL-XXX
+TASK_CODE: TASK-XXX
+STATUS: ok | blocked
+SCOPE: <summary>
+FILES:
+- path/to/file
+SECURITY_REQUIREMENTS: (only when SECURITY: yes)
+CONFIRMED: <real command outputs / evidence>
+ASSUMPTIONS: <assumptions or none>
+RISKS: <risks or none>
+SIGNALS:
+  SECURITY: yes | no
+  SUPPLY_CHAIN: yes | no
+  MIGRATION: yes | no
+  PERFORMANCE: yes | no
+NEXT: <next-skill>
+REASON: <why>
 ```

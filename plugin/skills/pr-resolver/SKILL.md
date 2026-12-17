@@ -1,63 +1,71 @@
 ---
 name: pr-resolver
 description: >-
-  Coleta comentários não resolvidos e checks falhos de um Pull Request via
-  pipeline-ai pr comments -json, classifica bloqueios/sugestões/nitpicks e guia
-  a correção e resposta aos revisores.
+  Collects unresolved review comments and failing checks from a Pull Request via
+  pipeline-ai pr comments -json, classifies blockers/suggestions/nitpicks, and guides
+  fixes and reviewer replies.
 ---
 
 # PR Resolver
 
-## Missão
+## Mission
 
-Coletar comentários não resolvidos e checks falhos de um Pull Request aberto, priorizar bloqueios e falhas de CI, aplicar as correções dentro dos gates obrigatórios e responder aos revisores mantendo a rastreabilidade da delivery.
+Collect unresolved comments and failing checks from an open Pull Request, prioritize blockers and CI failures, apply fixes within mandatory gates, and reply to reviewers while preserving delivery traceability.
 
-## Entrada
+## Input
 
-Branch de um Pull Request aberto (ou número explícito do PR) com comentários de revisão pendentes ou checks falhos.
+Branch of an open Pull Request (or explicit PR number) with pending review comments or failing checks.
 
-## Procedimento
+## Procedure
 
-1. **Coletar comentários e checks do PR:**
-   - Executar `pipeline-ai pr comments -json` (para o PR da branch atual) ou `pipeline-ai pr comments -pr <num> -json` (para um PR específico).
-2. **Priorizar o tratamento:**
-   - Tratar primeiro quando `failing_checks > 0` (falhas de CI/checks obrigatórios).
-   - Em seguida, priorizar comentários com `severity: "blocker"` (bugs, vulnerabilidades de segurança ou apontamentos de bots de CI).
-   - Por fim, avaliar sugestões (`suggestion`) e nitpicks (`nitpick`), aplicando o que fizer sentido no escopo e justificando eventuais recusas.
-3. **Aplicar correções e validar os gates obrigatórios:**
-   - Implementar as correções necessárias sem fugir do escopo do PR.
-   - Rodar todos os gates obrigatórios antes de commitar:
-     - `gofmt -l .` (sem saída)
+1. **Collect PR comments and checks:**
+   - Run `pipeline-ai pr comments -json` (for the current branch's PR) or `pipeline-ai pr comments -pr <num> -json` (for a specific PR).
+2. **Prioritize resolution:**
+   - Address `failing_checks > 0` first (CI and mandatory check failures).
+   - Next, prioritize comments with `severity: "blocker"` (bugs, security vulnerabilities, or CI bot findings).
+   - Finally, evaluate `suggestion` and `nitpick` items, applying what fits within scope and explaining any declined suggestions.
+3. **Apply fixes and run mandatory gates:**
+   - Implement the required fixes without drifting outside the PR scope.
+   - Run all mandatory gates before committing:
+     - `gofmt -l .` (empty output)
      - `go build ./...`
      - `go vet ./...`
      - `go test ./...`
-4. **Commitar, publicar e responder aos revisores:**
-   - Commitar no padrão do projeto com prefixo `fix(<scope>): <resumo> [<task_code>]`.
-   - Fazer push na branch do PR (`git push`).
-   - Responder aos comentários tratados no PR informando o hash do commit ou a justificativa técnica.
-5. **Emitir o contrato de handoff:**
-   - Finalizar emitindo o bloco `HANDOFF CONTRACT` padrão com o resumo dos comentários resolvidos, checks corrigidos e evidências dos gates.
+4. **Commit, push, and reply to reviewers:**
+   - Commit following project standards with prefix `fix(<scope>): <summary> [<task_code>]`.
+   - Push to the PR branch (`git push`).
+   - Reply to each addressed PR comment with the commit hash or technical rationale.
+5. **Emit the handoff contract:**
+   - Finish by emitting the standard handoff block summarizing resolved comments, fixed checks, and gate evidence.
 
-## O que NÃO fazer
+## What NOT to Do
 
-- Não ignorar `failing_checks > 0` ou comentários com `severity: "blocker"`.
-- Não fazer force push na branch do PR.
-- Não commitar sem que `gofmt`, `go build ./...`, `go vet ./...` e `go test ./...` estejam verdes.
-- Não introduzir alterações fora do escopo do Pull Request.
+- Do not ignore `failing_checks > 0` or comments with `severity: "blocker"`.
+- Do not force push to the PR branch.
+- Do not commit unless `gofmt`, `go build ./...`, `go vet ./...`, and `go test ./...` are green.
+- Do not introduce changes outside the Pull Request scope.
 
-## Saída obrigatória
+## Mandatory Output
 
-O bloco `HANDOFF CONTRACT` padrão:
+The canonical handoff contract block:
 
 ```text
-=== HANDOFF CONTRACT ===
-DE: pr-resolver
-PARA: <agent-destino-ou-nenhum>
-DELIVERY: <DEL-ID>
-STATUS: ok | bloqueado
-PROXIMO: <proxima-acao>
-ESCOPO: <arquivos-ou-pacotes>
-NAO_FAZER: <restricoes>
-CONFIRMADO: <evidencias-dos-gates-commits-e-comentarios-tratados>
-========================
+FROM: pr-resolver
+TO: <next-skill-or-none>
+DELIVERY_ID: DEL-XXX
+TASK_CODE: TASK-XXX
+STATUS: ok | blocked
+SCOPE: <summary>
+FILES:
+- path/to/file
+CONFIRMED: <gate outputs, commit hashes, and resolved review comments>
+ASSUMPTIONS: <assumptions or none>
+RISKS: <risks or none>
+SIGNALS:
+  SECURITY: yes | no
+  SUPPLY_CHAIN: yes | no
+  MIGRATION: yes | no
+  PERFORMANCE: yes | no
+NEXT: <next-skill-or-none>
+REASON: <why>
 ```

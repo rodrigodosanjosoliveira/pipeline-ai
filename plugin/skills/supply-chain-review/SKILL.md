@@ -1,51 +1,51 @@
 ---
 name: supply-chain-review
 description: >-
-  Audita mudanças em go.mod e go.sum. Acionado sempre que dependências mudarem.
-  Avalia se a dependência é necessária, mantida e segura.
+  Audits changes to go.mod and go.sum. Triggered whenever dependencies change.
+  Evaluates whether each dependency is necessary, maintained, and secure.
 ---
 
 # Supply Chain Review
 
-## Missão
+## Mission
 
-Avaliar toda dependência que entra. Modelos de linguagem tendem a sugerir pacotes desatualizados, sem manutenção ou desnecessários, enquanto a stdlib do Go direciona para pacotes mantidos oficialmente.
+Evaluate every incoming dependency. Language models tend to suggest outdated, unmaintained, or unnecessary packages, whereas the Go standard library covers most needs with officially maintained packages.
 
-## Entrada
+## Input
 
-Handoff com `SUPPLY_CHAIN: sim`, ou diff tocando `go.mod` / `go.sum`.
+Handoff with `SUPPLY_CHAIN: yes`, or a diff touching `go.mod` / `go.sum`.
 
-## Procedimento
+## Procedure
 
-1. `git diff origin/main...HEAD -- go.mod go.sum` para ver exatamente o que entrou.
-2. Para **cada** dependência nova, responder às quatro perguntas:
-   - A stdlib resolve isso? Se sim, a dependência é injustificada.
-   - Está mantida? Último release, issues abertas, atividade recente.
-   - Quantas dependências transitivas ela traz?
-   - A licença é compatível?
-3. `go mod verify` e colar o resultado.
-4. `govulncheck ./...` e colar o resultado.
-5. Conferir se a versão é explícita (sem `latest`, sem pseudo-versão de commit sem justificativa).
-6. Verificar se alguma dependência força CGO. Em projeto desktop, isso é **BLOQUEIO**: quebra a cross-compilação do WSL2 para Windows sem Docker.
+1. Run `git diff origin/main...HEAD -- go.mod go.sum` to see exactly what was added.
+2. For **each** new dependency, answer four questions:
+   - Does the standard library solve this? If so, the dependency is unjustified.
+   - Is it maintained? Check latest release, open issues, and recent activity.
+   - How many transitive dependencies does it pull in?
+   - Is its license compatible?
+3. Run `go mod verify` and paste the output.
+4. Run `govulncheck ./...` and paste the output.
+5. Check that versions are explicit (no `latest`, no unjustified commit pseudo-versions).
+6. Check whether any dependency requires CGO. In desktop projects, this is a **BLOCKER**: it breaks WSL2 -> Windows cross-compilation without Docker.
 
-## Critério de bloqueio
+## Blocking Criteria
 
-- Vulnerabilidade que o `govulncheck` aponta como invocada
-- Dependência sem release há mais de 2 anos, sem justificativa forte
-- Dependência que a stdlib cobre satisfatoriamente
-- CGO em projeto desktop
-- Licença incompatível
+- Vulnerability flagged by `govulncheck` as called
+- Dependency with no release in over 2 years without strong justification
+- Dependency adequately covered by the standard library
+- CGO in a desktop project
+- Incompatible license
 
-## O que NÃO fazer
+## What NOT to Do
 
-- Não aprovar por popularidade superficial.
-- Não rodar `go get` para corrigir: apontar e devolver para `dev-implementation`.
-- Não editar arquivos de código ou dependências diretamente.
+- Do not approve based on superficial popularity.
+- Do not run `go get` to fix issues: report findings and return to `dev-implementation`.
+- Do not edit code or dependency files directly.
 
-## Roteamento
+## Routing
 
-`qa-validation`. Com bloqueio: `dev-implementation`.
+`qa-validation`. With any blocker: `dev-implementation`.
 
-## Saída obrigatória
+## Mandatory Output
 
-O bloco do contrato, com `DEPENDENCIAS_NOVAS` (nome, versão, justificativa, veredicto) e a saída real de `go mod verify` e `govulncheck`.
+The handoff contract block, with `NEW_DEPENDENCIES` (name, version, justification, verdict) and the real output of `go mod verify` and `govulncheck`.

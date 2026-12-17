@@ -9,11 +9,11 @@ import (
 	"sort"
 )
 
-// PlanSync calcula os arquivos que Sync gravaria em targetDir sem criar diretórios ou escrever no disco.
+// PlanSync computes the files that Sync would write to targetDir without creating directories or writing to disk.
 func PlanSync(targetDir string) (*PlanResult, error) {
 	absTarget, err := filepath.Abs(targetDir)
 	if err != nil {
-		return nil, fmt.Errorf("caminho de destino inválido: %w", err)
+		return nil, fmt.Errorf("invalid target path: %w", err)
 	}
 
 	var entries []PlanEntry
@@ -46,7 +46,7 @@ func PlanSync(targetDir string) (*PlanResult, error) {
 		addEntry(filepath.Join(".agents", "rules", rel))
 		return nil
 	}); err != nil {
-		return nil, fmt.Errorf("falha ao planejar rules: %w", err)
+		return nil, fmt.Errorf("failed to plan rules: %w", err)
 	}
 
 	if err := fs.WalkDir(templateFS, "templates/agents/skills", func(path string, d fs.DirEntry, err error) error {
@@ -63,7 +63,7 @@ func PlanSync(targetDir string) (*PlanResult, error) {
 		addEntry(filepath.Join(".agents", "skills", rel))
 		return nil
 	}); err != nil {
-		return nil, fmt.Errorf("falha ao planejar skills: %w", err)
+		return nil, fmt.Errorf("failed to plan skills: %w", err)
 	}
 
 	sort.Slice(entries, func(i, j int) bool {
@@ -78,30 +78,30 @@ func PlanSync(targetDir string) (*PlanResult, error) {
 	}, nil
 }
 
-// Sync atualiza as skills, regras e hooks em .agents/ no projeto existente
-// a partir dos templates embutidos mais recentes, preservando configurações e arquivos de negócio.
+// Sync updates the skills, rules, and hooks under .agents/ in an existing project
+// from the latest embedded templates while preserving project config and application files.
 func Sync(targetDir string, stdout, stderr io.Writer) error {
 	absTarget, err := filepath.Abs(targetDir)
 	if err != nil {
-		return fmt.Errorf("caminho de destino inválido: %w", err)
+		return fmt.Errorf("invalid target path: %w", err)
 	}
 
 	agentsDir := filepath.Join(absTarget, ".agents")
 	info, err := os.Stat(agentsDir)
 	if err != nil || !info.IsDir() {
-		return fmt.Errorf("diretório .agents não encontrado em %s: este comando deve ser executado na raiz de um projeto pipeline-ai", absTarget)
+		return fmt.Errorf(".agents directory not found in %s: run this command from the root of a pipeline-ai project", absTarget)
 	}
 
-	fmt.Fprintf(stdout, "Sincronizando .agents a partir dos templates embutidos...\n")
+	fmt.Fprintf(stdout, "Syncing .agents from embedded templates...\n")
 
-	// 1. Sincronizar hooks.json
+	// 1. Sync hooks.json
 	hooksPath := filepath.Join(agentsDir, "hooks.json")
 	if err := copyEmbeddedFile("templates/agents/hooks.json", hooksPath); err != nil {
-		return fmt.Errorf("falha ao sincronizar hooks.json: %w", err)
+		return fmt.Errorf("failed to sync hooks.json: %w", err)
 	}
-	fmt.Fprintf(stdout, "  ✓ .agents/hooks.json atualizado\n")
+	fmt.Fprintf(stdout, "  ✓ .agents/hooks.json updated\n")
 
-	// 2. Sincronizar regras oficiais em .agents/rules
+	// 2. Sync official rules in .agents/rules
 	rulesDir := filepath.Join(agentsDir, "rules")
 	if err := os.MkdirAll(rulesDir, 0755); err != nil {
 		return err
@@ -125,18 +125,19 @@ func Sync(targetDir string, stdout, stderr io.Writer) error {
 		if err := os.WriteFile(target, data, 0644); err != nil {
 			return err
 		}
-		fmt.Fprintf(stdout, "  ✓ .agents/rules/%s atualizado\n", rel)
+		fmt.Fprintf(stdout, "  ✓ .agents/rules/%s updated\n", rel)
 		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("falha ao sincronizar rules: %w", err)
+		return fmt.Errorf("failed to sync rules: %w", err)
 	}
 
-	// 3. Sincronizar catálogo de skills em .agents/skills
+	// 3. Sync skills catalog in .agents/skills
 	skillsDir := filepath.Join(agentsDir, "skills")
 	if err := os.MkdirAll(skillsDir, 0755); err != nil {
 		return err
 	}
+	skillCount := 0
 	err = fs.WalkDir(templateFS, "templates/agents/skills", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -150,6 +151,9 @@ func Sync(targetDir string, stdout, stderr io.Writer) error {
 		}
 		target := filepath.Join(skillsDir, rel)
 		if d.IsDir() {
+			if filepath.Dir(rel) == "." {
+				skillCount++
+			}
 			return os.MkdirAll(target, 0755)
 		}
 		data, err := templateFS.ReadFile(path)
@@ -162,10 +166,10 @@ func Sync(targetDir string, stdout, stderr io.Writer) error {
 		return os.WriteFile(target, data, 0644)
 	})
 	if err != nil {
-		return fmt.Errorf("falha ao sincronizar skills: %w", err)
+		return fmt.Errorf("failed to sync skills: %w", err)
 	}
-	fmt.Fprintf(stdout, "  ✓ 16 skills em .agents/skills sincronizadas com sucesso\n")
+	fmt.Fprintf(stdout, "  ✓ %d skills in .agents/skills synced successfully\n", skillCount)
 
-	fmt.Fprintf(stdout, "\nSincronização concluída com sucesso!\n")
+	fmt.Fprintf(stdout, "\nSync completed successfully!\n")
 	return nil
 }

@@ -13,13 +13,13 @@ import (
 	"strings"
 )
 
-// PlanEntry representa um arquivo que seria criado ou sobrescrito em uma operação dry-run.
+// PlanEntry represents a file that would be created or overwritten in a dry-run operation.
 type PlanEntry struct {
 	Path   string `json:"path"`
-	Action string `json:"action"` // "create" ou "overwrite"
+	Action string `json:"action"` // "create" or "overwrite"
 }
 
-// PlanResult consolida o plano de arquivos de uma simulação dry-run sem efeitos colaterais.
+// PlanResult consolidates the planned file operations for a side-effect-free dry-run simulation.
 type PlanResult struct {
 	DryRun  bool        `json:"dry_run"`
 	Dir     string      `json:"dir"`
@@ -32,27 +32,27 @@ var templateFS embed.FS
 
 var validNameRegex = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
 
-// Options define os parâmetros de criação de um novo projeto.
+// Options defines the parameters for creating a new project.
 type Options struct {
 	Name      string
-	Type      string // "desktop" ou "api"
+	Type      string // "desktop", "api", or "cli"
 	Database  string // "PostgreSQL", "MongoDB", "DynamoDB"
-	Module    string // caminho do módulo Go
-	TargetDir string // diretório de destino
-	InitGit   bool   // inicializar repositório Git
-	Summary   string // frase de resumo do projeto
+	Module    string // Go module path
+	TargetDir string // destination directory
+	InitGit   bool   // initialize Git repository
+	Summary   string // one-line project summary
 	Stdout    io.Writer
 	Stderr    io.Writer
 }
 
-// Normalize valida e preenche valores padrão.
+// Normalize validates options and populates default values.
 func (o *Options) Normalize() error {
 	o.Name = strings.TrimSpace(o.Name)
 	if o.Name == "" {
-		return fmt.Errorf("o nome do projeto é obrigatório")
+		return fmt.Errorf("project name is required")
 	}
 	if !validNameRegex.MatchString(o.Name) {
-		return fmt.Errorf("nome de projeto inválido %q: deve conter apenas letras, números, hífen ou sublinhado e começar com caractere alfanumérico", o.Name)
+		return fmt.Errorf("invalid project name %q: must contain only letters, digits, hyphens, or underscores and start with an alphanumeric character", o.Name)
 	}
 
 	o.Type = strings.ToLower(strings.TrimSpace(o.Type))
@@ -60,7 +60,7 @@ func (o *Options) Normalize() error {
 		o.Type = "cli"
 	}
 	if o.Type != "desktop" && o.Type != "api" && o.Type != "cli" {
-		return fmt.Errorf("tipo de projeto inválido %q: use \"desktop\", \"api\" ou \"cli\"", o.Type)
+		return fmt.Errorf("invalid project type %q: use \"desktop\", \"api\", or \"cli\"", o.Type)
 	}
 
 	db := strings.ToLower(strings.TrimSpace(o.Database))
@@ -82,7 +82,7 @@ func (o *Options) Normalize() error {
 	}
 
 	if o.Summary == "" {
-		o.Summary = fmt.Sprintf("Aplicação %s desenvolvida com o padrão pipeline-ai.", o.Type)
+		o.Summary = fmt.Sprintf("%s application built with the pipeline-ai pattern.", o.Type)
 	}
 
 	if o.Stdout == nil {
@@ -95,8 +95,8 @@ func (o *Options) Normalize() error {
 	return nil
 }
 
-// PlanInit calcula todos os arquivos que Scaffold criaria ou sobrescreveria em opts.TargetDir
-// sem criar diretórios nem escrever no disco.
+// PlanInit computes every file that Scaffold would create or overwrite in opts.TargetDir
+// without creating directories or writing to disk.
 func PlanInit(opts Options) (*PlanResult, error) {
 	if err := opts.Normalize(); err != nil {
 		return nil, err
@@ -104,7 +104,7 @@ func PlanInit(opts Options) (*PlanResult, error) {
 
 	absTarget, err := filepath.Abs(opts.TargetDir)
 	if err != nil {
-		return nil, fmt.Errorf("caminho de destino inválido: %w", err)
+		return nil, fmt.Errorf("invalid target path: %w", err)
 	}
 
 	var entries []PlanEntry
@@ -139,10 +139,10 @@ func PlanInit(opts Options) (*PlanResult, error) {
 	}
 
 	if err := walkEmbedded("templates/agents", ".agents"); err != nil {
-		return nil, fmt.Errorf("falha ao planejar .agents: %w", err)
+		return nil, fmt.Errorf("failed to plan .agents: %w", err)
 	}
 	if err := walkEmbedded("templates/docs-ai", "docs-ai"); err != nil {
-		return nil, fmt.Errorf("falha ao planejar docs-ai: %w", err)
+		return nil, fmt.Errorf("failed to plan docs-ai: %w", err)
 	}
 
 	addEntry(".pipeline-ai.json")
@@ -176,7 +176,7 @@ func PlanInit(opts Options) (*PlanResult, error) {
 	}, nil
 }
 
-// Scaffold gera todo o projeto a partir dos templates embutidos.
+// Scaffold generates the full project layout from the embedded templates.
 func Scaffold(opts Options) error {
 	if err := opts.Normalize(); err != nil {
 		return err
@@ -184,27 +184,27 @@ func Scaffold(opts Options) error {
 
 	absTarget, err := filepath.Abs(opts.TargetDir)
 	if err != nil {
-		return fmt.Errorf("caminho de destino inválido: %w", err)
+		return fmt.Errorf("invalid target path: %w", err)
 	}
 
 	if err := os.MkdirAll(absTarget, 0755); err != nil {
-		return fmt.Errorf("falha ao criar diretório destino: %w", err)
+		return fmt.Errorf("failed to create target directory: %w", err)
 	}
 
-	// 1. Criar estrutura de diretórios do formato
+	// 1. Create the directory skeleton for the chosen project format
 	if err := createDirSkeleton(absTarget, opts.Type, opts.Name); err != nil {
 		return err
 	}
 
-	// 2. Copiar assets estáticos embutidos (.agents e docs-ai)
+	// 2. Copy embedded static assets (.agents and docs-ai)
 	if err := copyEmbeddedDir("templates/agents", filepath.Join(absTarget, ".agents")); err != nil {
-		return fmt.Errorf("falha ao copiar .agents: %w", err)
+		return fmt.Errorf("failed to copy .agents: %w", err)
 	}
 	if err := copyEmbeddedDir("templates/docs-ai", filepath.Join(absTarget, "docs-ai")); err != nil {
-		return fmt.Errorf("falha ao copiar docs-ai: %w", err)
+		return fmt.Errorf("failed to copy docs-ai: %w", err)
 	}
 
-	// 3. Copiar .pipeline-ai.json específico
+	// 3. Copy the format-specific .pipeline-ai.json
 	jsonTemplate := "templates/pipeline-ai.desktop.json"
 	switch opts.Type {
 	case "api":
@@ -213,24 +213,24 @@ func Scaffold(opts Options) error {
 		jsonTemplate = "templates/pipeline-ai.cli.json"
 	}
 	if err := copyEmbeddedFile(jsonTemplate, filepath.Join(absTarget, ".pipeline-ai.json")); err != nil {
-		return fmt.Errorf("falha ao copiar .pipeline-ai.json: %w", err)
+		return fmt.Errorf("failed to copy .pipeline-ai.json: %w", err)
 	}
 
-	// 4. Copiar .gitignore e .githooks/pre-push
+	// 4. Copy .gitignore and .githooks/pre-push
 	if err := copyEmbeddedFile("templates/gitignore.tmpl", filepath.Join(absTarget, ".gitignore")); err != nil {
-		return fmt.Errorf("falha ao copiar .gitignore: %w", err)
+		return fmt.Errorf("failed to copy .gitignore: %w", err)
 	}
 	githooksDir := filepath.Join(absTarget, ".githooks")
 	if err := os.MkdirAll(githooksDir, 0755); err != nil {
-		return fmt.Errorf("falha ao criar .githooks: %w", err)
+		return fmt.Errorf("failed to create .githooks: %w", err)
 	}
 	prePushDest := filepath.Join(githooksDir, "pre-push")
 	if err := copyEmbeddedFile("templates/pre-push.tmpl", prePushDest); err != nil {
-		return fmt.Errorf("falha ao copiar pre-push hook: %w", err)
+		return fmt.Errorf("failed to copy pre-push hook: %w", err)
 	}
 	_ = os.Chmod(prePushDest, 0755)
 
-	// 5. Gerar go.mod
+	// 5. Generate go.mod
 	goModContent := fmt.Sprintf(`module %s
 
 go 1.24
@@ -241,10 +241,10 @@ tool (
 )
 `, opts.Module)
 	if err := os.WriteFile(filepath.Join(absTarget, "go.mod"), []byte(goModContent), 0644); err != nil {
-		return fmt.Errorf("falha ao escrever go.mod: %w", err)
+		return fmt.Errorf("failed to write go.mod: %w", err)
 	}
 
-	// 6. Gerar Taskfile.yml
+	// 6. Generate Taskfile.yml
 	taskfileTemplate := "templates/Taskfile.desktop.yml"
 	switch opts.Type {
 	case "api":
@@ -253,17 +253,17 @@ tool (
 		taskfileTemplate = "templates/Taskfile.cli.yml"
 	}
 	if err := copyEmbeddedFile(taskfileTemplate, filepath.Join(absTarget, "Taskfile.yml")); err != nil {
-		return fmt.Errorf("falha ao copiar Taskfile.yml: %w", err)
+		return fmt.Errorf("failed to copy Taskfile.yml: %w", err)
 	}
 
-	// 7. Gerar main.go
+	// 7. Generate main.go
 	switch opts.Type {
 	case "desktop":
 		data, err := templateFS.ReadFile("templates/main.desktop.go.tmpl")
 		if err != nil {
 			return err
 		}
-		rendered := strings.ReplaceAll(string(data), "{{NOME_DO_PROJETO}}", opts.Name)
+		rendered := strings.ReplaceAll(string(data), "{{PROJECT_NAME}}", opts.Name)
 		if err := os.WriteFile(filepath.Join(absTarget, "main.go"), []byte(rendered), 0644); err != nil {
 			return err
 		}
@@ -272,7 +272,7 @@ tool (
 		if err != nil {
 			return err
 		}
-		rendered := strings.ReplaceAll(string(data), "{{NOME_DO_PROJETO}}", opts.Name)
+		rendered := strings.ReplaceAll(string(data), "{{PROJECT_NAME}}", opts.Name)
 		if err := os.WriteFile(filepath.Join(absTarget, "cmd", "api", "main.go"), []byte(rendered), 0644); err != nil {
 			return err
 		}
@@ -281,13 +281,13 @@ tool (
 		if err != nil {
 			return err
 		}
-		rendered := strings.ReplaceAll(string(data), "{{NOME_DO_PROJETO}}", opts.Name)
+		rendered := strings.ReplaceAll(string(data), "{{PROJECT_NAME}}", opts.Name)
 		if err := os.WriteFile(filepath.Join(absTarget, "cmd", opts.Name, "main.go"), []byte(rendered), 0644); err != nil {
 			return err
 		}
 	}
 
-	// 8. Gerar AGENTS.md, GEMINI.md e CLAUDE.md interpolados
+	// 8. Generate interpolated AGENTS.md, GEMINI.md, and CLAUDE.md
 	if err := renderMarkdownDoc("templates/AGENTS.md.tmpl", filepath.Join(absTarget, "AGENTS.md"), opts); err != nil {
 		return err
 	}
@@ -298,10 +298,10 @@ tool (
 		return err
 	}
 
-	// 9. Inicializar Git se solicitado
+	// 9. Initialize Git repository if requested
 	if opts.InitGit {
 		if err := initGitRepo(absTarget, opts.Stdout, opts.Stderr); err != nil {
-			fmt.Fprintf(opts.Stderr, "aviso: não foi possível inicializar git: %v\n", err)
+			fmt.Fprintf(opts.Stderr, "warning: could not initialize git repository: %v\n", err)
 		}
 	}
 
@@ -330,10 +330,10 @@ func createDirSkeleton(root, projType, projName string) error {
 		target := filepath.Clean(filepath.Join(cleanRoot, d))
 		rel, err := filepath.Rel(cleanRoot, target)
 		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			return fmt.Errorf("caminho de diretório inválido fora da raiz do projeto: %s", d)
+			return fmt.Errorf("invalid directory path outside project root: %s", d)
 		}
 		if err := os.MkdirAll(target, 0755); err != nil {
-			return fmt.Errorf("falha ao criar pasta %s: %w", d, err)
+			return fmt.Errorf("failed to create directory %s: %w", d, err)
 		}
 	}
 	return nil
@@ -342,7 +342,7 @@ func createDirSkeleton(root, projType, projName string) error {
 func copyEmbeddedFile(srcPath, destPath string) error {
 	data, err := templateFS.ReadFile(srcPath)
 	if err != nil {
-		return fmt.Errorf("falha ao ler template %s: %w", srcPath, err)
+		return fmt.Errorf("failed to read template %s: %w", srcPath, err)
 	}
 	if err := os.MkdirAll(filepath.Dir(destPath), 0755); err != nil {
 		return err
@@ -383,7 +383,7 @@ func copyEmbeddedDir(srcDir, destDir string) error {
 func renderMarkdownDoc(tmplPath, destPath string, opts Options) error {
 	data, err := templateFS.ReadFile(tmplPath)
 	if err != nil {
-		return fmt.Errorf("falha ao ler %s: %w", tmplPath, err)
+		return fmt.Errorf("failed to read %s: %w", tmplPath, err)
 	}
 
 	tree := ""
@@ -407,11 +407,11 @@ Taskfile.yml  go.mod  go.sum`, opts.Name)
 	}
 
 	s := string(data)
-	s = strings.ReplaceAll(s, "{{NOME_DO_PROJETO}}", opts.Name)
-	s = strings.ReplaceAll(s, "{{UMA_FRASE_SOBRE_O_QUE_O_PROJETO_FAZ}}", opts.Summary)
+	s = strings.ReplaceAll(s, "{{PROJECT_NAME}}", opts.Name)
+	s = strings.ReplaceAll(s, "{{PROJECT_SUMMARY}}", opts.Summary)
 	s = strings.ReplaceAll(s, "{{desktop | api}}", opts.Type)
 	s = strings.ReplaceAll(s, "{{PostgreSQL | MongoDB | DynamoDB}}", opts.Database)
-	s = strings.ReplaceAll(s, "{{ARVORE_DE_DIRETORIOS}}", tree)
+	s = strings.ReplaceAll(s, "{{DIRECTORY_TREE}}", tree)
 
 	return os.WriteFile(destPath, []byte(s), 0644)
 }
@@ -419,7 +419,7 @@ Taskfile.yml  go.mod  go.sum`, opts.Name)
 func initGitRepo(root string, stdout, stderr io.Writer) error {
 	gitDir := filepath.Join(root, ".git")
 	if info, err := os.Stat(gitDir); err == nil && info.IsDir() {
-		return nil // já inicializado
+		return nil // already initialized
 	}
 
 	runCmd := func(args ...string) error {
@@ -437,6 +437,6 @@ func initGitRepo(root string, stdout, stderr io.Writer) error {
 	}
 	_ = runCmd("config", "core.hooksPath", ".githooks")
 	_ = runCmd("add", ".")
-	_ = runCmd("commit", "-m", "feat: inicializar projeto com padrao pipeline-ai")
+	_ = runCmd("commit", "-m", "feat: initialize project with pipeline-ai pattern")
 	return nil
 }

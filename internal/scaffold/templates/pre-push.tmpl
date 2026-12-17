@@ -1,6 +1,6 @@
 #!/bin/sh
-# pre-push hook: bloqueia push direto para a branch main.
-# Para contornar em emergência absoluta: git push --no-verify
+# pre-push hook: blocks direct pushes to the main branch.
+# To bypass in an absolute emergency: git push --no-verify
 
 remote="$1"
 url="$2"
@@ -8,20 +8,20 @@ url="$2"
 zero="0000000000000000000000000000000000000000"
 
 while read -r local_ref local_sha remote_ref remote_sha; do
-    # Se estiver deletando a branch remota, ignora
+    # Ignore remote branch deletions
     if [ "$local_sha" = "$zero" ]; then
         continue
     fi
 
-    # Bloqueia push direto na branch main
+    # Block direct push to the main branch
     if [ "$remote_ref" = "refs/heads/main" ]; then
         echo "======================================================================" >&2
-        echo "BLOQUEADO: push direto para a branch 'main' não é permitido!" >&2
+        echo "BLOCKED: direct push to the 'main' branch is not allowed!" >&2
         echo "" >&2
-        echo "Fluxo obrigatório:" >&2
-        echo "  1. Crie uma branch de trabalho: git checkout -b feat/sua-mudanca" >&2
-        echo "  2. Faça o push da sua branch:   git push -u origin feat/sua-mudanca" >&2
-        echo "  3. Abra um Pull Request:        gh pr create" >&2
+        echo "Required workflow:" >&2
+        echo "  1. Create a working branch:  git checkout -b feat/your-change" >&2
+        echo "  2. Push your branch:         git push -u origin feat/your-change" >&2
+        echo "  3. Open a Pull Request:      gh pr create" >&2
         echo "======================================================================" >&2
         exit 1
     fi

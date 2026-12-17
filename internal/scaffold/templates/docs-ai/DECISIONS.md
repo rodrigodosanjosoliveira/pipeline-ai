@@ -1,275 +1,222 @@
-# Decisões do Padrão de Novos Projetos
+# New Project Pattern Decisions
 
-> Registro das decisões que definem este padrão, com o motivo de cada uma.
-> Toda decisão aqui foi tomada explicitamente. Nada foi inferido.
+> Record of the architectural decisions that define this pattern, along with the rationale for each one.
+> Every decision documented here was made explicitly. Nothing was inferred.
 >
-> **Status:** Fase 1 (construção do conteúdo em pastas)
-> **Última atualização:** 2026-09-16
+> **Status:** Active template baseline
+> **Last updated:** 2026-09-16
 
 ---
 
-## 1. Contexto
+## 1. Context
 
-Este padrão nasce do kit `pipeline-agents`, que era a instância de um projeto
-específico (RIS Hardening) e não um template neutro. O objetivo é extrair dele um
-padrão reutilizável para iniciar novos projetos, com Go como linguagem padrão.
+This pattern originated from the `pipeline-agents` kit, which was tailored to a
+specific project (RIS Hardening) rather than a neutral template. The goal is to
+extract a reusable standard for bootstrapping new projects, with Go as the
+default backend language.
 
-O padrão incorpora princípios do artigo *Why Go is an ideal language for
-AI-assisted software engineering* (Google Developers Blog). A tese central do
-artigo é que, com IA, o gargalo do ciclo de desenvolvimento se desloca da
-**geração** para a **verificação**. Por isso este padrão investe em gates de
-verificação determinísticos, não em ajudar o agent a escrever mais rápido.
+The pattern incorporates principles from the article *Why Go is an ideal language
+for AI-assisted software engineering* (Google Developers Blog). Its central
+thesis is that, with AI, the software development bottleneck shifts from
+**generation** to **verification**. Accordingly, this pattern invests in
+deterministic verification gates rather than trying to make agents write code
+faster.
 
-O artigo também observa que refatorações iterativas de um agent **sem validação
-externa degradam rapidamente**, com erros se acumulando a cada passada. Essa é a
-justificativa direta para a existência dos gates descritos na seção 5.
-
----
-
-## 2. Decisões de stack e ambiente
-
-### D-01 — Go é a linguagem padrão do backend
-Todo novo projeto usa Go no backend.
-
-**Motivo:** formato único imposto pelo `gofmt`, design de linguagem que limita
-abstrações complexas de propósito, e uma stdlib ampla que reduz a superfície de
-dependências externas.
+The article also notes that iterative agent refactoring **without external
+validation degrades rapidly**, with errors compounding on each pass. That is the
+direct justification for the gates described in Section 4.
 
 ---
 
-### D-02 — Frontend em React + TypeScript
-Convenções mantidas: componentes funcionais com hooks, Zustand para estado
-compartilhado, Tailwind sem estilos inline.
+## 2. Stack and Environment Decisions
+
+### D-01 — Go is the default backend language
+Every new project uses Go on the backend.
+
+**Rationale:** a single canonical format enforced by `gofmt`, a language design
+that deliberately limits complex abstractions, and a broad standard library that
+shrinks the external dependency surface.
 
 ---
 
-### D-03 — Dois formatos de projeto suportados
-- **Desktop:** Go + Wails + React num binário único.
-- **Web/API:** API Go separada + UI React consumindo essa API.
-
-**Consequência:** o mapa de módulos e a estrutura de diretórios precisam de duas
-variantes. O padrão não assume um formato único.
+### D-02 — React + TypeScript frontend
+Retained conventions: functional components with hooks, Zustand for shared
+state, Tailwind CSS with no inline styles.
 
 ---
 
-### D-04 — .NET sai completamente do padrão
-Sem seções de exemplo, sem menções residuais.
+### D-03 — Supported project formats
+- **Desktop:** Go + Wails + React packaged in a single binary.
+- **Web/API:** Separate Go API + React UI consuming that API.
+- **CLI:** Pure Go command-line application without frontend dependencies.
+
+**Consequence:** the module quick map and directory structure provide dedicated
+variants. The pattern does not assume a single format.
+
+---
+
+### D-04 — .NET is removed completely from the pattern
+No example sections, no residual mentions.
 
 ---
 
 ### D-05 — Wails v3
-**Ressalva registrada:** o v3 ainda **não é GA**. O anúncio de 02/08/2026 afirma
-que é um beta, que a API de desktop está estável e que times já usam v3 em
-produção, mas que é preciso testar antes de fazer deploy. O v2 segue como release
-estável e continua recebendo correções.
+**Recorded caveat:** v3 is **not yet GA**. The 2026-08-02 announcement states
+that it is in beta, that the desktop API is stable, and that teams already run
+v3 in production, but testing before deployment is required. v2 remains the
+stable release and continues receiving fixes.
 
-**Motivo da escolha mesmo assim:**
-1. Cross-compilação a partir do WSL2 é resolvida no v3 — ele suporta build para
-   Windows, macOS e Linux a partir de qualquer SO host, e o alvo Windows não
-   exige CGO por padrão.
-2. O build system baseado em Taskfile é mais fácil de transformar em gate.
-3. Adotar v2 agora criaria uma migração garantida no meio do caminho.
+**Why we chose it anyway:**
+1. Cross-compilation from WSL2 is solved in v3 — it supports building for
+   Windows, macOS, and Linux from any host OS, and the Windows target does not
+   require CGO by default.
+2. The Taskfile-based build system is easier to turn into deterministic gates.
+3. Adopting v2 now would create a guaranteed mid-stream migration later.
 
-**Mitigação obrigatória:** fixar a versão exata do `wails3` em cada projeto, em
-vez de depender do que estiver instalado na máquina. Betas noturnos mudam com
-frequência e um build não pode variar entre projetos por causa disso.
-
----
-
-### D-06 — Evitar CGO em projetos desktop
-**Motivo:** é a condição que mantém a cross-compilação do WSL2 para Windows
-funcionando sem Docker. Se o app exigir CGO, o build a partir de Linux passa a
-precisar de Docker.
-
-**Consequência:** o agent `architecture-guardrails` deve bloquear dependências
-que forcem CGO em projetos desktop.
+**Mandatory mitigation:** pin the exact `wails3` version in every project
+instead of relying on whatever is installed on the host machine. Nightly betas
+change frequently, and builds must not vary across projects because of it.
 
 ---
 
-### D-07 — Ambiente: WSL2, repositórios em `~/workspace`
-Repositórios ficam no filesystem do WSL2, não em `/mnt/c/...`.
+### D-06 — Avoid CGO in desktop projects
+**Rationale:** this is the condition that keeps WSL2-to-Windows
+cross-compilation working without Docker. If the app requires CGO, building from
+Linux requires Docker.
 
-**Motivo:** evita o problema de bit de execução (`chmod +x`) em drives montados do
-Windows, que quebraria os hooks.
+**Consequence:** the `architecture-guardrails` agent must block dependencies
+that force CGO in desktop projects.
 
-**Consequência:** build e ferramentas rodam no WSL2. A execução do binário `.exe`
-gerado continua sendo no lado Windows.
+---
+
+### D-07 — Environment: WSL2, repositories under `~/workspace`
+Repositories live on the WSL2 filesystem, not under `/mnt/c/...`.
+
+**Rationale:** avoids execute-bit (`chmod +x`) issues on mounted Windows drives,
+which would break hooks.
+
+**Consequence:** builds and tooling run inside WSL2. Running the generated
+`.exe` binary still happens on the Windows side.
 
 ---
 
 ### D-08 — GitHub + GitHub Actions
-Substitui GitLab. `glab` → `gh`, MR → PR, `.gitlab-ci.yml` → workflow do Actions.
+Replaces GitLab. `glab` → `gh`, MR → PR, `.gitlab-ci.yml` → GitHub Actions
+workflow.
 
 ---
 
-### D-09 — Banco varia por projeto: PostgreSQL, MongoDB ou DynamoDB
-Um único banco por projeto.
+### D-09 — Database varies per project: PostgreSQL, MongoDB, or DynamoDB
+One database per project.
 
-**Consequência:** os agents ligados a persistência não podem ser escritos para um
-banco específico. Viram módulos opcionais com conteúdo por banco (ver D-15).
-
----
-
-### D-10 — Escopo de uso: pessoal e da PJ
-Aprovador único. Os campos de aprovação e escalonamento permanecem apontando para
-o próprio Rodrigo.
+**Consequence:** persistence-related agents cannot be hardcoded to a single
+database. They become optional modules with database-specific guidance (see
+D-15).
 
 ---
 
-## 3. Decisões de governança da pipeline
+### D-10 — Usage scope: personal and consulting
+Single approver by default. Approval and escalation fields can be customized per
+repository.
 
-### D-11 — Bloqueio de edição direta usa três camadas
+---
 
-**Revisado.** A versão original desta decisão colocava as deny rules como camada
-de enforcement e o hook como camada pedagógica. Isso estava errado, e a leitura
-da referência de permissões mostrou por quê: **regras de permissão não distinguem
-sessão principal de subagent**. Um `Edit(/internal/**)` no deny bloquearia também
-o `dev-implementation`. As regras `Agent(...)` controlam quais subagents podem ser
-invocados, não o que cada um edita.
+## 3. Pipeline Governance Decisions
 
-Além disso, a referência mostra que o hook é enforcement de verdade: um
-PreToolUse que sai com código 2 interrompe a chamada **antes** de as regras de
-permissão serem avaliadas, e o bloqueio vale mesmo quando uma allow rule
-permitiria a operação. A própria documentação recomenda esse arranjo para
-bloqueio seletivo: liberar a ferramenta na allow list e registrar um PreToolUse
-que rejeita os casos específicos.
+### D-11 — Direct-edit blocking uses three layers
 
-**Desenho adotado:**
+**Revised.** The original version of this decision placed deny rules as the
+enforcement layer and the hook as a pedagogical layer. That was wrong, and
+reading the permissions reference showed why: **permission rules do not
+distinguish the main session from a subagent**. An `Edit(/internal/**)` deny
+rule would also block `dev-implementation`. `Agent(...)` rules control which
+subagents can be invoked, not what each one can edit.
 
-| Camada | Mecanismo | Função |
+Moreover, the reference shows that the hook is real enforcement: a `PreToolUse`
+hook exiting with code 2 halts the tool call **before** permission rules are
+evaluated, and the block holds even when an allow rule would otherwise permit
+the operation. The official documentation recommends this exact setup for
+selective blocking: permit the tool in the allow list and register a
+`PreToolUse` hook that rejects disallowed cases.
+
+**Adopted design:**
+
+| Layer | Mechanism | Role |
 |---|---|---|
-| 1 | Hook `PreToolUse`, exit 2 | Bloqueio consciente de agent. Camada principal |
-| 2 | `tools:` no frontmatter de cada agent | Agent sem `Edit` na lista não edita, independente do hook |
-| 3 | Deny rules | Só para o que ninguém pode tocar: `.env`, segredos, credenciais |
+| 1 | `PreToolUse` hook, exit 2 | Agent-aware blocking. Primary enforcement layer |
+| 2 | `tools:` in each agent's frontmatter | An agent without `Edit` in its list cannot edit, regardless of the hook |
+| 3 | Deny rules | Strictly for paths nobody may touch: `.env`, secrets, credentials |
 
-A camada 2 é per-agent e nativa: `pm-triage` sem `Edit` em `tools:` não consegue
-editar nada, sem depender de config nem de hook.
+Layer 2 is per-agent and native: `pm-triage` without `Edit` in `tools:` cannot
+edit anything, without relying on external config or hooks.
 
-**Armadilha registrada:** a referência confirma que regras de caminho só são
-consultadas para `Edit(...)` e `Read(...)`. Escrever `Write(...)`,
-`NotebookEdit(...)` ou `MultiEdit(...)` é aceito mas nunca consultado, e gera
-aviso na inicialização. Use sempre `Edit(...)`.
+**Recorded pitfall:** the reference confirms that path rules are only evaluated
+for `Edit(...)` and `Read(...)`. Writing `Write(...)`, `NotebookEdit(...)`, or
+`MultiEdit(...)` is accepted syntactically but never evaluated, and emits a
+startup warning. Always use `Edit(...)`.
 
-**Nota de robustez:** há relatos abertos de deny rules de `Edit` não sendo
-aplicadas em algumas versões. Mais um motivo para não apoiar a proteção em uma
-camada só.
+**Robustness note:** there are open reports of `Edit` deny rules not being
+enforced in certain versions — another reason never to rely on a single layer.
 
-**Correções obrigatórias em relação ao kit atual:**
-- Ler `tool_input.file_path` do JSON de stdin — **não** `file_path` na raiz.
-  O kit atual lê o campo errado, e por isso **não bloqueia nada hoje**.
-- Identificar o agent pelo campo `agent_type` do JSON, presente quando a sessão
-  usa `--agent` ou quando o hook dispara dentro de um subagent.
-  **Não** usar `CLAUDE_FILE_PATH` nem `CLAUDE_AGENT` — essas variáveis não
-  existem na referência e são usadas pela versão do guia.
-
-**Agents autorizados a editar código:**
-`dev-implementation`, `test-writer`, `code-reviewer`, `query-performance`,
-`docs-update`.
+**Agents authorized to edit code:**
+`dev-implementation`, `test-writer`, `docs-update`.
 
 ---
 
-### D-21 — Hooks moram no `settings.json` na fase 1
-
-Um arquivo `hooks/hooks.json` separado só existe em plugin. Na fase 1, os hooks
-vão na chave `hooks` do próprio `.claude/settings.json`. O `hooks.json` aparece
-na fase 2 (D-20).
-
----
-
-### D-22 — Estrutura de diretórios dos dois formatos
-
-**`desktop`** (Wails v3 gera `build/`, `frontend/`, `main.go`, `Taskfile.yml`,
-`go.mod`, `go.sum`; saída em `bin/`):
-
-```
-.claude/  .pipeline-ai.json  docs-ai/  bin/  build/
-frontend/src/
-internal/{app,domain,storage,config}/
-main.go  Taskfile.yml  go.mod  go.sum
-```
-
-**`api`:**
-
-```
-.claude/  .pipeline-ai.json  docs-ai/
-cmd/api/main.go
-internal/{http,domain,storage,config}/
-frontend/src/
-migrations/        (só em banco relacional)
-Taskfile.yml  go.mod  go.sum
-```
-
-**`frontend/` nos dois formatos**, e não `web/` ou `ui/` no segundo: o Wails fixa
-`frontend/` no desktop, então alinhar faz `protected_paths`, contratos de agent e
-documentação valerem para ambos sem bifurcação.
-
-**Escolhas deliberadas:**
-- `.github/workflows/` é superfície de segurança: alterar a CI pode desligar os
-  próprios gates.
-- `Taskfile.yml` é caminho protegido: é onde os gates do D-18 moram.
-- `build/` é superfície de segurança no desktop: contém os manifests do Windows,
-  que definem privilégios de execução.
-- `docs-ai/` fica **fora** de `protected_paths`: o fluxo de delivery escreve
-  relatórios o tempo todo.
-
----
-
-### D-12 — Padrão de git (Opção A)
-- **Branch:** `task/{code}`
+### D-12 — Git convention (Option A)
+- **Branch:** `task/{code}` (or `feat/{name}`)
 - **Commit:** `{type}({scope}): {summary} [{task_code}]`
 
-A versão divergente que estava na skill `git-delivery` é descartada.
-
 ---
 
-### D-13 — Segurança bidirecional: Requisitos no PRE e Auditoria no POST (Security Shift-Left)
+### D-13 — Bidirectional Security: PRE Requirements and POST Audit (Security Shift-Left)
 
-A segurança opera em um modelo bidirecional, dividida em dois momentos complementares:
+Security operates as a bidirectional model split into two complementary stages:
 
-1. **No PRE (`architecture-guardrails` e `test-writer`):**
-   Quando a demanda toca superfície sensível (`SECURITY: sim`), o `architecture-guardrails` executa modelagem de ameaças e formaliza a seção `REQUISITOS_SEGURANCA` no contrato de handoff. Isso orienta o `test-writer` a criar testes adversariais e negativos antes de qualquer código ser escrito. A modelagem de segurança antecipada no PRE reduz drasticamente o retrabalho de dev, evitando que vulnerabilidades arquiteturais sejam codificadas para depois serem descartadas.
+1. **In PRE (`architecture-guardrails` and `test-writer`):**
+   When a request touches a sensitive surface (`SECURITY: yes`), `architecture-guardrails` performs threat modeling and formalizes the `SECURITY_REQUIREMENTS` section in the handoff contract. This guides `test-writer` to write adversarial and negative tests before any production code is written. Early security modeling in PRE drastically reduces development rework by preventing architectural vulnerabilities from being coded only to be discarded later.
 
-2. **No POST (`security-review`):**
-   O `security-review` roda após o `code-reviewer` e antes do `qa-validation`. Ele realiza a auditoria cruzada do diff contra os `REQUISITOS_SEGURANCA` definidos no PRE e executa ferramentas de análise estática e de vulnerabilidades (`govulncheck ./...`). Preservar a auditoria do diff no POST garante que desvios de implementação ou vulnerabilidades acidentais não passem para o QA nem para a entrega final.
+2. **In POST (`security-review`):**
+   `security-review` runs after `code-reviewer` and before `qa-validation`. It cross-audits the diff against the `SECURITY_REQUIREMENTS` defined in PRE and runs static analysis and vulnerability scanning (`govulncheck ./...`). Keeping the POST diff audit ensures that implementation drift or accidental vulnerabilities never slip into QA or final delivery.
 
-- **Security entra antes do QA:** um achado de segurança muda a implementação, e revalidar QA depois sai mais caro.
-- **Release/Ops roteia para Docs** (e não o inverso).
+- **Security runs before QA:** a security finding changes the implementation, and re-running QA afterward is more expensive.
+- **Release/Ops routes to Docs** (not the other way around).
 
-Ordem consolidada:
+Consolidated execution order:
 
 ```text
 pm-triage
-  → architecture-guardrails [com REQUISITOS_SEGURANCA quando SECURITY: sim]
+  → architecture-guardrails [with SECURITY_REQUIREMENTS when SECURITY: yes]
   → [data-model]
   → test-writer
   → dev-implementation
   → code-reviewer
   → [migration-reviewer] [query-performance]
-  → security-review        (auditoria do diff vs requisitos do PRE)
-  → supply-chain-review    (quando go.mod/go.sum mudarem)
+  → security-review        (diff audit against PRE requirements)
+  → supply-chain-review    (when go.mod/go.sum change)
   → qa-validation
   → [release-ops]
   → docs-update
   → git-delivery
 ```
 
-Colchetes indicam módulos opcionais.
+Brackets indicate optional modules.
 
 ---
 
-### D-14 — `require_security` passa a `false` por padrão
-O triage liga a flag quando houver superfície de segurança.
+### D-14 — `require_security` defaults to `false`
+Triage enables the flag whenever a security surface is touched.
 
-**Salvaguarda obrigatória:** a flag **não pode depender só da memória do triage**.
-O validador deve ligá-la automaticamente quando o diff tocar arquivos de
-superfície sensível (auth, cripto, segredos, `go.mod`). Esquecer no triage não
-pode deixar a delivery passar sem revisão.
+**Mandatory safeguard:** the flag **must not rely solely on triage memory**.
+The validator automatically enforces it whenever the diff touches sensitive
+surface paths (auth, crypto, secrets, `go.mod`). Forgetting during triage
+cannot let a delivery bypass security review.
 
 ---
 
-### D-15 — Núcleo obrigatório + módulos opcionais
+### D-15 — Mandatory core + optional modules
 
-| Núcleo (sempre) | Módulos opcionais (o projeto ativa) |
+| Core (always active) | Optional modules (project enables) |
 |---|---|
 | pm-triage | data-model |
 | architecture-guardrails | migration-reviewer |
@@ -277,165 +224,125 @@ pode deixar a delivery passar sem revisão.
 | dev-implementation | release-ops |
 | code-reviewer | agent-auditor |
 | qa-validation | context-loader |
-| security-review | |
-| supply-chain-review (novo) | |
+| security-review | pr-resolver |
+| supply-chain-review | |
 | docs-update | |
 | git-delivery | |
 
-**Motivo de security e supply-chain estarem no núcleo:** em Go, ambos têm comando
-determinístico associado (`govulncheck`), então o custo de mantê-los sempre ativos
-é baixo e o retorno é alto.
+**Why security and supply-chain belong in the core:** in Go, both have a
+deterministic command (`govulncheck`), making the cost of keeping them always
+active low and the return high.
 
-**Motivo dos módulos de persistência serem opcionais:** dependem do banco, que
-varia por projeto (D-09).
-
----
-
-### D-16 — Novo agent: `supply-chain-review`
-Acionado quando `go.mod` ou `go.sum` mudarem.
-
-**Motivo (direto do artigo):** LLMs tendem a sugerir dependências desatualizadas,
-sem manutenção ou até maliciosas. A stdlib do Go direciona os modelos para pacotes
-mantidos oficialmente. O `govulncheck` aponta código que **efetivamente invoca**
-símbolos vulneráveis, e não apenas dependências listadas.
+**Why persistence modules are optional:** they depend on the database, which
+varies per project (D-09).
 
 ---
 
-## 4. Decisões de teste e verificação
+### D-16 — `supply-chain-review` agent
+Triggered whenever `go.mod` or `go.sum` change.
 
-### D-17 — `testing` da stdlib com table-driven tests
-Testify é **opt-in por projeto**, não padrão.
-
-**Motivo:** cada dependência que entra no padrão entra em todos os projetos
-futuros. A stdlib direciona os modelos para pacotes mantidos oficialmente.
-
-**Contra-argumento registrado:** testify é onipresente e os modelos geram
-`assert.Equal` com muita fluência; com stdlib pura as asserções ficam mais
-verbosas. Avaliado e aceito, porque o padrão table-driven já é o que os modelos
-produzem bem em Go.
+**Rationale (directly from the article):** LLMs tend to suggest outdated,
+unmaintained, or even malicious dependencies. Go's standard library steers
+models toward officially maintained packages. `govulncheck` flags code that
+**actually calls** vulnerable symbols, not merely listed dependencies.
 
 ---
 
-### D-18 — Gates da toolchain Go
+## 4. Testing and Verification Decisions
 
-| Ferramenta | Onde entra | Motivo |
+### D-17 — Stdlib `testing` with table-driven tests
+`testify` is **opt-in per project**, not the default.
+
+**Rationale:** every dependency added to the base pattern is inherited by every
+future project. The standard library steers models toward officially maintained
+packages.
+
+---
+
+### D-18 — Go toolchain gates
+
+| Tool | Where it runs | Rationale |
 |---|---|---|
-| `gofmt -l` | hook `PostToolUse`, a cada edição | Barato e determinístico; corrige formatação sem gastar turno do agent |
-| `go build ./...` | dev | Primeiro gate real de verificação |
-| `go vet ./...` | dev + CI | |
-| `go test ./...` | dev + QA + CI | |
-| `govulncheck ./...` | supply-chain-review + CI | Aponta código que invoca símbolos vulneráveis |
-| `go test -fuzz` | test-writer, sob gatilho | Só para parsing, validação e desserialização |
-| `go fix` (modernizers) | delivery de melhoria técnica | Atualização determinística; não é gate de toda entrega |
-| PGO | release-ops (opcional) | Só quando houver perfil de produção |
+| `gofmt -l` | `PostToolUse` hook, on every edit | Cheap and deterministic; fixes formatting without spending agent turns |
+| `go build ./...` | dev | First real verification gate |
+| `go vet ./...` | dev + CI | Standard static analysis |
+| `go test ./...` | dev + QA + CI | Full test suite execution |
+| `govulncheck ./...` | supply-chain-review + CI | Flags code that actually calls vulnerable symbols |
+| `go test -fuzz` | test-writer, on trigger | Only for parsing, validation, and deserialization |
+| `go fix` (modernizers) | technical-improvement deliveries | Deterministic modernization; not a gate on every delivery |
+| PGO | release-ops (optional) | Only when a production profile exists |
 
-**Ressalva 1 — orçamento de fuzz.** Um alvo de fuzz roda indefinidamente até ser
-interrompido. O gate **precisa** fixar um limite (ex.: `-fuzztime=30s`), senão o
-agent trava.
+**Caveat 1 — fuzz budget.** A fuzz target runs indefinitely until interrupted.
+The gate **must** set a time bound (e.g., `-fuzztime=30s`), otherwise the agent
+hangs.
 
-**Ressalva 2 — regressão de graça.** Os seeds do corpus já rodam como testes
-normais no `go test ./...` comum, mesmo sem o modo fuzz ativo.
+**Caveat 2 — free regression testing.** Corpus seeds already execute as regular
+tests during standard `go test ./...`, even without fuzz mode active.
 
-**Ressalva 3 — linter externo.** `golangci-lint` **não** entra no padrão:
-`gofmt` + `go vet` cobrem a maior parte sem adicionar dependência. Fica como
-módulo opcional.
-
----
-
-### D-19 — Scripts de automação reescritos em Go
-O hook de bloqueio e o validador de delivery deixam de ser bash.
-
-**Motivo decisivo:** o hook precisa ler JSON do stdin. Em bash isso exige `jq` ou
-`python3` instalados — exatamente a fragilidade que quebrou a versão atual. Em Go
-vira binário estático sem dependência de sistema.
-
-**Efeito colateral desejado:** o padrão passa a ser escrito na linguagem que ele
-mesmo padroniza, sendo o primeiro cliente das próprias regras.
-
-**Custo aceito:** binário precisa ser compilado. Resolvido com um `Taskfile` de
-setup, que conversa com o build system do Wails v3.
-
-**Consequência:** `install-claude-hooks.sh` deixa de fazer sentido e sai.
+**Caveat 3 — external linter.** `golangci-lint` is **not** in the default
+pattern: `gofmt` + `go vet` cover most needs without adding an external
+dependency. It remains an optional module.
 
 ---
 
-## 5. Decisão de distribuição
+### D-19 — Automation scripts written in Go
+The blocking hook and delivery validator are written in Go rather than bash.
 
-### D-20 — Caminho faseado (C)
+**Decisive rationale:** the hook must parse JSON from stdin. In bash, that
+requires `jq` or `python3` to be installed. In Go, it becomes a static binary
+with zero host dependencies.
 
-**Fase 1 — pastas.** Construir a versão corrigida e neutra no formato atual
-(`.claude/`, `docs-ai/`, binários Go). Validar em um projeto real.
-
-**Fase 2 — plugin.** Empacotar como plugin do Claude Code.
-
-**Motivo:** validar o conteúdo antes de investir na embalagem. O trabalho da fase
-1 não é descartado — os arquivos de agents, commands e skills são os mesmos nos
-dois formatos; muda só o empacotamento.
-
-**O que a fase 2 resolve:** hoje, por cópia de pastas, melhorar um agent exige
-replicar a mudança manualmente em todos os projetos já criados. Como plugin, a
-atualização é centralizada.
-
-**Divisão prevista para a fase 2:**
-
-| Vai para o plugin | Fica no projeto |
-|---|---|
-| Agents (núcleo + opcionais) | `CLAUDE.md` |
-| Commands | `docs-ai/01-INVARIANTES-GLOBAIS.md` |
-| Skills | `docs-ai/03-MAPA-RAPIDO-MODULOS.md` |
-| `hooks/hooks.json` + binários | `docs-ai/deliveries/` |
-| Contratos genéricos | Deny rules de permissão |
-
-**Notas técnicas para a fase 2:**
-- Apenas `plugin.json` fica em `.claude-plugin/`. Componentes na raiz do plugin.
-  Se forem para dentro de `.claude-plugin/`, o plugin carrega mas eles somem.
-- Hooks de plugin usam `${CLAUDE_PLUGIN_ROOT}` para apontar aos scripts.
-- Comandos mudam de `/triage` para `/plugin:triage`.
-- Marketplace privado via `.claude-plugin/marketplace.json` em repositório próprio.
+**Desired side effect:** the pattern is written in the same language it
+standardizes, serving as the first customer of its own rules.
 
 ---
 
-## 6. Backlog de correções herdadas
+## 5. Distribution and Ecosystem Decisions
 
-Divergências encontradas no kit original que a fase 1 precisa resolver.
+### D-20 — Native Antigravity Ecosystem Structure
 
-| # | Problema | Status |
-|---|---|---|
-| 1 | Hook não bloqueia nada (lê campo errado do JSON) | Resolvido por D-11 e D-19 |
-| 2 | Duas versões divergentes de `validate-delivery.sh` | Resolver na reescrita (D-19) |
-| 3 | `require_security: true` no template | Resolvido por D-14 |
-| 4 | Contrato de handoff diverge entre doc, skill e command | **Em aberto** |
-| 5 | Padrões de git conflitantes | Resolvido por D-12 |
-| 6 | Ordem do fluxo conflitante | Resolvido por D-13 |
-| 7 | Faltam contratos para 6 agents | **Em aberto** |
-| 8 | `agent-auditor` duplica skill `agent-audit`; `delivery-check` duplica `validate-delivery` | **Em aberto** |
-| 9 | `INDEX.md` registra delivery inexistente; caminhos errados no prompt | **Em aberto** |
-| 10 | Allowlist mais permissiva que as regras dos agents (`git add *`, `make *`) | **Em aberto** |
-| 11 | Seção Go do guia não cobre a toolchain | Resolvido por D-18 |
+- **Native structure:** `.agents/` (`hooks.json`, `rules/`, `skills/`) and root guidelines `AGENTS.md`, `GEMINI.md`, and `CLAUDE.md`.
+- **Native skills:** 17 Antigravity skills (`SKILL.md` with YAML frontmatter `name` and `description`):
+  - *Core (10):* `pm-triage`, `architecture-guardrails`, `test-writer`, `dev-implementation`, `code-reviewer`, `security-review`, `supply-chain-review`, `qa-validation`, `docs-update`, `git-delivery`.
+  - *Optional / auxiliary (7):* `release-ops`, `data-model` (PostgreSQL, MongoDB, DynamoDB), `migration-reviewer`, `query-performance`, `context-loader`, `agent-auditor`, `pr-resolver`.
+- **`PreToolUse` hook in Go:** `cmd/pipeline-hook` enforces protected paths via JSON protocol (`{"decision": "allow" | "deny", "reason": "..."}`).
+- **Optional modules in Go (D-15):** `.pipeline-ai.json` tracks `enabled_modules ([]string)` validated against the official module catalog.
+- **Protected surface:** `go.mod` and `go.sum` are included in `protected_paths` across all configuration templates.
+- **Local branch protection:** `.githooks/pre-push` blocks direct pushes to `main`, ensuring every delivery enters via Pull Request.
 
----
+### D-22 — Directory structure across project formats
 
-## 7. Pendências resolvidas da Fase 1
+**`desktop`** (Wails v3 generates `build/`, `frontend/`, `main.go`, `Taskfile.yml`, `go.mod`, `go.sum`; output in `bin/`):
 
-1. **Fallback de roteamento quando `release-ops` está desativado:**
-   Resolvido: `qa-validation` assume o roteamento e direciona diretamente para `docs-update` quando `release-ops` não estiver habilitado em `.pipeline-ai.json`.
+```text
+.agents/  .pipeline-ai.json  docs-ai/  bin/  build/
+frontend/src/
+internal/{app,domain,storage,config}/
+main.go  Taskfile.yml  go.mod  go.sum
+```
 
-2. **Salvaguarda do validador (D-14 estrito):**
-   Resolvido: falha ao calcular o `git diff` reprova fatalmente com `ERRO`. Para ignorar intencionalmente, é obrigatório passar a flag `-no-git`.
+**`api`:**
 
-3. **Permissão de escrita do `code-reviewer`:**
-   Resolvido: permissão de edição removida de `editor_agents` em `.pipeline-ai.json` e proibição explícita na skill `code-reviewer` (D-04 / D-11).
+```text
+.agents/  .pipeline-ai.json  docs-ai/
+cmd/api/main.go
+internal/{http,domain,storage,config}/
+frontend/src/
+migrations/        (relational databases only)
+Taskfile.yml  go.mod  go.sum
+```
 
----
+**`cli`:**
 
-## 8. Migração para Antigravity / Gemini (Opção 1B)
+```text
+.agents/  .pipeline-ai.json  docs-ai/
+cmd/<app-name>/main.go
+internal/{app,domain,storage,config}/
+Taskfile.yml  go.mod  go.sum
+```
 
-### D-20 — Migração total para o ecossistema Antigravity
-
-- **Estrutura nativa:** `.claude` e `CLAUDE.md` substituídos por `.agents/` (`hooks.json`, `rules/`, `skills/`) e diretrizes raiz `AGENTS.md` e `GEMINI.md`.
-- **Skills nativas:** Todos os 11 agents convertidos para o formato de skills do Antigravity (`SKILL.md` com YAML frontmatter `name` e `description`).
-- **Hook PreToolUse em Go:** `cmd/pipeline-hook` adaptado para o protocolo de ciclo de vida do Antigravity, processando `toolCall` e emitindo resposta JSON no `stdout` (`{"decision": "allow" | "deny", "reason": "..."}`), com suporte a retrocompatibilidade.
-- **Módulos opcionais em Go (D-15):** Schema de `.pipeline-ai.json` atualizado com `enabled_modules ([]string)`, método `c.IsModuleEnabled(name)` e catálogo `AllowedModules`.
-- **Superfície protegida:** `go.mod` e `go.sum` incluídos em `protected_paths` em todos os templates de configuração.
-- **Proteção de branch local:** Script `.githooks/pre-push` configurado para impedir pushes diretos na `main` em repositórios privados, garantindo entrega 100% via Pull Request.
-
+**Deliberate choices:**
+- `.github/workflows/` is a security surface: editing CI can disable the gates themselves.
+- `Taskfile.yml` is a protected path: it is where the D-18 gates live.
+- `build/` is a security surface on desktop: it contains Windows manifests that define execution privileges.
+- `docs-ai/` stays **outside** `protected_paths`: the delivery flow writes reports continuously.

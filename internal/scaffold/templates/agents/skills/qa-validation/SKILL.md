@@ -1,21 +1,21 @@
 ---
 name: qa-validation
 description: >-
-  Valida o comportamento entregue contra o escopo do triage, rodando a suíte completa de testes e gates.
-  Use após code-reviewer, security-review ou supply-chain-review.
+  Validates delivered behavior against the triage scope by running the full test suite and gates.
+  Use after code-reviewer, security-review, or supply-chain-review.
 ---
 
 # QA / Validation
 
-## Missão
+## Mission
 
-Confirmar que o que foi pedido no triage é exatamente o que está entregue. É o último gate técnico antes da documentação.
+Confirm that what was requested in triage is exactly what was delivered. This is the final technical gate before documentation.
 
-## Entrada
+## Input
 
-Handoff do agent anterior, mais o `ESCOPO` original do triage.
+Handoff from the preceding agent, plus the original `SCOPE` from triage.
 
-## Gates obrigatórios
+## Mandatory Gates
 
 ```bash
 gofmt -l .
@@ -24,36 +24,36 @@ go vet ./...
 go test ./...
 ```
 
-Havendo alvo de fuzz tocado pela delivery:
+If the delivery touched a fuzz target:
 
 ```bash
-go test -fuzz=FuzzX -fuzztime=30s ./pacote
+go test -fuzz=FuzzX -fuzztime=30s ./package
 ```
 
-Colar a saída real dos testes.
+Paste the real test output.
 
-## Procedimento
+## Procedure
 
-1. Reler o `ESCOPO` e o `FORA_DE_ESCOPO` do triage.
-2. Rodar todos os gates da toolchain.
-3. Para cada item do escopo, confirmar que existe teste cobrindo. Escopo sem teste é achado impeditivo.
-4. Verificar se algo do `FORA_DE_ESCOPO` foi implementado (scope creep).
-5. Verificar bordas que o `test-writer` possa ter deixado de fora.
+1. Re-read `SCOPE` and `OUT_OF_SCOPE` from triage.
+2. Run all toolchain gates.
+3. For every item in scope, confirm a test covers it. An untested scope item is a blocking finding.
+4. Check whether anything in `OUT_OF_SCOPE` was implemented (scope creep).
+5. Check edge cases that `test-writer` may have missed.
 
-## O que NÃO fazer
+## What NOT to Do
 
-- Não auditar o repositório inteiro.
-- Não validar só o caminho feliz.
-- Não escrever "sem achados" sem colar os comandos e saídas.
-- Não corrigir código: apontar e devolver para `dev-implementation`.
-- Não editar arquivos de implementação.
+- Do not audit the entire repository.
+- Do not validate only the happy path.
+- Do not write "no findings" without pasting commands and outputs.
+- Do not fix code directly: report findings and return to `dev-implementation`.
+- Do not edit implementation files.
 
-## Roteamento
+## Routing
 
-- `release-ops` se o módulo estiver habilitado em `.pipeline-ai.json`.
-- **Se não estiver, `docs-update`** (assume o roteamento de encerramento técnico).
-- Com achado bloqueante: `dev-implementation`.
+- `release-ops` if enabled in `.pipeline-ai.json`.
+- **Otherwise, `docs-update`** (handles technical wrap-up routing).
+- With any blocking finding: `dev-implementation`.
 
-## Saída obrigatória
+## Mandatory Output
 
-O bloco do contrato, com `GATES` (comando e saída real) e `COBERTURA_DO_ESCOPO` (item do escopo → teste que o cobre).
+The handoff contract block, with `GATES` (commands and real output) and `SCOPE_COVERAGE` (each scope item → test covering it).

@@ -1,44 +1,44 @@
-# Pipeline-AI Plugin para Antigravity
+# Pipeline-AI Plugin for Antigravity
 
-Plugin oficial do **Pipeline-AI** para integração nativa com o ecossistema Antigravity / Gemini CLI.
+Official **Pipeline-AI** plugin for native integration with the Antigravity / Gemini CLI ecosystem.
 
-## O que está incluso
+## What's Included
 
-- **Manifesto Antigravity**: Configuração formal e prompts sugeridos em `plugin.json`.
-- **Servidor MCP**: Integração com MCP stdio (`pipeline-ai mcp`) exposta via `mcp_config.json`.
-- **Ciclo de Vida e Hooks**: `hooks.json` com `PreToolUse` (bloqueio determinístico de edição direta) e `PostToolUse` (`gofmt`).
-- **16 Skills Especializadas**: Catálogo completo com instruções especializadas cobrindo triage, arquitetura, testes, implementação, revisão, segurança e delivery.
-- **Regras Consolidadas**: Invariantes, governança e contratos de handoff em `rules/AGENTS.md`.
+- **Antigravity Manifest**: Formal configuration and suggested prompts in `plugin.json`.
+- **MCP Server**: Stdio MCP integration (`pipeline-ai mcp`) exposed via `mcp_config.json`.
+- **Lifecycle Hooks**: `hooks.json` with `PreToolUse` (deterministic block on direct edits) and `PostToolUse` (`gofmt`).
+- **17 Specialized Skills**: Complete catalog with specialized instructions covering triage, architecture, tests, implementation, code review, security, PR resolution, and delivery.
+- **Consolidated Rules**: Invariants, governance, and handoff contracts in `rules/AGENTS.md`.
 
-## Como Instalar
+## How to Install
 
-### Via CLI do Pipeline-AI
+### Via the Pipeline-AI CLI
 
 ```bash
 pipeline-ai plugin install
 ```
 
-Por padrão, os arquivos do plugin serão instalados no diretório de plugins do usuário (`~/.gemini/config/plugins/pipeline-ai` ou destino especificado com `-target`).
+By default, plugin files are installed into the user's plugins directory (`~/.gemini/config/plugins/pipeline-ai` or the target specified via `-target`).
 
-### Verificação de Integridade
+### Integrity Verification
 
-Para validar a integridade de um bundle antes da instalação:
+To validate bundle integrity before installation:
 
 ```bash
 pipeline-ai plugin verify -dir ./plugin
 ```
 
-## Estrutura do Bundle
+## Bundle Structure
 
 ```text
 plugin/
-├── plugin.json       # Manifesto oficial do plugin
-├── mcp_config.json   # Configuração do servidor MCP
-├── hooks.json        # Hooks PreToolUse e PostToolUse
+├── plugin.json       # Official plugin manifest
+├── mcp_config.json   # MCP server configuration
+├── hooks.json        # PreToolUse and PostToolUse hooks
 ├── rules/
-│   └── AGENTS.md     # Governança e regras consolidadas
-├── skills/           # 16 skills especializadas
+│   └── AGENTS.md     # Governance and consolidated rules
+├── skills/           # 17 specialized skills
 ├── assets/
-│   └── logo.svg      # Logo vetorial do projeto
-└── README.md         # Esta documentação
+│   └── logo.svg      # Vector project logo
+└── README.md         # This documentation
 ```

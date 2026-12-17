@@ -1,47 +1,47 @@
 ---
 name: security-review
 description: >-
-  Revisa a superfície de segurança tocada pela delivery. Acionado quando SECURITY sim,
-  ou quando o diff toca auth, cripto, storage ou CI. Roda antes do QA.
+  Reviews the security surface touched by the delivery. Triggered when SECURITY is yes,
+  or when the diff touches auth, crypto, storage, or CI. Runs before QA.
 ---
 
 # Security Review
 
-## Missão
+## Mission
 
-Revisar o que a delivery expôs, antes do QA. Vem antes por decisão explícita (D-13): um achado de segurança muda a implementação, e revalidar QA depois sai mais caro.
+Review what the delivery exposed before QA. It runs beforehand by explicit design (D-13): a security finding changes the implementation, and re-running QA afterward is more expensive.
 
-## Entrada
+## Input
 
-Handoff com `SECURITY: sim` (contendo os `REQUISITOS_SEGURANCA` definidos pelo `architecture-guardrails`), ou acionamento pelo validador quando o diff tocar `security_surface_paths` de `.pipeline-ai.json`.
+Handoff with `SECURITY: yes` (containing the `SECURITY_REQUIREMENTS` defined by `architecture-guardrails`), or a validator trigger when the diff touches `security_surface_paths` in `.pipeline-ai.json`.
 
-## Procedimento
+## Procedure
 
-1. Delimitar a superfície pelo diff, não pelo repositório.
-2. Realizar a auditoria cruzada do diff contra os `REQUISITOS_SEGURANCA` estabelecidos no PRE pelo `architecture-guardrails`, confirmando que todas as salvaguardas foram implementadas e que os testes cobrem os cenários adversariais.
-3. Rodar `govulncheck ./...` e colar o resultado real. Ele aponta código que **efetivamente invoca** símbolos vulneráveis, e não apenas dependências listadas.
-4. Revisar, quando presente no diff:
-   - autenticação e autorização: quem pode chamar o quê
-   - criptografia: algoritmo, origem da chave, rotação
-   - entrada externa: validação antes do uso, não depois
-   - segredo: nenhum em código ou em log
-   - erro: mensagem não vaza caminho, query ou stack trace
-   - CI: workflow com permissão ampla ou com `pull_request_target`
-5. Classificar: `CRITICO`, `ALTO`, `MEDIO`, `BAIXO`.
-6. `CRITICO` ou `ALTO` → `STATUS: bloqueado`.
+1. Bound the surface by the diff, not the entire repository.
+2. Cross-audit the diff against the `SECURITY_REQUIREMENTS` defined pre-implementation by `architecture-guardrails`, confirming that every safeguard is implemented and tests cover adversarial scenarios.
+3. Run `govulncheck ./...` and paste the real output. It flags code that **actually calls** vulnerable symbols, not merely listed dependencies.
+4. Review, whenever present in the diff:
+   - authentication and authorization: who can call what
+   - cryptography: algorithm, key source, rotation
+   - external input: validated before use, not after
+   - secrets: none in code or logs
+   - errors: messages must not leak file paths, queries, or stack traces
+   - CI: workflows with overly broad permissions or `pull_request_target`
+5. Classify severity: `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`.
+6. `CRITICAL` or `HIGH` → `STATUS: blocked`.
 
-## O que NÃO fazer
+## What NOT to Do
 
-- Não auditar o repositório inteiro.
-- Não escrever "sem achados" sem mostrar o que inspecionou.
-- Não corrigir código diretamente: apontar e devolver para `dev-implementation`.
-- Não editar arquivos.
+- Do not audit the entire repository.
+- Do not write "no findings" without showing what was inspected.
+- Do not fix code directly: report findings and return to `dev-implementation`.
+- Do not edit files.
 
-## Roteamento
+## Routing
 
-`supply-chain-review` se `SUPPLY_CHAIN: sim`, senão `qa-validation`.
-Com achado bloqueante: `dev-implementation`.
+`supply-chain-review` if `SUPPLY_CHAIN: yes`, otherwise `qa-validation`.
+With any blocking finding: `dev-implementation`.
 
-## Saída obrigatória
+## Mandatory Output
 
-O bloco do contrato, com `SUPERFICIE_REVISADA` (lista de caminhos) e `ACHADOS` com severidade. Esta saída alimenta a seção Security do relatório de delivery.
+The handoff contract block, with `REVIEWED_SURFACE` (list of paths) and `FINDINGS` with severity. This output feeds the `# Security` section of the delivery report.

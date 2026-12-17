@@ -1,33 +1,35 @@
-# Contrato de Handoff
+# Handoff Contract
 
-Entre qualquer etapa do pipeline, a passagem de contexto segue este bloco:
+Between any two pipeline stages, context handoff follows this block:
 
 ```text
-DE: {skill/agent}
-PARA: {skill/agent}
-DELIVERY_ID: {ID}
-STATUS: ok | bloqueado
-ESCOPO: {módulos e caminhos}
-ARQUIVOS: {lista dos tocados nesta etapa}
-REQUISITOS_SEGURANCA: {quando SECURITY: sim, lista numerada de salvaguardas e critérios de teste adversariais}
-CONFIRMADO: {comandos rodados e saídas reais}
-ASSUNCOES: {o que foi assumido; vazio se nada}
-RISCOS: {o que pode quebrar adiante}
-SINAIS:
-  SECURITY: sim | nao
-  SUPPLY_CHAIN: sim | nao
-  MIGRATION: sim | nao
-  PERFORMANCE: sim | nao
-PROXIMO: {skill/agent}
-MOTIVO: {por que esta skill/agent e não outra}
+FROM: <skill>
+TO: <next-skill>
+DELIVERY_ID: DEL-XXX
+TASK_CODE: TASK-XXX
+STATUS: ok | blocked
+SCOPE: <summary>
+FILES:
+- path/to/file
+SECURITY_REQUIREMENTS: (only when SECURITY: yes)
+CONFIRMED: <real command outputs / evidence>
+ASSUMPTIONS: <assumptions or none>
+RISKS: <risks or none>
+SIGNALS:
+  SECURITY: yes | no
+  SUPPLY_CHAIN: yes | no
+  MIGRATION: yes | no
+  PERFORMANCE: yes | no
+NEXT: <next-skill>
+REASON: <why>
 ```
 
-## Regras
+## Rules
 
-1. **`CONFIRMADO` exige evidência.** Caminho de arquivo, comando executado ou resultado real. "Verifiquei e está ok" não é evidência aceitável.
-2. **`ASSUNCOES` vazio precisa ser verdade.** Se havia ambiguidade e o campo está vazio, é considerado `DRIFT`.
-3. **Os `SINAIS` determinam o roteamento.** `SECURITY: sim` obriga a passagem por `security-review` antes do QA. `SUPPLY_CHAIN: sim` obriga `supply-chain-review`. Os outros dois ativam módulos opcionais, se o projeto os tiver habilitados.
-4. **`REQUISITOS_SEGURANCA` é obrigatório quando `SECURITY: sim`.** Quando a demanda toca superfície de segurança (`SECURITY: sim`), o `architecture-guardrails` é obrigado a detalhar os requisitos de segurança e salvaguardas adversariais no PRE para orientar os testes negativos no `test-writer` e a auditoria cruzada no `security-review`.
-5. **`STATUS: bloqueado` interrompe o fluxo.** O `PROXIMO` passa a ser quem pode desbloquear, e o `MOTIVO` diz o que falta.
-6. **Um handoff não repete o anterior.** Carrega o que o receptor precisa, não o histórico inteiro.
-7. **Transição Contínua quando OK.** Quando o handoff for emitido com `STATUS: ok`, o orquestrador avança diretamente para a próxima etapa (`PROXIMO`) sem solicitar confirmações manuais intermediárias ao usuário, operando de ponta a ponta até a abertura do Pull Request ou bloqueio legítimo.
+1. **`CONFIRMED` requires evidence.** File path, executed command, or real output. "Checked and looks good" is not acceptable evidence.
+2. **An empty `ASSUMPTIONS` field must be accurate.** If ambiguity existed and the field is left empty or marked `none`, it is classified as `DRIFT`.
+3. **`SIGNALS` determine routing.** `SECURITY: yes` mandates running `security-review` before QA. `SUPPLY_CHAIN: yes` mandates `supply-chain-review`. The other two activate optional modules when enabled in the project.
+4. **`SECURITY_REQUIREMENTS` is mandatory when `SECURITY: yes`.** Whenever a request touches the security surface (`SECURITY: yes`), `architecture-guardrails` must list numbered security safeguards and adversarial test criteria in the pre-implementation phase to guide negative tests in `test-writer` and cross-auditing in `security-review`.
+5. **`STATUS: blocked` halts the flow.** `NEXT` becomes whoever can unblock the issue, and `REASON` explains what is missing.
+6. **A handoff does not repeat previous ones.** It carries what the receiver needs, not the entire history.
+7. **Continuous Transition when OK.** Whenever a handoff is emitted with `STATUS: ok`, the orchestrator advances directly to the next stage (`NEXT`) without asking the user for intermediate manual confirmation, running end-to-end until a Pull Request is opened or a legitimate block occurs.

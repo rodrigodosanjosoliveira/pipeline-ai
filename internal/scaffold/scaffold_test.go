@@ -24,32 +24,32 @@ func TestScaffoldDesktop(t *testing.T) {
 	}
 
 	if err := Scaffold(opts); err != nil {
-		t.Fatalf("Scaffold falhou: %v", err)
+		t.Fatalf("Scaffold failed: %v", err)
 	}
 
-	// 1. Validar .pipeline-ai.json via internal/config
+	// 1. Validate .pipeline-ai.json via internal/config
 	cfg, err := config.Load(dir)
 	if err != nil {
-		t.Fatalf("config.Load falhou: %v", err)
+		t.Fatalf("config.Load failed: %v", err)
 	}
 	if cfg.ProjectType != "desktop" {
-		t.Errorf("esperava project_type desktop, obteve %s", cfg.ProjectType)
+		t.Errorf("expected project_type desktop, got %s", cfg.ProjectType)
 	}
 
-	// 2. Validar go.mod
+	// 2. Validate go.mod
 	goModBytes, err := os.ReadFile(filepath.Join(dir, "go.mod"))
 	if err != nil {
-		t.Fatalf("go.mod não encontrado: %v", err)
+		t.Fatalf("go.mod not found: %v", err)
 	}
 	goMod := string(goModBytes)
 	if !strings.Contains(goMod, "module github.com/test/desktop-app") {
-		t.Errorf("go.mod não contém módulo correto: %s", goMod)
+		t.Errorf("go.mod does not contain expected module: %s", goMod)
 	}
 	if !strings.Contains(goMod, "pipeline-hook") {
-		t.Errorf("go.mod não contém diretiva tool para pipeline-hook: %s", goMod)
+		t.Errorf("go.mod does not contain tool directive for pipeline-hook: %s", goMod)
 	}
 
-	// 3. Validar arquivos obrigatórios
+	// 3. Validate required files
 	expectedFiles := []string{
 		"main.go",
 		"Taskfile.yml",
@@ -60,14 +60,16 @@ func TestScaffoldDesktop(t *testing.T) {
 		".agents/rules/handoff-contract.md",
 		".agents/rules/orchestration.md",
 		".agents/skills/pm-triage/SKILL.md",
+		".agents/skills/pr-resolver/SKILL.md",
 		".agents/skills/release-ops/SKILL.md",
 		".agents/skills/dev-implementation/SKILL.md",
 		".agents/skills/data-model/SKILL.md",
 		".agents/skills/migration-reviewer/SKILL.md",
 		".agents/skills/query-performance/SKILL.md",
 		".agents/skills/context-loader/SKILL.md",
-		"docs-ai/01-INVARIANTES-GLOBAIS.md",
-		"docs-ai/03-MAPA-RAPIDO-MODULOS.md",
+		"docs-ai/DECISIONS.md",
+		"docs-ai/01-GLOBAL-INVARIANTS.md",
+		"docs-ai/03-MODULE-QUICK-MAP.md",
 		"docs-ai/deliveries/INDEX.md",
 		"docs-ai/deliveries/_template/report.md",
 		"AGENTS.md",
@@ -76,23 +78,23 @@ func TestScaffoldDesktop(t *testing.T) {
 
 	for _, f := range expectedFiles {
 		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
-			t.Errorf("arquivo esperado %s não existe: %v", f, err)
+			t.Errorf("expected file %s does not exist: %v", f, err)
 		}
 	}
 
-	// 4. Validar substituição de placeholders
+	// 4. Validate placeholder substitution
 	agentsDoc, err := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
 	if err != nil {
-		t.Fatalf("falha ao ler AGENTS.md: %v", err)
+		t.Fatalf("failed to read AGENTS.md: %v", err)
 	}
-	if strings.Contains(string(agentsDoc), "{{NOME_DO_PROJETO}}") {
-		t.Errorf("AGENTS.md ainda contém placeholder {{NOME_DO_PROJETO}}")
+	if strings.Contains(string(agentsDoc), "{{PROJECT_NAME}}") {
+		t.Errorf("AGENTS.md still contains placeholder {{PROJECT_NAME}}")
 	}
 	if !strings.Contains(string(agentsDoc), "test-desktop-app") {
-		t.Errorf("AGENTS.md não contém nome do projeto interpolado")
+		t.Errorf("AGENTS.md does not contain interpolated project name")
 	}
 	if !strings.Contains(string(agentsDoc), "PostgreSQL") {
-		t.Errorf("AGENTS.md não contém banco PostgreSQL")
+		t.Errorf("AGENTS.md does not contain PostgreSQL database")
 	}
 }
 
@@ -109,15 +111,15 @@ func TestScaffoldAPI(t *testing.T) {
 	}
 
 	if err := Scaffold(opts); err != nil {
-		t.Fatalf("Scaffold falhou: %v", err)
+		t.Fatalf("Scaffold failed: %v", err)
 	}
 
 	cfg, err := config.Load(dir)
 	if err != nil {
-		t.Fatalf("config.Load falhou: %v", err)
+		t.Fatalf("config.Load failed: %v", err)
 	}
 	if cfg.ProjectType != "api" {
-		t.Errorf("esperava project_type api, obteve %s", cfg.ProjectType)
+		t.Errorf("expected project_type api, got %s", cfg.ProjectType)
 	}
 
 	expectedFiles := []string{
@@ -130,18 +132,18 @@ func TestScaffoldAPI(t *testing.T) {
 
 	for _, f := range expectedFiles {
 		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
-			t.Errorf("arquivo esperado %s não existe: %v", f, err)
+			t.Errorf("expected file %s does not exist: %v", f, err)
 		}
 	}
 
 	agentsDoc, _ := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
 	if !strings.Contains(string(agentsDoc), "MongoDB") {
-		t.Errorf("AGENTS.md não contém MongoDB interpolado")
+		t.Errorf("AGENTS.md does not contain interpolated MongoDB")
 	}
 
 	for _, a := range cfg.EditorAgents {
 		if a == "query-performance" {
-			t.Errorf("query-performance não deve constar em editor_agents do template api (é agente de análise/revisão, D-04)")
+			t.Errorf("query-performance must not appear in editor_agents for the api template (it is an analysis/review agent, D-04)")
 		}
 	}
 }
@@ -149,17 +151,17 @@ func TestScaffoldAPI(t *testing.T) {
 func TestTemplateAPIEditorAgents(t *testing.T) {
 	data, err := templateFS.ReadFile("templates/pipeline-ai.api.json")
 	if err != nil {
-		t.Fatalf("falha ao ler templates/pipeline-ai.api.json: %v", err)
+		t.Fatalf("failed to read templates/pipeline-ai.api.json: %v", err)
 	}
 	var tmpl struct {
 		EditorAgents []string `json:"editor_agents"`
 	}
 	if err := json.Unmarshal(data, &tmpl); err != nil {
-		t.Fatalf("falha ao parsear templates/pipeline-ai.api.json: %v", err)
+		t.Fatalf("failed to parse templates/pipeline-ai.api.json: %v", err)
 	}
 	for _, a := range tmpl.EditorAgents {
 		if a == "query-performance" {
-			t.Errorf("templates/pipeline-ai.api.json contém query-performance em editor_agents, mas este é um agente de análise/revisão (D-04)")
+			t.Errorf("templates/pipeline-ai.api.json contains query-performance in editor_agents, but it is an analysis/review agent (D-04)")
 		}
 	}
 }
@@ -177,15 +179,15 @@ func TestScaffoldCLI(t *testing.T) {
 	}
 
 	if err := Scaffold(opts); err != nil {
-		t.Fatalf("Scaffold falhou: %v", err)
+		t.Fatalf("Scaffold failed: %v", err)
 	}
 
 	cfg, err := config.Load(dir)
 	if err != nil {
-		t.Fatalf("config.Load falhou: %v", err)
+		t.Fatalf("config.Load failed: %v", err)
 	}
 	if cfg.ProjectType != "cli" {
-		t.Errorf("esperava project_type cli, obteve %s", cfg.ProjectType)
+		t.Errorf("expected project_type cli, got %s", cfg.ProjectType)
 	}
 
 	expectedFiles := []string{
@@ -195,29 +197,29 @@ func TestScaffoldCLI(t *testing.T) {
 		".agents/skills/pm-triage/SKILL.md",
 		"AGENTS.md",
 		"GEMINI.md",
-		"docs-ai/01-INVARIANTES-GLOBAIS.md",
+		"docs-ai/01-GLOBAL-INVARIANTS.md",
 	}
 
 	for _, f := range expectedFiles {
 		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
-			t.Errorf("arquivo esperado %s não existe: %v", f, err)
+			t.Errorf("expected file %s does not exist: %v", f, err)
 		}
 	}
 
 	frontendDir := filepath.Join(dir, "frontend")
 	if _, err := os.Stat(frontendDir); !os.IsNotExist(err) {
-		t.Errorf("projeto cli não deveria conter diretório frontend/: %v", err)
+		t.Errorf("cli project should not contain frontend/ directory: %v", err)
 	}
 
 	agentsDoc, err := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
 	if err != nil {
-		t.Fatalf("falha ao ler AGENTS.md: %v", err)
+		t.Fatalf("failed to read AGENTS.md: %v", err)
 	}
-	if !strings.Contains(string(agentsDoc), "**Formato:** cli") {
-		t.Errorf("AGENTS.md não contém formato cli interpolado: %s", string(agentsDoc))
+	if !strings.Contains(string(agentsDoc), "**Format:** cli") {
+		t.Errorf("AGENTS.md does not contain interpolated cli format: %s", string(agentsDoc))
 	}
 	if strings.Contains(string(agentsDoc), "frontend/src") {
-		t.Errorf("AGENTS.md de projeto CLI não deveria referenciar frontend/src")
+		t.Errorf("CLI project AGENTS.md should not reference frontend/src")
 	}
 }
 
@@ -227,10 +229,10 @@ func TestScaffoldCLIAliasTUI(t *testing.T) {
 		Type: "tui",
 	}
 	if err := opts.Normalize(); err != nil {
-		t.Fatalf("Normalize() falhou para alias 'tui': %v", err)
+		t.Fatalf("Normalize() failed for 'tui' alias: %v", err)
 	}
 	if opts.Type != "cli" {
-		t.Errorf("esperava tipo normalizado para 'cli', obteve %s", opts.Type)
+		t.Errorf("expected normalized type 'cli', got %s", opts.Type)
 	}
 }
 
@@ -241,52 +243,52 @@ func TestScaffoldValidation(t *testing.T) {
 		wantErr bool
 	}{
 		{
-			name:    "nome ausente",
+			name:    "missing name",
 			opts:    Options{Type: "desktop"},
 			wantErr: true,
 		},
 		{
-			name:    "tipo inválido",
+			name:    "invalid type",
 			opts:    Options{Name: "app", Type: "mobile"},
 			wantErr: true,
 		},
 		{
-			name:    "válido desktop",
+			name:    "valid desktop",
 			opts:    Options{Name: "app", Type: "desktop"},
 			wantErr: false,
 		},
 		{
-			name:    "válido cli",
+			name:    "valid cli",
 			opts:    Options{Name: "app", Type: "cli"},
 			wantErr: false,
 		},
 		{
-			name:    "válido alias tui",
+			name:    "valid tui alias",
 			opts:    Options{Name: "app", Type: "tui"},
 			wantErr: false,
 		},
 		{
-			name:    "nome malicioso path traversal relativo duplo",
+			name:    "malicious double relative path traversal name",
 			opts:    Options{Name: "../../escape", Type: "desktop"},
 			wantErr: true,
 		},
 		{
-			name:    "nome malicioso path traversal relativo simples",
+			name:    "malicious single relative path traversal name",
 			opts:    Options{Name: "../escape", Type: "desktop"},
 			wantErr: true,
 		},
 		{
-			name:    "nome com barra",
+			name:    "name with slash",
 			opts:    Options{Name: "foo/bar", Type: "desktop"},
 			wantErr: true,
 		},
 		{
-			name:    "nome com caminho absoluto",
+			name:    "name with absolute path",
 			opts:    Options{Name: "/tmp/abs", Type: "desktop"},
 			wantErr: true,
 		},
 		{
-			name:    "nome com caractere especial arroba",
+			name:    "name with at-sign special character",
 			opts:    Options{Name: "test@name", Type: "desktop"},
 			wantErr: true,
 		},
@@ -296,7 +298,7 @@ func TestScaffoldValidation(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			err := tt.opts.Normalize()
 			if (err != nil) != tt.wantErr {
-				t.Errorf("Normalize() erro = %v, wantErr = %v", err, tt.wantErr)
+				t.Errorf("Normalize() err = %v, wantErr = %v", err, tt.wantErr)
 			}
 		})
 	}
@@ -307,14 +309,14 @@ func TestScaffoldInvalidProjectNames(t *testing.T) {
 		name        string
 		projectName string
 	}{
-		{name: "path traversal relativo duplo", projectName: "../../escape"},
-		{name: "path traversal relativo simples", projectName: "../escape"},
-		{name: "subdiretorio com barra", projectName: "foo/bar"},
-		{name: "caminho absoluto unix", projectName: "/tmp/abs"},
-		{name: "caractere especial arroba", projectName: "test@name"},
-		{name: "caractere especial espaco", projectName: "test project"},
-		{name: "ponto unico", projectName: "."},
-		{name: "ponto duplo", projectName: ".."},
+		{name: "double relative path traversal", projectName: "../../escape"},
+		{name: "single relative path traversal", projectName: "../escape"},
+		{name: "subdirectory with slash", projectName: "foo/bar"},
+		{name: "unix absolute path", projectName: "/tmp/abs"},
+		{name: "at-sign special character", projectName: "test@name"},
+		{name: "space special character", projectName: "test project"},
+		{name: "single dot", projectName: "."},
+		{name: "double dot", projectName: ".."},
 	}
 
 	for _, tt := range tests {
@@ -333,17 +335,17 @@ func TestScaffoldInvalidProjectNames(t *testing.T) {
 
 			err := Scaffold(opts)
 			if err == nil {
-				t.Fatalf("Scaffold(%q) deveria ter rejeitado nome inválido/malicioso com erro descritivo, mas retornou nil", tt.projectName)
+				t.Fatalf("Scaffold(%q) should have rejected invalid/malicious name with a descriptive error, got nil", tt.projectName)
 			}
 
-			// Verificar que nenhum arquivo foi criado fora de targetDir (no diretório pai dir)
+			// Verify no files were created outside targetDir (in parent dir)
 			entries, readErr := os.ReadDir(dir)
 			if readErr != nil {
-				t.Fatalf("ReadDir falhou: %v", readErr)
+				t.Fatalf("ReadDir failed: %v", readErr)
 			}
 			for _, entry := range entries {
 				if entry.Name() != "target" {
-					t.Errorf("arquivo ou diretório %q criado fora de TargetDir para nome malicioso %q", entry.Name(), tt.projectName)
+					t.Errorf("file or directory %q created outside TargetDir for malicious name %q", entry.Name(), tt.projectName)
 				}
 			}
 		})
@@ -352,7 +354,7 @@ func TestScaffoldInvalidProjectNames(t *testing.T) {
 
 func TestScaffoldWithGit(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git não encontrado no PATH")
+		t.Skip("git not found in PATH")
 	}
 
 	dir := t.TempDir()
@@ -364,12 +366,12 @@ func TestScaffoldWithGit(t *testing.T) {
 	}
 
 	if err := Scaffold(opts); err != nil {
-		t.Fatalf("Scaffold falhou: %v", err)
+		t.Fatalf("Scaffold failed: %v", err)
 	}
 
 	gitDir := filepath.Join(dir, ".git")
 	if info, err := os.Stat(gitDir); err != nil || !info.IsDir() {
-		t.Fatalf("esperava diretório .git criado: %v", err)
+		t.Fatalf("expected .git directory to be created: %v", err)
 	}
 }
 
@@ -380,57 +382,57 @@ func TestSecurityShiftLeftTemplates(t *testing.T) {
 		mustContain []string
 	}{
 		{
-			name:     "handoff-contract define formalmente REQUISITOS_SEGURANCA condicionado a SECURITY: sim",
+			name:     "handoff-contract formally defines SECURITY_REQUIREMENTS gated by SECURITY: yes",
 			filePath: "templates/agents/rules/handoff-contract.md",
 			mustContain: []string{
-				"REQUISITOS_SEGURANCA",
-				"SECURITY: sim",
+				"SECURITY_REQUIREMENTS",
+				"SECURITY: yes",
 			},
 		},
 		{
-			name:     "architecture-guardrails instrui modelagem de ameacas e REQUISITOS_SEGURANCA no handoff",
+			name:     "architecture-guardrails instructs threat modeling and SECURITY_REQUIREMENTS in handoff",
 			filePath: "templates/agents/skills/architecture-guardrails/SKILL.md",
 			mustContain: []string{
-				"REQUISITOS_SEGURANCA",
-				"SECURITY: sim",
-				"ameaça",
+				"SECURITY_REQUIREMENTS",
+				"SECURITY: yes",
+				"threat",
 			},
 		},
 		{
-			name:     "test-writer instrui criacao de testes adversariais e negativos para REQUISITOS_SEGURANCA",
+			name:     "test-writer instructs adversarial and negative tests for SECURITY_REQUIREMENTS",
 			filePath: "templates/agents/skills/test-writer/SKILL.md",
 			mustContain: []string{
-				"REQUISITOS_SEGURANCA",
-				"adversaria",
+				"SECURITY_REQUIREMENTS",
+				"adversarial",
 			},
 		},
 		{
-			name:     "security-review instrui auditoria cruzada contra REQUISITOS_SEGURANCA do PRE",
+			name:     "security-review instructs cross-audit against PRE SECURITY_REQUIREMENTS",
 			filePath: "templates/agents/skills/security-review/SKILL.md",
 			mustContain: []string{
-				"REQUISITOS_SEGURANCA",
+				"SECURITY_REQUIREMENTS",
 			},
 		},
 		{
-			name:     "DECISOES.md atualiza D-13 com modelo bidirecional PRE e POST",
-			filePath: "templates/docs-ai/DECISOES.md",
+			name:     "DECISIONS.md documents D-13 with bidirectional PRE and POST model",
+			filePath: "templates/docs-ai/DECISIONS.md",
 			mustContain: []string{
 				"D-13",
-				"bidirecional",
+				"bidirectional",
 			},
 		},
 		{
-			name:     "03-MAPA-RAPIDO-MODULOS.md reflete seguranca no PRE e POST",
-			filePath: "templates/docs-ai/03-MAPA-RAPIDO-MODULOS.md",
+			name:     "03-MODULE-QUICK-MAP.md reflects security in PRE and POST",
+			filePath: "templates/docs-ai/03-MODULE-QUICK-MAP.md",
 			mustContain: []string{
-				"REQUISITOS_SEGURANCA",
+				"SECURITY_REQUIREMENTS",
 			},
 		},
 		{
-			name:     "AGENTS.md.tmpl reflete fluxo com seguranca no PRE e POST",
+			name:     "AGENTS.md.tmpl reflects execution flow with PRE and POST security",
 			filePath: "templates/AGENTS.md.tmpl",
 			mustContain: []string{
-				"REQUISITOS_SEGURANCA",
+				"SECURITY_REQUIREMENTS",
 			},
 		},
 	}
@@ -439,12 +441,12 @@ func TestSecurityShiftLeftTemplates(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			data, err := templateFS.ReadFile(tt.filePath)
 			if err != nil {
-				t.Fatalf("falha ao ler arquivo embutido %s: %v", tt.filePath, err)
+				t.Fatalf("failed to read embedded file %s: %v", tt.filePath, err)
 			}
 			content := string(data)
 			for _, exp := range tt.mustContain {
 				if !strings.Contains(strings.ToLower(content), strings.ToLower(exp)) {
-					t.Errorf("template %s não contém %q", tt.filePath, exp)
+					t.Errorf("template %s does not contain %q", tt.filePath, exp)
 				}
 			}
 		})
@@ -452,7 +454,7 @@ func TestSecurityShiftLeftTemplates(t *testing.T) {
 }
 
 func TestPlanInitAndPlanSync_DryRunReadOnly(t *testing.T) {
-	t.Run("PlanInit em diretorio vazio sem efeitos colaterais", func(t *testing.T) {
+	t.Run("PlanInit in empty directory has no side effects", func(t *testing.T) {
 		tmpDir := t.TempDir()
 
 		plan, err := PlanInit(Options{
@@ -463,55 +465,55 @@ func TestPlanInitAndPlanSync_DryRunReadOnly(t *testing.T) {
 			InitGit:   false,
 		})
 		if err != nil {
-			t.Fatalf("PlanInit() retornou erro inesperado: %v", err)
+			t.Fatalf("PlanInit() returned unexpected error: %v", err)
 		}
 		if !plan.DryRun {
-			t.Errorf("plan.DryRun = false, esperado true")
+			t.Errorf("plan.DryRun = false, want true")
 		}
 		if plan.Total != len(plan.Entries) {
-			t.Errorf("plan.Total = %d, mas len(plan.Entries) = %d", plan.Total, len(plan.Entries))
+			t.Errorf("plan.Total = %d, but len(plan.Entries) = %d", plan.Total, len(plan.Entries))
 		}
 		if plan.Total <= 0 {
-			t.Fatalf("plan.Total = %d, esperado > 0", plan.Total)
+			t.Fatalf("plan.Total = %d, want > 0", plan.Total)
 		}
 		for _, e := range plan.Entries {
 			if e.Action != "create" {
-				t.Errorf("entry %q tem Action = %q, esperado %q em diretório vazio", e.Path, e.Action, "create")
+				t.Errorf("entry %q has Action = %q, want %q in empty directory", e.Path, e.Action, "create")
 			}
 		}
 
 		entries, err := os.ReadDir(tmpDir)
 		if err != nil {
-			t.Fatalf("os.ReadDir(%s) falhou: %v", tmpDir, err)
+			t.Fatalf("os.ReadDir(%s) failed: %v", tmpDir, err)
 		}
 		if len(entries) != 0 {
-			t.Errorf("PlanInit criou %d itens em disco, esperado 0 (read-only)", len(entries))
+			t.Errorf("PlanInit created %d items on disk, want 0 (read-only)", len(entries))
 		}
 	})
 
-	t.Run("PlanSync classifica overwrite e create sem modificar disco", func(t *testing.T) {
+	t.Run("PlanSync classifies overwrite and create without modifying disk", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		hooksPath := filepath.Join(tmpDir, ".agents", "hooks.json")
 		if err := os.MkdirAll(filepath.Dir(hooksPath), 0o755); err != nil {
-			t.Fatalf("mkdir falhou: %v", err)
+			t.Fatalf("mkdir failed: %v", err)
 		}
 		sentinel := `{"sentinel":true}`
 		if err := os.WriteFile(hooksPath, []byte(sentinel), 0o644); err != nil {
-			t.Fatalf("write falhou: %v", err)
+			t.Fatalf("write failed: %v", err)
 		}
 
 		plan, err := PlanSync(tmpDir)
 		if err != nil {
-			t.Fatalf("PlanSync() retornou erro inesperado: %v", err)
+			t.Fatalf("PlanSync() returned unexpected error: %v", err)
 		}
 		if !plan.DryRun {
-			t.Errorf("plan.DryRun = false, esperado true")
+			t.Errorf("plan.DryRun = false, want true")
 		}
 		if plan.Total != len(plan.Entries) {
-			t.Errorf("plan.Total = %d, mas len(plan.Entries) = %d", plan.Total, len(plan.Entries))
+			t.Errorf("plan.Total = %d, but len(plan.Entries) = %d", plan.Total, len(plan.Entries))
 		}
 		if plan.Total <= 0 {
-			t.Fatalf("plan.Total = %d, esperado > 0", plan.Total)
+			t.Fatalf("plan.Total = %d, want > 0", plan.Total)
 		}
 
 		var foundHooks bool
@@ -521,28 +523,28 @@ func TestPlanInitAndPlanSync_DryRunReadOnly(t *testing.T) {
 			if normalized == ".agents/hooks.json" {
 				foundHooks = true
 				if e.Action != "overwrite" {
-					t.Errorf("entry .agents/hooks.json tem Action = %q, esperado %q", e.Action, "overwrite")
+					t.Errorf("entry .agents/hooks.json has Action = %q, want %q", e.Action, "overwrite")
 				}
 			} else {
 				if e.Action != "create" {
-					t.Errorf("entry %q tem Action = %q, esperado %q", e.Path, e.Action, "create")
+					t.Errorf("entry %q has Action = %q, want %q", e.Path, e.Action, "create")
 				}
 				createCount++
 			}
 		}
 		if !foundHooks {
-			t.Errorf("entry .agents/hooks.json não encontrada em plan.Entries")
+			t.Errorf("entry .agents/hooks.json not found in plan.Entries")
 		}
 		if createCount == 0 {
-			t.Errorf("esperava ao menos uma entry com Action == 'create' além de .agents/hooks.json")
+			t.Errorf("expected at least one entry with Action == 'create' besides .agents/hooks.json")
 		}
 
 		got, err := os.ReadFile(hooksPath)
 		if err != nil {
-			t.Fatalf("falha ao reler %s: %v", hooksPath, err)
+			t.Fatalf("failed to re-read %s: %v", hooksPath, err)
 		}
 		if string(got) != sentinel {
-			t.Errorf("PlanSync modificou %s no disco: obteve %q, esperado %q", hooksPath, string(got), sentinel)
+			t.Errorf("PlanSync modified %s on disk: got %q, want %q", hooksPath, string(got), sentinel)
 		}
 	})
 }
@@ -560,7 +562,7 @@ func TestScaffoldGeneratesClaudeMD(t *testing.T) {
 
 	plan, err := PlanInit(opts)
 	if err != nil {
-		t.Fatalf("PlanInit() retornou erro inesperado: %v", err)
+		t.Fatalf("PlanInit() returned unexpected error: %v", err)
 	}
 
 	var foundClaudeMD bool
@@ -568,25 +570,25 @@ func TestScaffoldGeneratesClaudeMD(t *testing.T) {
 		if filepath.ToSlash(e.Path) == "CLAUDE.md" {
 			foundClaudeMD = true
 			if e.Action != "create" {
-				t.Errorf("entry CLAUDE.md tem Action = %q, esperado %q", e.Action, "create")
+				t.Errorf("entry CLAUDE.md has Action = %q, want %q", e.Action, "create")
 			}
 			break
 		}
 	}
 	if !foundClaudeMD {
-		t.Errorf("CLAUDE.md não encontrado em plan.Entries de PlanInit")
+		t.Errorf("CLAUDE.md not found in PlanInit plan.Entries")
 	}
 
 	if err := Scaffold(opts); err != nil {
-		t.Fatalf("Scaffold() retornou erro inesperado: %v", err)
+		t.Fatalf("Scaffold() returned unexpected error: %v", err)
 	}
 
 	claudePath := filepath.Join(dir, "CLAUDE.md")
 	data, err := os.ReadFile(claudePath)
 	if err != nil {
-		t.Fatalf("CLAUDE.md não foi criado em %s: %v", claudePath, err)
+		t.Fatalf("CLAUDE.md was not created at %s: %v", claudePath, err)
 	}
 	if !strings.Contains(string(data), "AGENTS.md") {
-		t.Errorf("CLAUDE.md não referencia AGENTS.md: %q", string(data))
+		t.Errorf("CLAUDE.md does not reference AGENTS.md: %q", string(data))
 	}
 }

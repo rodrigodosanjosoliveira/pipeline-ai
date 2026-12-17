@@ -1,60 +1,59 @@
 ---
 name: data-model
 description: >-
-  Projeta e evolui o modelo de dados e entidades antes da implementação, suportando PostgreSQL, MongoDB e DynamoDB.
-  Use após architecture-guardrails quando houver persistência ou alteração de esquema.
+  Designs and evolves the data model and domain entities before implementation, supporting PostgreSQL, MongoDB, and DynamoDB.
+  Use after architecture-guardrails when persistence or schema changes are involved.
 ---
 
 # Data Model
 
-## Missão
+## Mission
 
-Definir o design das entidades de domínio e o esquema de persistência com base no banco de dados adotado pelo projeto (PostgreSQL, MongoDB ou DynamoDB), garantindo integridade, consistência e alinhamento com os padrões de acesso antes da escrita de testes e código.
+Define the design of domain entities and the persistence schema based on the project's database engine (PostgreSQL, MongoDB, or DynamoDB), ensuring integrity, consistency, and alignment with access patterns before writing tests and code.
 
-## Entrada
+## Input
 
-Handoff do `architecture-guardrails` com os limites técnicos da demanda e decisões arquiteturais.
+Handoff from `architecture-guardrails` with technical boundaries and architectural decisions.
 
-## Procedimento
+## Procedure
 
-1. **Identificar o banco de dados configurado no projeto:**
-   - Consultar `AGENTS.md` e `internal/storage/` para identificar o motor de persistência:
-     - `PostgreSQL` (Relacional / SQL)
-     - `MongoDB` (Documento / BSON)
+1. **Identify the project's configured database:**
+   - Check `AGENTS.md` and `internal/storage/` to identify the persistence engine:
+     - `PostgreSQL` (Relational / SQL)
+     - `MongoDB` (Document / BSON)
      - `DynamoDB` (NoSQL Key-Value / Single-Table)
 
-2. **Modelagem de acordo com o paradigma:**
-   - **PostgreSQL (Relacional):**
-     - Mapear tabelas, colunas, tipos SQL idiomáticos (`uuid`, `timestamptz`, `text`, `numeric`).
-     - Definir chaves primárias e estrangeiras com ações referenciais explícitas (`ON DELETE RESTRICT`).
-     - Declarar constraints de integridade (`NOT NULL`, `UNIQUE`, `CHECK`).
-   - **MongoDB (Documento):**
-     - Estruturar schemas de documentos BSON e tags das structs Go (`bson:"campo"`).
-     - Decidir explicitamente entre *embedding* (dados que são lidos juntos e possuem ciclo de vida acoplado) ou *referencing* (relacionamentos 1:N com alta cardinalidade).
-     - Definir regras de validação de schema para coleções.
-   - **DynamoDB (NoSQL / Chave-Valor):**
-     - Mapear todos os padrões de acesso (*access patterns*) antes de definir as chaves.
-     - Definir chave composta: Partition Key (`PK`) e Sort Key (`SK`) com prefixos semânticos (ex: `USER#123`, `ORDER#456`).
-     - Projetar Global Secondary Indexes (GSIs) apenas para consultas que o par PK/SK não atenda.
+2. **Model according to the paradigm:**
+   - **PostgreSQL (Relational):**
+     - Map tables, columns, and idiomatic SQL types (`uuid`, `timestamptz`, `text`, `numeric`).
+     - Define primary and foreign keys with explicit referential actions (`ON DELETE RESTRICT`).
+     - Declare integrity constraints (`NOT NULL`, `UNIQUE`, `CHECK`).
+   - **MongoDB (Document):**
+     - Structure BSON document schemas and Go struct tags (`bson:"field"`).
+     - Explicitly decide between *embedding* (data read together with a coupled lifecycle) and *referencing* (high-cardinality 1:N relationships).
+     - Define schema validation rules for collections.
+   - **DynamoDB (NoSQL / Key-Value):**
+     - Map all *access patterns* before defining keys.
+     - Define composite keys: Partition Key (`PK`) and Sort Key (`SK`) with semantic prefixes (e.g., `USER#123`, `ORDER#456`).
+     - Design Global Secondary Indexes (GSIs) only for queries not served by the base PK/SK pair.
 
-3. **Mapeamento para o Domínio:**
-   - Especificar as structs de domínio Go puras em `internal/domain/`, garantindo separação entre modelo de domínio e modelo de persistência de banco.
+3. **Domain Mapping:**
+   - Specify pure Go domain structs in `internal/domain/`, preserving separation between the domain model and the database persistence model.
 
-## O que NÃO fazer
+## What NOT to Do
 
-- Não escrever código de drivers nem repositórios (isso é do `dev-implementation`).
-- Não criar scripts de migração definitivos (a migração é codificada em `dev-implementation` e revisada por `migration-reviewer`).
-- Não misturar paradigmas ou sugerir múltiplos bancos para o mesmo projeto (invariante D-09).
-- Não violar o invariante sem CGO em projetos desktop (drivers SQLite com CGO são proibidos no desktop).
+- Do not write driver or repository code (that belongs to `dev-implementation`).
+- Do not create final migration scripts (migrations are written in `dev-implementation` and reviewed by `migration-reviewer`).
+- Do not mix paradigms or suggest multiple databases for the same project (invariant D-09).
+- Do not violate the no-CGO invariant in desktop projects (CGO-based SQLite drivers are forbidden on desktop).
 
-## Roteamento
+## Routing
 
-Sempre para `test-writer`.
+Always route to `test-writer`.
 
-## Saída obrigatória
+## Mandatory Output
 
-O bloco do contrato de handoff, contendo:
-- `ENTIDADES_DOMINIO`: structs e campos de negócio especificados.
-- `ESQUEMA_BANCO`: especificação de tabelas/coleções/chaves para o banco do projeto.
-- `PADROES_DE_ACESSO`: lista de consultas/leituras previstas.
-
+The handoff contract block, including:
+- `DOMAIN_ENTITIES`: specified business structs and fields.
+- `DATABASE_SCHEMA`: specification of tables/collections/keys for the project's database.
+- `ACCESS_PATTERNS`: list of expected queries and read patterns.

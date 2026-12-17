@@ -1,91 +1,94 @@
-# {{NOME_DO_PROJETO}}
+# {{PROJECT_NAME}}
 
-{{UMA_FRASE_SOBRE_O_QUE_O_PROJETO_FAZ}}
+{{PROJECT_SUMMARY}}
 
-**Formato:** {{desktop | api}} · **Banco:** {{PostgreSQL | MongoDB | DynamoDB}}
+**Format:** {{desktop | api}} · **Database:** {{PostgreSQL | MongoDB | DynamoDB}}
 
 ---
 
-## Como o trabalho acontece aqui
+## How Work Happens Here
 
-Este projeto adota o padrão **pipeline-ai** integrado nativamente ao ecossistema **Antigravity**. **Você, na sessão principal, não edita código diretamente.** O hook de ciclo de vida `PreToolUse` bloqueia edições em caminhos protegidos quando a chamada não vem de um agent autorizado em `.pipeline-ai.json`.
+This project adopts the **pipeline-ai** pattern natively integrated with the **Antigravity** ecosystem. **In the main session, you act as the pipeline Orchestrator and do not edit code directly.** The `PreToolUse` lifecycle hook blocks edits to protected paths whenever the call does not originate from an authorized agent configured in `.pipeline-ai.json`.
 
-Com IA, o gargalo do desenvolvimento não é gerar código, mas verificá-lo. Os agents e skills existem para que cada etapa tenha um gate determinístico e evidências comprovadas.
+With AI, the bottleneck in software development is not generating code—it is verifying it. Agents and skills exist so that every stage enforces a deterministic gate with verified evidence.
 
-**Toda demanda técnica começa na skill `pm-triage`.** O triage define o escopo e roteia para as próximas etapas.
+**Non-Interruption Principle:** Once a request starts, the orchestrator drives transitions between skills end-to-end without ceremonial confirmation pauses whenever the status is `ok`. Human intervention is only requested for critical business/design ambiguity, blocking failures (`STATUS: blocked`), or upon completion with an open Pull Request.
 
-## Fluxo de Execução
+**Every technical request starts in the `pm-triage` skill.** Triage defines the scope and routes work to the next stages.
+
+## Execution Flow
 
 ```text
 pm-triage
-  → architecture-guardrails [com REQUISITOS_SEGURANCA quando SECURITY: sim]
+  → architecture-guardrails [with SECURITY_REQUIREMENTS when SECURITY: yes]
   → [data-model]
   → test-writer
   → dev-implementation
   → code-reviewer
   → [migration-reviewer] [query-performance]
-  → security-review        (auditoria do diff vs requisitos do PRE)
-  → supply-chain-review    (quando go.mod/go.sum mudarem)
+  → security-review        (diff audit against PRE requirements)
+  → supply-chain-review    (when go.mod/go.sum change)
   → qa-validation
   → [release-ops]
   → docs-update
   → git-delivery
 ```
 
-Colchetes são módulos opcionais, ativados no campo `enabled_modules` em `.pipeline-ai.json`.
+Bracketed stages are optional modules enabled via the `enabled_modules` field in `.pipeline-ai.json`.
 
-## Gates Obrigatórios da Toolchain
+## Mandatory Toolchain Gates
 
-| Comando | Quando | Motivo |
+| Command | When | Purpose |
 |---|---|---|
-| `gofmt -l .` | a cada edição (automático via hook `PostToolUse`) | Formatação determinística sem gastar turnos |
-| `go build ./...` | dev | Validação de compilação do projeto |
-| `go vet ./...` | dev e CI | Análise estática da stdlib |
-| `go test ./...` | dev, QA e CI | Execução da suíte completa de testes |
-| `govulncheck ./...` | supply-chain-review e CI | Detecção de símbolos vulneráveis invocados |
-| `go test -fuzz=. -fuzztime=30s` | parsing, validação e desserialização | Fuzz sempre com `-fuzztime` explícito |
+| `gofmt -l .` | every edit (automatic via `PostToolUse` hook) | Deterministic formatting without spending turns |
+| `go build ./...` | dev | Project compilation check |
+| `go vet ./...` | dev and CI | Standard library static analysis |
+| `go test ./...` | dev, QA, and CI | Full test suite execution |
+| `govulncheck ./...` | supply-chain-review and CI | Detection of called vulnerable symbols |
+| `go test -fuzz=. -fuzztime=30s` | parsing, validation, and deserialization | Fuzzing always with an explicit `-fuzztime` |
 
-## Invariantes
+## Invariants
 
-1. **Go 1.24+**: A diretiva `tool` no `go.mod` não é aceita por versões anteriores.
-2. **Testes com a stdlib `testing`**, table-driven. Testify só se o projeto optar explicitamente.
-3. **Sem CGO** em projeto desktop para manter cross-compilação WSL2 -> Windows.
-4. **Dependência externa precisa de justificativa**. A stdlib cobre a maior parte. Mudanças em `go.mod` disparam `supply-chain-review`.
-5. **Versão do `wails3` fixada**. Betas mudam com frequência; o build não pode variar entre ambientes.
-6. **Nada de segredos em código**. Credenciais sempre via variáveis de ambiente.
+1. **Go 1.24+**: The `tool` directive in `go.mod` is not supported by earlier versions.
+2. **Tests with stdlib `testing`**, table-driven. Use `testify` only if the project explicitly opts in.
+3. **No CGO** in desktop projects to preserve WSL2 -> Windows cross-compilation.
+4. **External dependencies require justification**. The standard library covers most needs. Changes to `go.mod` trigger `supply-chain-review`.
+5. **Pinned `wails3` version**. Betas change frequently; builds must remain reproducible across environments.
+6. **No secrets in code**. Credentials must always be supplied via environment variables.
 
 ## Git & Pull Requests
 
-- **Branch:** `task/{code}` (ou `feat/{nome}`)
+- **Branch:** `task/{code}` (or `feat/{name}`)
 - **Commit:** `{type}({scope}): {summary} [{task_code}]`
-- **Submissão:** Pushes diretos na branch `main` são bloqueados pelo hook local `pre-push`. Toda entrega sobe via branch e Pull Request (`gh pr create`).
+- **Submission:** Direct pushes to `main` are blocked by the local `pre-push` hook. Every delivery goes through a branch and Pull Request (`gh pr create`).
+- **Post-Merge (Branch Hygiene):** Whenever a PR is merged remotely, sync `main`, prune remote references, and delete the merged local branch (`git checkout main && git pull origin main && git fetch --prune && git branch -d <branch>`).
 
 ## Delivery
 
-Toda entrega gera um relatório em `docs-ai/deliveries/{DELIVERY_ID}/report.md` e precisa estar registrada em `docs-ai/deliveries/INDEX.md`.
+Every delivery produces a report at `docs-ai/deliveries/{DELIVERY_ID}/report.md` and must be registered in `docs-ai/deliveries/INDEX.md`.
 
-Antes do commit da entrega:
+Before committing the delivery:
 
 ```bash
 go tool pipeline-validate docs-ai/deliveries/{DELIVERY_ID}/report.md
 ```
 
-O validador reprova a delivery se o diff tocar superfície de segurança (`security_surface_paths`) com `require_security` desligado, ou se o `git diff` falhar (a menos que seja passado `--no-git`).
+The validator rejects the delivery if the diff touches the security surface (`security_surface_paths`) with `require_security` disabled, or if `git diff` fails (unless `--no-git` is passed).
 
-## Estrutura de Customizações do Antigravity
+## Antigravity Customizations Structure
 
 ```text
 .agents/
-├── hooks.json            # Hooks de ciclo de vida (PreToolUse e PostToolUse)
-├── rules/                # Regras contextuais (invariants, handoff)
-└── skills/               # Skills nativas do pipeline (pm-triage, dev-implementation, etc.)
+├── hooks.json            # Lifecycle hooks (PreToolUse and PostToolUse)
+├── rules/                # Contextual rules (invariants, handoff)
+└── skills/               # Native pipeline skills (pm-triage, dev-implementation, etc.)
 ```
 
-## Onde está o resto
+## Where Everything Else Lives
 
-| Arquivo | Conteúdo |
+| File | Contents |
 |---|---|
-| `docs-ai/DECISOES.md` | Por que o padrão é como é |
-| `docs-ai/01-INVARIANTES-GLOBAIS.md` | Invariantes específicos deste projeto |
-| `docs-ai/03-MAPA-RAPIDO-MODULOS.md` | Mapa detalhado dos módulos |
-| `.pipeline-ai.json` | Caminhos protegidos, agents editores, superfície de segurança, módulos ativos |
+| `docs-ai/DECISIONS.md` | Why the pattern is designed the way it is |
+| `docs-ai/01-GLOBAL-INVARIANTS.md` | Invariants specific to this project |
+| `docs-ai/03-MODULE-QUICK-MAP.md` | Detailed map of modules |
+| `.pipeline-ai.json` | Protected paths, editor agents, security surface, active modules |
