@@ -16,6 +16,28 @@
     "docs-update"
   ],
 
+  "agent_permissions": {
+    "dev-implementation": {
+      "deny": [
+        "**/*_test.go"
+      ]
+    },
+    "test-writer": {
+      "allow": [
+        "**/*_test.go",
+        "**/testdata/**"
+      ]
+    },
+    "docs-update": {
+      "allow": [
+        "docs-ai/**",
+        "docs/**",
+        "**/*.md",
+        "CHANGELOG.md"
+      ]
+    }
+  },
+
   "enabled_modules": [
     "release-ops"
   ],

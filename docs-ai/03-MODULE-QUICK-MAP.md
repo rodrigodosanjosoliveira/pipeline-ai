@@ -117,6 +117,8 @@ CLI-format projects structure pure terminal tools with no frontend dependencies.
 
 | Package / Command | Responsibility | Key Symbols / Tools |
 |---|---|---|
+| `internal/config` | `.pipeline-ai.json` loader, symlink-safe root resolution, and deterministic per-agent RBAC glob engine (`agent_permissions`) | `Load`, `AgentPermission`, `CheckAgentWrite`, `IsImmutable`, `IsProtected` |
+| `internal/hook` | Fail-closed `PreToolUse` write governance hook (`immutable_paths` > RBAC `deny`/`allow` > `protected_paths`/`editor_agents` > active delivery) | `Run`, `ExitAllow`, `ExitBlock` |
 | `internal/debt` | Deterministic inventory of deliberate shortcuts (`// shortcut: <limit> \| upgrade: <trigger>`) | `ParseComment`, `ScanDir`, `ShortcutItem`, `Summary` |
 | `internal/sensor/semantic` | Jev semantic sensing (`noul`, `choice`, `score`) and calibrated presets | `ResolvePreset` (`yagni` preset, `minimalism` and `ponytail` aliases) |
 | `internal/dashboard` | Report generation and Generative UI HTML Dashboard with DORA, Jev, and Debt Ledger | `GenerateData`, `RenderHTML`, `RenderMarkdown` |

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -85,14 +86,48 @@ func (in *hookInput) filePath() string {
 	return ""
 }
 
-func (in *hookInput) agentType() string {
-	if in.AgentType != "" {
-		return strings.TrimSpace(in.AgentType)
+func (in *hookInput) resolveAgent() (string, error) {
+	sub := strings.TrimSpace(in.SubagentID)
+	legacy := strings.TrimSpace(in.AgentType)
+	if strings.ContainsRune(sub, 0) || strings.ContainsRune(legacy, 0) {
+		return "", errors.New("agent identity field contains invalid NUL byte")
 	}
-	if in.SubagentID != "" {
-		return strings.TrimSpace(in.SubagentID)
+	if sub != "" && legacy != "" && !strings.EqualFold(sub, legacy) {
+		return "", fmt.Errorf("conflicting agent identity fields: subagentId=%q vs agent_type=%q", sub, legacy)
 	}
-	return ""
+	if in.isAntigravity() {
+		if sub != "" {
+			return sub, nil
+		}
+		return legacy, nil
+	}
+	if legacy != "" {
+		return legacy, nil
+	}
+	return sub, nil
+}
+
+func resolveTargetPath(rawPath, startDir, cfgRoot string) string {
+	norm := strings.ReplaceAll(rawPath, "\\", "/")
+	if filepath.IsAbs(norm) || isWindowsDrivePath(norm) {
+		return norm
+	}
+	base := strings.TrimSpace(startDir)
+	if base == "" || !filepath.IsAbs(base) {
+		base = cfgRoot
+	}
+	if base == "" {
+		return norm
+	}
+	return filepath.Join(base, filepath.FromSlash(norm))
+}
+
+func isWindowsDrivePath(p string) bool {
+	if len(p) < 2 || p[1] != ':' {
+		return false
+	}
+	c := p[0]
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
 }
 
 func (in *hookInput) startDir() string {
@@ -140,6 +175,18 @@ func Run(stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprint(stderr, msg)
 		return replyDeny(in.isAntigravity(), msg, stdout)
 	}
+	if strings.ContainsRune(path, 0) {
+		msg := fmt.Sprintf("BLOCKED by pipeline-ai: edit tool %q invoked with invalid NUL byte in file path.\n", tool)
+		fmt.Fprint(stderr, msg)
+		return replyDeny(in.isAntigravity(), msg, stdout)
+	}
+
+	agent, agentErr := in.resolveAgent()
+	if agentErr != nil {
+		msg := fmt.Sprintf("BLOCKED by pipeline-ai: %v.\n", agentErr)
+		fmt.Fprint(stderr, msg)
+		return replyDeny(in.isAntigravity(), msg, stdout)
+	}
 
 	start := in.startDir()
 	cfg, err := config.Load(start)
@@ -152,36 +199,50 @@ func Run(stdin io.Reader, stdout, stderr io.Writer) int {
 		return replyDeny(in.isAntigravity(), msg, stdout)
 	}
 
+	path = resolveTargetPath(path, start, cfg.Root())
+
 	if cfg.IsImmutable(path) {
 		msg := fmt.Sprintf("BLOCKED by pipeline-ai: path %q is strictly immutable (no agent is allowed to write to it directly).\n", path)
 		fmt.Fprint(stderr, msg)
 		return replyDeny(in.isAntigravity(), msg, stdout)
 	}
 
+	if agent != "" {
+		if allowed, rbacReason := cfg.CheckAgentWrite(agent, path); !allowed {
+			msg := rbacBlockMessage(path, agent, rbacReason)
+			fmt.Fprint(stderr, msg)
+			return replyDeny(in.isAntigravity(), msg, stdout)
+		}
+	}
+
 	if !cfg.IsProtected(path) {
 		return replyAllow(in.isAntigravity(), stdout)
 	}
-	if cfg.IsEditorAgent(in.agentType()) {
+	if cfg.IsEditorAgent(agent) {
 		return replyAllow(in.isAntigravity(), stdout)
 	}
 
-	active, activeErr := state.IsActive(cfg.Root())
-	if active {
-		return replyAllow(in.isAntigravity(), stdout)
-	}
-	if errors.Is(activeErr, state.ErrExpired) {
-		activeDel, _ := state.Get(cfg.Root())
-		var delID, expStr string
-		if activeDel != nil {
-			delID = activeDel.DeliveryID
-			expStr = activeDel.ExpiresAt.Format(time.RFC3339)
+	// Active delivery allows edits to protected paths only for the main session.
+	// Named non-editor agents (e.g., pm-triage, code-reviewer) remain read-only.
+	if agent == "" {
+		active, activeErr := state.IsActive(cfg.Root())
+		if active {
+			return replyAllow(in.isAntigravity(), stdout)
 		}
-		msg := fmt.Sprintf("BLOCKED by pipeline-ai: active delivery %s expired at %s. Renew with 'pipeline-ai delivery open %s' or finalize with 'pipeline-ai delivery close'.\n", delID, expStr, delID)
-		fmt.Fprint(stderr, msg)
-		return replyDeny(in.isAntigravity(), msg, stdout)
+		if errors.Is(activeErr, state.ErrExpired) {
+			activeDel, _ := state.Get(cfg.Root())
+			var delID, expStr string
+			if activeDel != nil {
+				delID = activeDel.DeliveryID
+				expStr = activeDel.ExpiresAt.Format(time.RFC3339)
+			}
+			msg := fmt.Sprintf("BLOCKED by pipeline-ai: active delivery %s expired at %s. Renew with 'pipeline-ai delivery open %s' or finalize with 'pipeline-ai delivery close'.\n", delID, expStr, delID)
+			fmt.Fprint(stderr, msg)
+			return replyDeny(in.isAntigravity(), msg, stdout)
+		}
 	}
 
-	msg := blockMessage(path, in.agentType(), cfg)
+	msg := blockMessage(path, agent, cfg)
 	fmt.Fprint(stderr, msg)
 	return replyDeny(in.isAntigravity(), msg, stdout)
 }
@@ -202,6 +263,18 @@ func replyDeny(isAntigravity bool, reason string, stdout io.Writer) int {
 		return ExitAllow
 	}
 	return ExitBlock
+}
+
+func rbacBlockMessage(path, agentType, reason string) string {
+	var b strings.Builder
+
+	fmt.Fprintf(&b, "BLOCKED by pipeline-ai (agent RBAC): agent %q is not permitted to write to %q.\n", agentType, path)
+	if reason != "" {
+		fmt.Fprintf(&b, "  reason: %s\n", reason)
+	}
+	b.WriteString("To adjust per-agent write permissions, edit agent_permissions in " + config.FileName + ".\n")
+
+	return b.String()
 }
 
 func blockMessage(path, agentType string, cfg *config.Config) string {
