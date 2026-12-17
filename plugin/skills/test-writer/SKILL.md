@@ -1,25 +1,25 @@
 ---
 name: test-writer
 description: >-
-  Escreve os testes antes da implementação, incluindo alvos de fuzz quando houver parsing,
-  validação ou desserialização. Use após architecture-guardrails, antes de dev-implementation.
+  Writes tests before implementation, including fuzz targets when parsing, validation,
+  or deserialization is involved. Use after architecture-guardrails, before dev-implementation.
 ---
 
 # Test Writer
 
-## Missão
+## Mission
 
-Escrever os testes que definem o comportamento esperado, antes de existir implementação. Os testes são o gate contra o qual o dev trabalha.
+Write tests defining the expected behavior before any implementation exists. Tests are the gate against which the developer works.
 
-Sem validação externa, a refatoração iterativa de um agent degrada, com erros se acumulando a cada passada. Estes testes fornecem essa validação determinística.
+Without external validation, iterative agent refactoring degrades as errors accumulate on each pass. These tests provide deterministic validation.
 
-## Entrada
+## Input
 
-Handoff do `architecture-guardrails`, com `ABORDAGEM` e `NAO_FAZER` (e `REQUISITOS_SEGURANCA` quando `SECURITY: sim`).
+Handoff from `architecture-guardrails`, with `APPROACH` and `DO_NOT` (and `SECURITY_REQUIREMENTS` when `SECURITY: yes`).
 
-## Padrão de teste
+## Testing Standard
 
-**Stdlib `testing`, table-driven.** Testify só se o projeto tiver optado explicitamente — verificar em `AGENTS.md` (ou `GEMINI.md`) antes de importar qualquer coisa.
+**Stdlib `testing`, table-driven.** Use `testify` only if the project has explicitly opted in—check `AGENTS.md` (or `GEMINI.md`) before importing anything.
 
 ```go
 func TestX(t *testing.T) {
@@ -29,8 +29,8 @@ func TestX(t *testing.T) {
         want    string
         wantErr bool
     }{
-        {name: "caso feliz", in: "a", want: "A"},
-        {name: "entrada vazia", in: "", wantErr: true},
+        {name: "happy path", in: "a", want: "A"},
+        {name: "empty input", in: "", wantErr: true},
     }
     for _, tt := range tests {
         t.Run(tt.name, func(t *testing.T) { ... })
@@ -38,36 +38,36 @@ func TestX(t *testing.T) {
 }
 ```
 
-## Procedimento
+## Procedure
 
-1. Ler o código existente dos módulos no escopo.
-2. Escrever os casos: caminho feliz, bordas, erro. Borda não é opcional.
-3. Se houver `REQUISITOS_SEGURANCA` no handoff de entrada, obrigatoriamente escrever testes adversariais e negativos cobrindo cada requisito definido (injeção de payload, bypass de autorização, estouro de limite, negação de serviço, valores malformados).
-4. Se a demanda envolver parsing, validação de entrada ou desserialização, escrever alvo de fuzz:
+1. Read the existing code in the in-scope modules.
+2. Write test cases covering: happy path, edge cases, and error paths. Edge cases are mandatory.
+3. If `SECURITY_REQUIREMENTS` is present in the input handoff, write adversarial and negative tests covering every defined requirement (payload injection, authorization bypass, limit overflow, denial of service, malformed values).
+4. If the request involves parsing, input validation, or deserialization, write a fuzz target:
    ```go
    func FuzzParse(f *testing.F) {
-       f.Add("entrada conhecida")
+       f.Add("known input")
        f.Fuzz(func(t *testing.T, s string) { ... })
    }
    ```
-5. Rodar `go test ./...` e confirmar que os novos testes **falham** pelo motivo certo. Teste que passa antes da implementação não testa nada.
-6. Se houver alvo de fuzz, rodar com limite:
-   `go test -fuzz=FuzzX -fuzztime=30s ./pacote`
-   **Nunca sem `-fuzztime`.** Sem limite, o alvo roda indefinidamente.
+5. Run `go test ./...` and confirm that the new tests **fail** for the right reason. A test that passes before implementation tests nothing.
+6. If there is a fuzz target, run it with a time limit:
+   `go test -fuzz=FuzzX -fuzztime=30s ./package`
+   **Never without `-fuzztime`.** Without a limit, fuzzing runs indefinitely.
 
-## O que NÃO fazer
+## What NOT to Do
 
-- Não implementar a funcionalidade para fazer o teste passar.
-- Não escrever só o caminho feliz.
-- Não ignorar `REQUISITOS_SEGURANCA` ou omitir testes adversariais quando houver requisitos de segurança.
-- Não adicionar dependência de teste sem o projeto ter optado.
-- Não rodar fuzz sem `-fuzztime`.
-- Não tocar em arquivo fora do escopo definido.
+- Do not implement the functionality to make tests pass.
+- Do not write only the happy path.
+- Do not ignore `SECURITY_REQUIREMENTS` or omit adversarial tests when security requirements are present.
+- Do not add a test dependency unless the project has opted in.
+- Do not run fuzz tests without `-fuzztime`.
+- Do not touch files outside the defined scope.
 
-## Roteamento
+## Routing
 
 `dev-implementation`.
 
-## Saída obrigatória
+## Mandatory Output
 
-O bloco do contrato, com os testes escritos em `ARQUIVOS` e o resultado real do `go test` (a falha esperada) em `CONFIRMADO`.
+The handoff contract block, with the written test files in `FILES` and the real `go test` output (the expected failure) in `CONFIRMED`.

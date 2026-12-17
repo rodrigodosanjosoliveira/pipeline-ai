@@ -150,4 +150,4 @@ Separating **where** to think fast and cheap (**Hydrogen Low**) from **where** t
 
 The full source code is available under the MIT license at:
 - **Repository:** [github.com/rodrigodosanjosoliveira/pipeline-ai](https://github.com/rodrigodosanjosoliveira/pipeline-ai)
-- **Architectural Decisions:** `docs-ai/DECISOES.md` (D-41 and D-44)
+- **Architectural Decisions:** `docs-ai/DECISIONS.md` (D-41 and D-44)

@@ -13,31 +13,31 @@ permissions:
 
 jobs:
   go-gates:
-    name: Go Gates & Testes
+    name: Go Gates & Tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Checkout do código
+      - name: Checkout code
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Configurar Go 1.24
+      - name: Setup Go 1.24
         uses: actions/setup-go@v7
         with:
           go-version: '1.24'
           cache: false
 
-      - name: Verificar formatação (gofmt)
+      - name: Check formatting (gofmt)
         run: test -z "$(gofmt -l .)"
 
-      - name: Análise estática (go vet)
+      - name: Static analysis (go vet)
         run: go vet ./...
 
-      - name: Executar testes unitários com detector de race (-race)
+      - name: Run unit tests with race detector (-race)
         run: go test -race -v ./...
 
-      - name: Compilação de todos os pacotes
+      - name: Build all packages
         run: go build -v ./...
 
   supply-chain:
@@ -45,20 +45,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Checkout do código
+      - name: Checkout code
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Configurar Go estável
+      - name: Setup stable Go
         uses: actions/setup-go@v7
         with:
           go-version: 'stable'
           cache: false
 
-      - name: Verificar integridade dos módulos (go mod verify)
+      - name: Verify module integrity (go mod verify)
         run: go mod verify
 
-      - name: Executar govulncheck
+      - name: Run govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 

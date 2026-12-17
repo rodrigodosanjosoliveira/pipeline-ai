@@ -33,7 +33,7 @@ func TestParseGoVersion(t *testing.T) {
 			wantOk:    true,
 		},
 		{
-			name:      "go 1.23.2 (abaixo do requisito)",
+			name:      "go 1.23.2 (below requirement)",
 			output:    "go version go1.23.2 linux/amd64",
 			wantMajor: 1,
 			wantMinor: 23,
@@ -47,7 +47,7 @@ func TestParseGoVersion(t *testing.T) {
 			wantOk:    false,
 		},
 		{
-			name:      "formato desconhecido",
+			name:      "unknown format",
 			output:    "not a valid go version output",
 			wantMajor: 0,
 			wantMinor: 0,
@@ -59,11 +59,11 @@ func TestParseGoVersion(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			major, minor, ok := ParseGoVersion(tt.output)
 			if major != tt.wantMajor || minor != tt.wantMinor {
-				t.Errorf("ParseGoVersion(%q) = (%d, %d), esperado (%d, %d)", tt.output, major, minor, tt.wantMajor, tt.wantMinor)
+				t.Errorf("ParseGoVersion(%q) = (%d, %d), want (%d, %d)", tt.output, major, minor, tt.wantMajor, tt.wantMinor)
 			}
 			isSatisfied := ok && (major > 1 || (major == 1 && minor >= 24))
 			if isSatisfied != tt.wantOk {
-				t.Errorf("isSatisfied = %v, esperado %v", isSatisfied, tt.wantOk)
+				t.Errorf("isSatisfied = %v, want %v", isSatisfied, tt.wantOk)
 			}
 		})
 	}
@@ -72,13 +72,13 @@ func TestParseGoVersion(t *testing.T) {
 func TestCheckConfig(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	// Caso 1: sem config
+	// Case 1: missing config
 	res := CheckConfig(tmpDir)
 	if res.Status != StatusFail {
-		t.Errorf("CheckConfig em diretório vazio: status = %v, esperado %v", res.Status, StatusFail)
+		t.Errorf("CheckConfig in empty directory: status = %v, want %v", res.Status, StatusFail)
 	}
 
-	// Caso 2: config válida
+	// Case 2: valid config
 	cfgValid := `{
 		"version": 1,
 		"project_type": "desktop",
@@ -90,17 +90,17 @@ func TestCheckConfig(t *testing.T) {
 	}
 	res = CheckConfig(tmpDir)
 	if res.Status != StatusPass {
-		t.Errorf("CheckConfig com config válida: status = %v (msg: %s), esperado %v", res.Status, res.Message, StatusPass)
+		t.Errorf("CheckConfig with valid config: status = %v (msg: %s), want %v", res.Status, res.Message, StatusPass)
 	}
 
-	// Caso 3: config inválida
-	cfgInvalid := `{"version": 1, "project_type": "invalido"}`
+	// Case 3: invalid config
+	cfgInvalid := `{"version": 1, "project_type": "invalid"}`
 	if err := os.WriteFile(filepath.Join(tmpDir, ".pipeline-ai.json"), []byte(cfgInvalid), 0644); err != nil {
 		t.Fatal(err)
 	}
 	res = CheckConfig(tmpDir)
 	if res.Status != StatusFail {
-		t.Errorf("CheckConfig com tipo inválido: status = %v, esperado %v", res.Status, StatusFail)
+		t.Errorf("CheckConfig with invalid project_type: status = %v, want %v", res.Status, StatusFail)
 	}
 }
 
@@ -109,7 +109,7 @@ func runGitHelper(t *testing.T, dir string, args ...string) {
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("git %v falhou em %q: %v\n%s", args, dir, err, string(out))
+		t.Fatalf("git %v failed in %q: %v\n%s", args, dir, err, string(out))
 	}
 }
 
@@ -132,19 +132,19 @@ func TestCheckGit(t *testing.T) {
 		msgContains string
 	}{
 		{
-			name:       "diretorio sem .git",
+			name:       "directory without .git",
 			setup:      func(t *testing.T, repoDir string) {},
 			wantStatus: StatusWarn,
 		},
 		{
-			name: "repositorio git init sem pre-push",
+			name: "git init repository without pre-push",
 			setup: func(t *testing.T, repoDir string) {
 				runGitHelper(t, repoDir, "init")
 			},
 			wantStatus: StatusWarn,
 		},
 		{
-			name: "repositorio com .githooks/pre-push sem core.hooksPath configurado",
+			name: "repository with .githooks/pre-push without core.hooksPath configured",
 			setup: func(t *testing.T, repoDir string) {
 				runGitHelper(t, repoDir, "init")
 				writeHookFile(t, filepath.Join(repoDir, ".githooks", "pre-push"))
@@ -153,7 +153,7 @@ func TestCheckGit(t *testing.T) {
 			msgContains: "core.hooksPath",
 		},
 		{
-			name: "repositorio com .githooks/pre-push e core.hooksPath .githooks",
+			name: "repository with .githooks/pre-push and core.hooksPath .githooks",
 			setup: func(t *testing.T, repoDir string) {
 				runGitHelper(t, repoDir, "init")
 				writeHookFile(t, filepath.Join(repoDir, ".githooks", "pre-push"))
@@ -162,7 +162,7 @@ func TestCheckGit(t *testing.T) {
 			wantStatus: StatusPass,
 		},
 		{
-			name: "repositorio com .git/hooks/pre-push sem core.hooksPath",
+			name: "repository with .git/hooks/pre-push without core.hooksPath",
 			setup: func(t *testing.T, repoDir string) {
 				runGitHelper(t, repoDir, "init")
 				writeHookFile(t, filepath.Join(repoDir, ".git", "hooks", "pre-push"))
@@ -170,7 +170,7 @@ func TestCheckGit(t *testing.T) {
 			wantStatus: StatusPass,
 		},
 		{
-			name: "repositorio com core.hooksPath custom-hooks existente",
+			name: "repository with existing custom-hooks core.hooksPath",
 			setup: func(t *testing.T, repoDir string) {
 				runGitHelper(t, repoDir, "init")
 				writeHookFile(t, filepath.Join(repoDir, "custom-hooks", "pre-push"))
@@ -179,7 +179,7 @@ func TestCheckGit(t *testing.T) {
 			wantStatus: StatusPass,
 		},
 		{
-			name: "repositorio com core.hooksPath custom-hooks sem pre-push",
+			name: "repository with custom-hooks core.hooksPath without pre-push",
 			setup: func(t *testing.T, repoDir string) {
 				runGitHelper(t, repoDir, "init")
 				if err := os.MkdirAll(filepath.Join(repoDir, "custom-hooks"), 0755); err != nil {
@@ -190,7 +190,7 @@ func TestCheckGit(t *testing.T) {
 			wantStatus: StatusWarn,
 		},
 		{
-			name:   "SEC-DOC-01 diretorio com espacos e metacaracteres no nome com core.hooksPath .githooks",
+			name:   "SEC-DOC-01 directory with spaces and shell metacharacters with core.hooksPath .githooks",
 			subDir: "repo with spaces; echo injected",
 			setup: func(t *testing.T, repoDir string) {
 				runGitHelper(t, repoDir, "init")
@@ -214,10 +214,10 @@ func TestCheckGit(t *testing.T) {
 
 			res := CheckGit(repoDir)
 			if res.Status != tt.wantStatus {
-				t.Errorf("CheckGit(%q): status = %v (msg: %q), esperado %v", repoDir, res.Status, res.Message, tt.wantStatus)
+				t.Errorf("CheckGit(%q): status = %v (msg: %q), want %v", repoDir, res.Status, res.Message, tt.wantStatus)
 			}
 			if tt.msgContains != "" && !strings.Contains(res.Message, tt.msgContains) {
-				t.Errorf("CheckGit(%q): message = %q, esperava conter %q", repoDir, res.Message, tt.msgContains)
+				t.Errorf("CheckGit(%q): message = %q, want it to contain %q", repoDir, res.Message, tt.msgContains)
 			}
 		})
 	}
@@ -226,9 +226,9 @@ func TestCheckGit(t *testing.T) {
 func TestRunDoctor(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run(".", &stdout, &stderr)
-	// Deve executar sem panic e gerar output no stdout
+	// Must execute without panic and write output to stdout
 	if stdout.Len() == 0 {
-		t.Errorf("esperava output no stdout")
+		t.Errorf("expected output on stdout")
 	}
 	t.Logf("doctor exit code: %d, output:\n%s", code, stdout.String())
 }
@@ -237,28 +237,28 @@ func TestRunDoctorJSON(t *testing.T) {
 	var stdout bytes.Buffer
 	code := RunJSON(".", &stdout)
 	if code != 0 {
-		t.Errorf("esperava código de saída 0 no repositório atual, obteve %d", code)
+		t.Errorf("expected exit code 0 in current repository, got %d", code)
 	}
 
 	raw := stdout.Bytes()
 	var rep Report
 	if err := json.Unmarshal(raw, &rep); err != nil {
-		t.Fatalf("saída não é JSON válido: %v\nOutput:\n%s", err, string(raw))
+		t.Fatalf("output is not valid JSON: %v\nOutput:\n%s", err, string(raw))
 	}
 
 	if !rep.OK {
-		t.Errorf("esperava rep.OK == true no repositório atual")
+		t.Errorf("expected rep.OK == true in current repository")
 	}
 	if len(rep.Results) == 0 {
-		t.Fatalf("esperava ao menos um resultado de verificação")
+		t.Fatalf("expected at least one check result")
 	}
 
 	for _, r := range rep.Results {
 		if r.Name == "" {
-			t.Errorf("resultado sem campo 'name'")
+			t.Errorf("result missing 'name' field")
 		}
 		if r.Status == "" {
-			t.Errorf("resultado sem campo 'status'")
+			t.Errorf("result missing 'status' field")
 		}
 	}
 }
@@ -271,7 +271,7 @@ func TestDoctorModuleAndInvariantIntegrity(t *testing.T) {
 		msgContains string
 	}{
 		{
-			name: "config válida com módulos e invariantes preservados",
+			name: "valid config with modules and invariants preserved",
 			cfgJSON: `{
 				"version": 1,
 				"project_type": "desktop",
@@ -280,10 +280,10 @@ func TestDoctorModuleAndInvariantIntegrity(t *testing.T) {
 				"enabled_modules": ["release-ops", "data-model"]
 			}`,
 			wantStatus:  StatusPass,
-			msgContains: "módulos",
+			msgContains: "modules",
 		},
 		{
-			name: "config com require_rollback ativo reportado no diagnóstico",
+			name: "config with require_rollback enabled reported in diagnostic",
 			cfgJSON: `{
 				"version": 1,
 				"project_type": "desktop",
@@ -294,18 +294,18 @@ func TestDoctorModuleAndInvariantIntegrity(t *testing.T) {
 			msgContains: "rollback",
 		},
 		{
-			name: "módulo desconhecido ou inválido em enabled_modules",
+			name: "unknown or invalid module in enabled_modules",
 			cfgJSON: `{
 				"version": 1,
 				"project_type": "desktop",
 				"protected_paths": ["internal/"],
-				"enabled_modules": ["modulo-fantasma"]
+				"enabled_modules": ["ghost-module"]
 			}`,
 			wantStatus:  StatusFail,
-			msgContains: "inválido",
+			msgContains: "enabled_modules",
 		},
 		{
-			name: "invariante violado - protected_paths vazio",
+			name: "violated invariant - empty protected_paths",
 			cfgJSON: `{
 				"version": 1,
 				"project_type": "desktop",
@@ -315,7 +315,7 @@ func TestDoctorModuleAndInvariantIntegrity(t *testing.T) {
 			msgContains: "protected_paths",
 		},
 		{
-			name: "invariante violado - project_type inválido",
+			name: "violated invariant - invalid project_type",
 			cfgJSON: `{
 				"version": 1,
 				"project_type": "mobile",
@@ -325,7 +325,7 @@ func TestDoctorModuleAndInvariantIntegrity(t *testing.T) {
 			msgContains: "project_type",
 		},
 		{
-			name: "invariante violado - version não suportada",
+			name: "violated invariant - unsupported version",
 			cfgJSON: `{
 				"version": 99,
 				"project_type": "desktop",
@@ -345,10 +345,10 @@ func TestDoctorModuleAndInvariantIntegrity(t *testing.T) {
 
 			res := CheckConfig(tmpDir)
 			if res.Status != tt.wantStatus {
-				t.Errorf("CheckConfig status = %v (msg: %s), esperado %v", res.Status, res.Message, tt.wantStatus)
+				t.Errorf("CheckConfig status = %v (msg: %s), want %v", res.Status, res.Message, tt.wantStatus)
 			}
 			if tt.msgContains != "" && !strings.Contains(strings.ToLower(res.Message), strings.ToLower(tt.msgContains)) {
-				t.Errorf("CheckConfig message = %q, esperava conter %q", res.Message, tt.msgContains)
+				t.Errorf("CheckConfig message = %q, want it to contain %q", res.Message, tt.msgContains)
 			}
 		})
 	}

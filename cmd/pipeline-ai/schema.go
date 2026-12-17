@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// FlagSchema descreve uma flag de linha de comando para introspecção por agentes.
+// FlagSchema describes a command-line flag for agent introspection.
 type FlagSchema struct {
 	Name        string   `json:"name"`
 	Type        string   `json:"type"`
@@ -17,7 +17,7 @@ type FlagSchema struct {
 	Enum        []string `json:"enum,omitempty"`
 }
 
-// EnvVarSchema descreve uma variável de ambiente reconhecida pela CLI.
+// EnvVarSchema describes an environment variable recognized by the CLI.
 type EnvVarSchema struct {
 	Name        string `json:"name"`
 	Type        string `json:"type"`
@@ -26,7 +26,7 @@ type EnvVarSchema struct {
 	Description string `json:"description"`
 }
 
-// CommandSchema descreve um subcomando da CLI, suas flags e seu contrato de saída.
+// CommandSchema describes a CLI subcommand, its flags, and its output contract.
 type CommandSchema struct {
 	Name         string         `json:"name"`
 	Description  string         `json:"description"`
@@ -36,7 +36,7 @@ type CommandSchema struct {
 	OutputSchema map[string]any `json:"output_schema"`
 }
 
-// CLISchema descreve o catálogo completo da CLI para descoberta determinística por agentes.
+// CLISchema describes the full CLI catalog for deterministic discovery by agents.
 type CLISchema struct {
 	Name        string          `json:"name"`
 	Version     string          `json:"version"`
@@ -50,28 +50,28 @@ func buildCLISchema() CLISchema {
 	return CLISchema{
 		Name:        "pipeline-ai",
 		Version:     version,
-		Description: "Toolkit de governança determinística, orquestração autônoma, runner e telemetria DORA para múltiplos agentes de IA.",
+		Description: "Deterministic governance toolkit, autonomous orchestration, runner, and DORA telemetry for multi-agent AI workflows.",
 		GlobalFlags: []FlagSchema{
 			{
 				Name:        "-agent",
 				Type:        "bool",
 				Default:     false,
 				Required:    false,
-				Description: "Ativa modo agente (saída estruturada em JSON, desativa prompts interativos)",
+				Description: "Enable agent mode (structured JSON output, disables interactive prompts)",
 			},
 			{
 				Name:        "-no-agent",
 				Type:        "bool",
 				Default:     false,
 				Required:    false,
-				Description: "Força modo humano interativo (ignora variáveis de ambiente)",
+				Description: "Force interactive human mode (ignores environment variables)",
 			},
 			{
 				Name:        "-schema",
 				Type:        "bool",
 				Default:     false,
 				Required:    false,
-				Description: "Emite o schema JSON da CLI ou do comando especificado sem executar efeitos colaterais",
+				Description: "Emit the JSON schema for the CLI or specified command without side effects",
 			},
 		},
 		EnvVars: []EnvVarSchema{
@@ -80,87 +80,87 @@ func buildCLISchema() CLISchema {
 				Type:        "bool",
 				Default:     "false",
 				Required:    false,
-				Description: "Ativa ou desativa o modo agente via ambiente (1/true/0/false)",
+				Description: "Enable or disable agent mode via environment (1/true/0/false)",
 			},
 			{
 				Name:        "AI_AGENT",
 				Type:        "bool",
 				Default:     "false",
 				Required:    false,
-				Description: "Variável de ambiente alternativa para detectar execução por agente de IA",
+				Description: "Alternative environment variable to detect AI agent execution",
 			},
 			{
 				Name:        "GEMINI_API_KEY",
 				Type:        "string",
 				Default:     "",
 				Required:    false,
-				Description: "Chave de API para avaliação semântica com provider Gemini",
+				Description: "API key for semantic evaluation with the Gemini provider",
 			},
 			{
 				Name:        "PIPELINE_SEMANTIC_PROVIDER",
 				Type:        "string",
 				Default:     "",
 				Required:    false,
-				Description: "Provider padrão para avaliação semântica ('jev', 'gemini' ou 'kronk')",
+				Description: "Default provider for semantic evaluation ('jev', 'gemini', or 'kronk')",
 			},
 			{
 				Name:        "PIPELINE_SEMANTIC_ENDPOINT",
 				Type:        "string",
 				Default:     "",
 				Required:    false,
-				Description: "Endpoint HTTP padrão para o sensor semântico",
+				Description: "Default HTTP endpoint for the semantic sensor",
 			},
 			{
 				Name:        "PIPELINE_SEMANTIC_API_KEY",
 				Type:        "string",
 				Default:     "",
 				Required:    false,
-				Description: "Chave de API padrão para o sensor semântico",
+				Description: "Default API key for the semantic sensor",
 			},
 			{
 				Name:        "JEV_ENDPOINT",
 				Type:        "string",
 				Default:     "",
 				Required:    false,
-				Description: "Endpoint HTTP legado para o servidor semântico Jev",
+				Description: "Legacy HTTP endpoint for the Jev semantic server",
 			},
 			{
 				Name:        "JEV_API_KEY",
 				Type:        "string",
 				Default:     "",
 				Required:    false,
-				Description: "Chave de API legada para o servidor semântico Jev",
+				Description: "Legacy API key for the Jev semantic server",
 			},
 			{
 				Name:        "KRONK_ENDPOINT",
 				Type:        "string",
 				Default:     "",
 				Required:    false,
-				Description: "Endpoint HTTP para o servidor semântico local Kronk",
+				Description: "HTTP endpoint for the local Kronk semantic server",
 			},
 			{
 				Name:        "KRONK_MODEL",
 				Type:        "string",
 				Default:     "",
 				Required:    false,
-				Description: "Modelo padrão para avaliação semântica via Kronk",
+				Description: "Default model for semantic evaluation via Kronk",
 			},
 			{
 				Name:        "KRONK_API_KEY",
 				Type:        "string",
 				Default:     "",
 				Required:    false,
-				Description: "Chave de API opcional (Bearer) para o servidor Kronk",
+				Description: "Optional API key (Bearer) for the Kronk server",
 			},
 		},
 		Commands: []CommandSchema{
 			{
 				Name:         "version",
-				Description:  "Exibe a versão instalada do pipeline-ai",
+				Description:  "Display the installed pipeline-ai version",
 				Usage:        "pipeline-ai version [-json]",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "json", Type: "bool", Default: false, Description: "Emite a versão em formato JSON"},
+					{Name: "json", Type: "bool", Default: false, Description: "Output the version in JSON format"},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -172,20 +172,20 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "init",
-				Description:  "Inicializa um novo projeto no padrão pipeline-ai",
+				Description:  "Initialize a new project using the pipeline-ai pattern",
 				Usage:        "pipeline-ai init [flags]",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "name", Type: "string", Default: "", Required: true, Description: "Nome do projeto (obrigatório)"},
-					{Name: "type", Type: "string", Default: "", Description: "Formato do projeto", Enum: []string{"desktop", "api", "cli"}},
-					{Name: "db", Type: "string", Default: "postgres", Description: "Banco de dados", Enum: []string{"postgres", "mongo", "dynamo"}},
-					{Name: "module", Type: "string", Default: "", Description: "Caminho do módulo Go (ex: github.com/user/repo)"},
-					{Name: "dir", Type: "string", Default: ".", Description: "Diretório de destino"},
-					{Name: "summary", Type: "string", Default: "", Description: "Uma frase descritiva sobre o projeto"},
-					{Name: "no-git", Type: "bool", Default: false, Description: "Não inicializa repositório Git"},
-					{Name: "non-interactive", Type: "bool", Default: false, Description: "Desativa prompts interativos"},
-					{Name: "dry-run", Type: "bool", Default: false, Description: "Simula a operação e lista os arquivos afetados sem escrever no disco"},
-					{Name: "json", Type: "bool", Default: false, Description: "Exibe o resultado em formato JSON"},
+					{Name: "name", Type: "string", Default: "", Required: true, Description: "Project name (required)"},
+					{Name: "type", Type: "string", Default: "", Description: "Project format", Enum: []string{"desktop", "api", "cli"}},
+					{Name: "db", Type: "string", Default: "postgres", Description: "Database", Enum: []string{"postgres", "mongo", "dynamo"}},
+					{Name: "module", Type: "string", Default: "", Description: "Go module path (e.g., github.com/user/repo)"},
+					{Name: "dir", Type: "string", Default: ".", Description: "Target directory"},
+					{Name: "summary", Type: "string", Default: "", Description: "One-sentence description of the project"},
+					{Name: "no-git", Type: "bool", Default: false, Description: "Skip Git repository initialization"},
+					{Name: "non-interactive", Type: "bool", Default: false, Description: "Disable interactive prompts"},
+					{Name: "dry-run", Type: "bool", Default: false, Description: "Simulate the operation and list affected files without writing to disk"},
+					{Name: "json", Type: "bool", Default: false, Description: "Output result in JSON format"},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -197,12 +197,12 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "doctor",
-				Description:  "Diagnostica o ambiente local e configurações do projeto",
-				Usage:        "pipeline-ai doctor [-dir <caminho>] [-json]",
+				Description:  "Diagnose local environment and project configuration",
+				Usage:        "pipeline-ai doctor [-dir <path>] [-json]",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "dir", Type: "string", Default: ".", Description: "Diretório raiz do projeto a ser verificado"},
-					{Name: "json", Type: "bool", Default: false, Description: "Emite o diagnóstico estruturado em formato JSON"},
+					{Name: "dir", Type: "string", Default: ".", Description: "Root directory of the project to check"},
+					{Name: "json", Type: "bool", Default: false, Description: "Output structured diagnostic report in JSON format"},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -214,13 +214,13 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "validate",
-				Description:  "Valida o relatório de delivery e salvaguardas de segurança antes do PR",
-				Usage:        "pipeline-ai validate [-base <ref>] [-no-git] [-json] <caminho-do-report.md>",
+				Description:  "Validate the delivery report and security safeguards before opening a PR",
+				Usage:        "pipeline-ai validate [-base <ref>] [-no-git] [-json] <report-path.md>",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "base", Type: "string", Default: "", Description: "Referência git para o diff"},
-					{Name: "no-git", Type: "bool", Default: false, Description: "Pula as checagens que dependem do git"},
-					{Name: "json", Type: "bool", Default: false, Description: "Emite o resultado estruturado em JSON"},
+					{Name: "base", Type: "string", Default: "", Description: "Git reference for the diff"},
+					{Name: "no-git", Type: "bool", Default: false, Description: "Skip git-dependent checks"},
+					{Name: "json", Type: "bool", Default: false, Description: "Output structured result in JSON format"},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -232,11 +232,11 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "handoff",
-				Description:  "Valida integridade e contratos de blocos de handoff",
-				Usage:        "pipeline-ai handoff validate [-json] <arquivo-ou-string>",
+				Description:  "Validate integrity and contracts of handoff blocks",
+				Usage:        "pipeline-ai handoff validate [-json] <file-or-string>",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "json", Type: "bool", Default: false, Description: "Emite resultado estruturado em JSON"},
+					{Name: "json", Type: "bool", Default: false, Description: "Output structured result in JSON format"},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -248,19 +248,19 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "run",
-				Description:  "Executa a suíte integrada de gates de governança (doctor, sensor, validate)",
+				Description:  "Run the integrated governance gate suite (doctor, sensor, validate)",
 				Usage:        "pipeline-ai run [flags]",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "dir", Type: "string", Default: ".", Description: "Diretório raiz do projeto"},
-					{Name: "delivery", Type: "string", Default: "", Description: "ID da delivery a validar (ex: DEL-001)"},
-					{Name: "report", Type: "string", Default: "", Description: "Caminho do relatório de delivery"},
-					{Name: "no-git", Type: "bool", Default: false, Description: "Pula verificações dependentes do git"},
-					{Name: "base", Type: "string", Default: "", Description: "Referência git para o diff"},
-					{Name: "max-output-bytes", Type: "int", Default: 65536, Description: "Limite máximo de bytes na saída dos sensores"},
-					{Name: "vuln", Type: "bool", Default: false, Description: "Inclui auditoria govulncheck no estágio de sensores"},
-					{Name: "semantic-gate", Type: "bool", Default: false, Description: "Executa gate semântico opcional (YAGNI) após validação"},
-					{Name: "json", Type: "bool", Default: false, Description: "Emite os resultados consolidados em JSON"},
+					{Name: "dir", Type: "string", Default: ".", Description: "Project root directory"},
+					{Name: "delivery", Type: "string", Default: "", Description: "Delivery ID to validate (e.g., DEL-001)"},
+					{Name: "report", Type: "string", Default: "", Description: "Path to the delivery report"},
+					{Name: "no-git", Type: "bool", Default: false, Description: "Skip git-dependent checks"},
+					{Name: "base", Type: "string", Default: "", Description: "Git reference for the diff"},
+					{Name: "max-output-bytes", Type: "int", Default: 65536, Description: "Maximum output byte limit for sensors"},
+					{Name: "vuln", Type: "bool", Default: false, Description: "Include govulncheck audit in the sensor stage"},
+					{Name: "semantic-gate", Type: "bool", Default: false, Description: "Run optional semantic gate (YAGNI) after validation"},
+					{Name: "json", Type: "bool", Default: false, Description: "Output consolidated results in JSON format"},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -274,13 +274,13 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "sync",
-				Description:  "Sincroniza skills, regras e hooks em .agents/ a partir dos templates",
-				Usage:        "pipeline-ai sync [-dir <caminho>] [-json]",
+				Description:  "Sync skills, rules, and hooks under .agents/ from embedded templates",
+				Usage:        "pipeline-ai sync [-dir <path>] [-json]",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "dir", Type: "string", Default: ".", Description: "Diretório raiz do projeto a ser sincronizado"},
-					{Name: "dry-run", Type: "bool", Default: false, Description: "Simula a operação e lista os arquivos afetados sem escrever no disco"},
-					{Name: "json", Type: "bool", Default: false, Description: "Exibe o resultado em formato JSON"},
+					{Name: "dir", Type: "string", Default: ".", Description: "Root directory of the project to sync"},
+					{Name: "dry-run", Type: "bool", Default: false, Description: "Simulate the operation and list affected files without writing to disk"},
+					{Name: "json", Type: "bool", Default: false, Description: "Output result in JSON format"},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -292,16 +292,16 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "delivery",
-				Description:  "Gerencia o ciclo de vida da delivery ativa (open, close, status)",
+				Description:  "Manage the active delivery lifecycle (open, close, status)",
 				Usage:        "pipeline-ai delivery <open|close|status> [flags]",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "dir", Type: "string", Default: ".", Description: "Diretório raiz do projeto"},
-					{Name: "task", Type: "string", Default: "", Description: "Código da tarefa (subcomando open)"},
-					{Name: "ttl", Type: "string", Default: "168h", Description: "Tempo de validade TTL (subcomando open)"},
-					{Name: "worktree", Type: "bool", Default: false, Description: "Cria um git worktree isolado para a delivery (subcomando open)"},
-					{Name: "remove-worktree", Type: "bool", Default: false, Description: "Remove o git worktree associado à delivery ativa (subcomando close)"},
-					{Name: "json", Type: "bool", Default: false, Description: "Exibe o status em formato JSON (subcomando status)"},
+					{Name: "dir", Type: "string", Default: ".", Description: "Project root directory"},
+					{Name: "task", Type: "string", Default: "", Description: "Task code (open subcommand)"},
+					{Name: "ttl", Type: "string", Default: "168h", Description: "Time-to-live duration (open subcommand)"},
+					{Name: "worktree", Type: "bool", Default: false, Description: "Create an isolated git worktree for the delivery (open subcommand)"},
+					{Name: "remove-worktree", Type: "bool", Default: false, Description: "Remove the git worktree associated with the active delivery (close subcommand)"},
+					{Name: "json", Type: "bool", Default: false, Description: "Output status in JSON format (status subcommand)"},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -316,12 +316,12 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "module",
-				Description:  "Gerencia módulos opcionais do pipeline (list, enable, disable)",
-				Usage:        "pipeline-ai module <list|enable|disable> [nome] [-dir <caminho>] [-json]",
+				Description:  "Manage optional pipeline modules (list, enable, disable)",
+				Usage:        "pipeline-ai module <list|enable|disable> [name] [-dir <path>] [-json]",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "dir", Type: "string", Default: ".", Description: "Diretório raiz do projeto"},
-					{Name: "json", Type: "bool", Default: false, Description: "Emite a lista de módulos em formato JSON"},
+					{Name: "dir", Type: "string", Default: ".", Description: "Project root directory"},
+					{Name: "json", Type: "bool", Default: false, Description: "Output module list in JSON format"},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -332,15 +332,15 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "sensor",
-				Description:  "Executa os sensores de qualidade (fmt, vet, test) com saída estruturada",
+				Description:  "Run quality sensors (fmt, vet, test) with structured output",
 				Usage:        "pipeline-ai sensor [flags]",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "dir", Type: "string", Default: ".", Description: "Diretório raiz do projeto a ser analisado"},
-					{Name: "max-output-bytes", Type: "int", Default: 65536, Description: "Limite máximo de bytes na saída de cada sensor"},
-					{Name: "verbose-output", Type: "bool", Default: false, Description: "Preserva logs verbosos de testes que passaram até o limite de bytes"},
-					{Name: "vuln", Type: "bool", Default: false, Description: "Executa auditoria de vulnerabilidades (govulncheck ./...)"},
-					{Name: "json", Type: "bool", Default: false, Description: "Emite os resultados estruturados em JSON"},
+					{Name: "dir", Type: "string", Default: ".", Description: "Root directory of the project to analyze"},
+					{Name: "max-output-bytes", Type: "int", Default: 65536, Description: "Maximum output byte limit per sensor"},
+					{Name: "verbose-output", Type: "bool", Default: false, Description: "Preserve verbose logs from passing tests up to the byte limit"},
+					{Name: "vuln", Type: "bool", Default: false, Description: "Run vulnerability audit (govulncheck ./...)"},
+					{Name: "json", Type: "bool", Default: false, Description: "Output structured results in JSON format"},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -352,13 +352,13 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "metrics",
-				Description:  "Exibe métricas de engenharia e governança DORA (summary, list)",
-				Usage:        "pipeline-ai metrics <summary|list> [-dir <caminho>] [-window <dias>] [-json]",
+				Description:  "Display DORA engineering and governance metrics (summary, list)",
+				Usage:        "pipeline-ai metrics <summary|list> [-dir <path>] [-window <days>] [-json]",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "dir", Type: "string", Default: ".", Description: "Diretório raiz do projeto"},
-					{Name: "window", Type: "float64", Default: 0.0, Description: "Janela de cálculo em dias (opcional)"},
-					{Name: "json", Type: "bool", Default: false, Description: "Emite os resultados estruturados em JSON"},
+					{Name: "dir", Type: "string", Default: ".", Description: "Project root directory"},
+					{Name: "window", Type: "float64", Default: 0.0, Description: "Calculation window in days (optional)"},
+					{Name: "json", Type: "bool", Default: false, Description: "Output structured results in JSON format"},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -370,13 +370,13 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "dashboard",
-				Description:  "Gera e renderiza dashboard HTML interativo de engenharia e métricas",
-				Usage:        "pipeline-ai dashboard [-dir <caminho>] [-output <arquivo.html>] [-json]",
+				Description:  "Generate and render an interactive HTML engineering and metrics dashboard",
+				Usage:        "pipeline-ai dashboard [-dir <path>] [-output <file.html>] [-json]",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "dir", Type: "string", Default: ".", Description: "Diretório raiz do projeto"},
-					{Name: "output", Type: "string", Default: "", Description: "Caminho para gravar o arquivo HTML"},
-					{Name: "json", Type: "bool", Default: false, Description: "Emite os dados do dashboard em JSON"},
+					{Name: "dir", Type: "string", Default: ".", Description: "Project root directory"},
+					{Name: "output", Type: "string", Default: "", Description: "File path to write the HTML dashboard"},
+					{Name: "json", Type: "bool", Default: false, Description: "Output dashboard data in JSON format"},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -388,11 +388,11 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "mcp",
-				Description:  "Executa o servidor MCP sobre stdio (JSON-RPC 2.0)",
-				Usage:        "pipeline-ai mcp [-dir <caminho>]",
+				Description:  "Run the MCP server over stdio (JSON-RPC 2.0)",
+				Usage:        "pipeline-ai mcp [-dir <path>]",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "dir", Type: "string", Default: ".", Description: "Diretório raiz do projeto"},
+					{Name: "dir", Type: "string", Default: ".", Description: "Project root directory"},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -404,15 +404,15 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "plugin",
-				Description:  "Gerencia o bundle e instalação do plugin Antigravity (verify, install)",
+				Description:  "Manage the Antigravity plugin bundle and installation (verify, install)",
 				Usage:        "pipeline-ai plugin <verify|install> [flags]",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "dir", Type: "string", Default: "plugin", Description: "Diretório do bundle do plugin"},
-					{Name: "src", Type: "string", Default: "plugin", Description: "Diretório de origem do bundle (subcomando install)"},
-					{Name: "target", Type: "string", Default: "", Description: "Diretório de destino da instalação (subcomando install)"},
-					{Name: "dry-run", Type: "bool", Default: false, Description: "Simula a operação e lista os arquivos afetados sem escrever no disco"},
-					{Name: "json", Type: "bool", Default: false, Description: "Exibe o resultado em formato JSON"},
+					{Name: "dir", Type: "string", Default: "plugin", Description: "Plugin bundle directory"},
+					{Name: "src", Type: "string", Default: "plugin", Description: "Source directory of the bundle (install subcommand)"},
+					{Name: "target", Type: "string", Default: "", Description: "Installation target directory (install subcommand)"},
+					{Name: "dry-run", Type: "bool", Default: false, Description: "Simulate the operation and list affected files without writing to disk"},
+					{Name: "json", Type: "bool", Default: false, Description: "Output result in JSON format"},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -424,26 +424,26 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "eval",
-				Description:  "Submete uma avaliação semântica calibrada (System One / Jev / Gemini)",
+				Description:  "Submit a calibrated semantic evaluation (System One / Jev / Gemini)",
 				Usage:        "pipeline-ai eval [flags]",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "state", Type: "string", Default: "", Description: "Caminho de arquivo ou string de estado para avaliação"},
-					{Name: "question", Type: "string", Default: "", Description: "Pergunta ou critério semântico a ser avaliado"},
-					{Name: "preset", Type: "string", Default: "", Description: "Preset semântico calibrado (ex: yagni, minimalism, ponytail)"},
-					{Name: "presets", Type: "string", Default: "", Description: "Lista de presets semânticos separados por vírgula para avaliação em lote (ex: yagni,minimalism)"},
-					{Name: "threshold", Type: "float64", Default: 0.8, Description: "Score mínimo de confiança requerido (0.0 a 1.0)"},
-					{Name: "mode", Type: "string", Default: "noul", Description: "Modo de avaliação", Enum: []string{"noul", "choice", "score"}},
-					{Name: "choices", Type: "string", Default: "", Description: "Opções separadas por vírgula para -mode choice"},
-					{Name: "max-score", Type: "float64", Default: 10.0, Description: "Pontuação máxima para -mode score"},
-					{Name: "dir", Type: "string", Default: ".", Description: "Diretório raiz para registro de telemetria"},
-					{Name: "json", Type: "bool", Default: false, Description: "Saída em formato JSON estruturado"},
-					{Name: "endpoint", Type: "string", Default: "", Description: "Endpoint HTTP do sensor semântico (Jev)"},
-					{Name: "api-key", Type: "string", Default: "", Description: "Chave de API do sensor semântico"},
-					{Name: "timeout", Type: "duration", Default: "10s", Description: "Tempo limite para a requisição de avaliação"},
-					{Name: "provider", Type: "string", Default: "", Description: "Provider semântico", Enum: []string{"jev", "gemini", "kronk"}},
-					{Name: "model", Type: "string", Default: "", Description: "Modelo para avaliação semântica"},
-					{Name: "thinking-level", Type: "string", Default: "", Description: "Nível de thinking para gemini", Enum: []string{"low", "medium", "high"}},
+					{Name: "state", Type: "string", Default: "", Description: "File path or state string to evaluate"},
+					{Name: "question", Type: "string", Default: "", Description: "Semantic question or criterion to evaluate"},
+					{Name: "preset", Type: "string", Default: "", Description: "Calibrated semantic preset (e.g., yagni, minimalism, ponytail)"},
+					{Name: "presets", Type: "string", Default: "", Description: "Comma-separated list of semantic presets for batch evaluation (e.g., yagni,minimalism)"},
+					{Name: "threshold", Type: "float64", Default: 0.8, Description: "Minimum required confidence score (0.0 to 1.0)"},
+					{Name: "mode", Type: "string", Default: "noul", Description: "Evaluation mode", Enum: []string{"noul", "choice", "score"}},
+					{Name: "choices", Type: "string", Default: "", Description: "Comma-separated options for -mode choice"},
+					{Name: "max-score", Type: "float64", Default: 10.0, Description: "Maximum score for -mode score"},
+					{Name: "dir", Type: "string", Default: ".", Description: "Root directory for recording telemetry"},
+					{Name: "json", Type: "bool", Default: false, Description: "Output in structured JSON format"},
+					{Name: "endpoint", Type: "string", Default: "", Description: "HTTP endpoint for the semantic sensor (Jev)"},
+					{Name: "api-key", Type: "string", Default: "", Description: "API key for the semantic sensor"},
+					{Name: "timeout", Type: "duration", Default: "10s", Description: "Timeout for the evaluation request"},
+					{Name: "provider", Type: "string", Default: "", Description: "Semantic provider", Enum: []string{"jev", "gemini", "kronk"}},
+					{Name: "model", Type: "string", Default: "", Description: "Model for semantic evaluation"},
+					{Name: "thinking-level", Type: "string", Default: "", Description: "Thinking level for Gemini", Enum: []string{"low", "medium", "high"}},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -457,12 +457,12 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "debt",
-				Description:  "Lista atalhos deliberados (// shortcut:) com limites e gatilhos de evolução",
-				Usage:        "pipeline-ai debt [-dir <caminho>] [-json]",
+				Description:  "List deliberate shortcuts (// shortcut:) with limits and upgrade triggers",
+				Usage:        "pipeline-ai debt [-dir <path>] [-json]",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "dir", Type: "string", Default: ".", Description: "Diretório raiz do projeto a ser analisado"},
-					{Name: "json", Type: "bool", Default: false, Description: "Emite o inventário de atalhos em formato JSON"},
+					{Name: "dir", Type: "string", Default: ".", Description: "Root directory of the project to analyze"},
+					{Name: "json", Type: "bool", Default: false, Description: "Output shortcut inventory in JSON format"},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -474,15 +474,15 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "triage",
-				Description:  "Classifica demandas deterministicamente (zero-token) quanto a tipo, segurança, módulos e clareza",
-				Usage:        "pipeline-ai triage classify [-text <desc>] [-paths <a,b>] [-labels <x,y>] [-dir <caminho>] [-json]",
+				Description:  "Deterministically classify requests (zero-token) for type, security, modules, and clarity",
+				Usage:        "pipeline-ai triage classify [-text <desc>] [-paths <a,b>] [-labels <x,y>] [-dir <path>] [-json]",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "text", Type: "string", Default: "", Description: "Descrição textual da demanda"},
-					{Name: "paths", Type: "string", Default: "", Description: "Lista de caminhos afetados separados por vírgula"},
-					{Name: "labels", Type: "string", Default: "", Description: "Lista de labels separados por vírgula"},
-					{Name: "dir", Type: "string", Default: ".", Description: "Diretório raiz do projeto para carregar .pipeline-ai.json"},
-					{Name: "json", Type: "bool", Default: false, Description: "Emite a classificação estruturada em formato JSON"},
+					{Name: "text", Type: "string", Default: "", Description: "Textual description of the request"},
+					{Name: "paths", Type: "string", Default: "", Description: "Comma-separated list of affected paths"},
+					{Name: "labels", Type: "string", Default: "", Description: "Comma-separated list of labels"},
+					{Name: "dir", Type: "string", Default: ".", Description: "Project root directory for loading .pipeline-ai.json"},
+					{Name: "json", Type: "bool", Default: false, Description: "Output structured classification in JSON format"},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -500,14 +500,14 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "pr",
-				Description:  "Coleta e classifica comentários e status checks de Pull Request via gh CLI",
-				Usage:        "pipeline-ai pr comments [-pr <num>] [-dir <caminho>] [-max-body-chars <n>] [-json]",
+				Description:  "Collect and classify Pull Request comments and status checks via gh CLI",
+				Usage:        "pipeline-ai pr comments [-pr <num>] [-dir <path>] [-max-body-chars <n>] [-json]",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "pr", Type: "int", Default: 0, Description: "Número do Pull Request (opcional; padrão: PR da branch atual)"},
-					{Name: "dir", Type: "string", Default: ".", Description: "Diretório raiz do repositório"},
-					{Name: "max-body-chars", Type: "int", Default: 500, Description: "Limite máximo de caracteres por corpo de comentário"},
-					{Name: "json", Type: "bool", Default: false, Description: "Emite o relatório estruturado em formato JSON"},
+					{Name: "pr", Type: "int", Default: 0, Description: "Pull Request number (optional; defaults to current branch's PR)"},
+					{Name: "dir", Type: "string", Default: ".", Description: "Repository root directory"},
+					{Name: "max-body-chars", Type: "int", Default: 500, Description: "Maximum character limit per comment body"},
+					{Name: "json", Type: "bool", Default: false, Description: "Output structured report in JSON format"},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -529,18 +529,18 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "queue",
-				Description:  "Gerencia a fila priorizada de tarefas de agentes com circuit breaker (add, next, done, fail, list)",
+				Description:  "Manage the prioritized agent task queue with circuit breaker (add, next, done, fail, list)",
 				Usage:        "pipeline-ai queue <add|next|done|fail|list> [flags]",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "id", Type: "string", Default: "", Description: "Identificador único da tarefa (add, done, fail)"},
-					{Name: "title", Type: "string", Default: "", Description: "Título descritivo da tarefa (add)"},
-					{Name: "kind", Type: "string", Default: "implement", Description: "Tipo de prioridade da tarefa (add)", Enum: []string{"resolve_pr", "finalize", "implement"}},
-					{Name: "max-attempts", Type: "int", Default: 3, Description: "Limite de tentativas antes do circuit breaker marcar como blocked (add)"},
-					{Name: "claim", Type: "bool", Default: false, Description: "Marca a próxima tarefa selecionada como in_progress (next)"},
-					{Name: "reason", Type: "string", Default: "", Description: "Motivo da falha registrada na tarefa (fail)"},
-					{Name: "dir", Type: "string", Default: ".", Description: "Diretório raiz do projeto"},
-					{Name: "json", Type: "bool", Default: false, Description: "Emite a saída estruturada em JSON"},
+					{Name: "id", Type: "string", Default: "", Description: "Unique task identifier (add, done, fail)"},
+					{Name: "title", Type: "string", Default: "", Description: "Descriptive task title (add)"},
+					{Name: "kind", Type: "string", Default: "implement", Description: "Task priority kind (add)", Enum: []string{"resolve_pr", "finalize", "implement"}},
+					{Name: "max-attempts", Type: "int", Default: 3, Description: "Maximum attempts before circuit breaker marks task as blocked (add)"},
+					{Name: "claim", Type: "bool", Default: false, Description: "Mark the next selected task as in_progress (next)"},
+					{Name: "reason", Type: "string", Default: "", Description: "Failure reason recorded for the task (fail)"},
+					{Name: "dir", Type: "string", Default: ".", Description: "Project root directory"},
+					{Name: "json", Type: "bool", Default: false, Description: "Output structured result in JSON format"},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -559,11 +559,11 @@ func buildCLISchema() CLISchema {
 			},
 			{
 				Name:         "schema",
-				Description:  "Emite o schema JSON de introspecção da CLI ou de um comando específico",
-				Usage:        "pipeline-ai schema [comando]",
+				Description:  "Emit the CLI introspection JSON schema for the whole CLI or a specific command",
+				Usage:        "pipeline-ai schema [command]",
 				SupportsJSON: true,
 				Flags: []FlagSchema{
-					{Name: "json", Type: "bool", Default: false, Description: "Emite o schema em formato JSON (comportamento padrão)"},
+					{Name: "json", Type: "bool", Default: false, Description: "Output the schema in JSON format (default behavior)"},
 				},
 				OutputSchema: map[string]any{
 					"type": "object",
@@ -598,7 +598,7 @@ func runSchema(args []string, stdout, stderr io.Writer) int {
 
 	if target == "" {
 		if err := enc.Encode(schema); err != nil {
-			fmt.Fprintf(stderr, "pipeline-ai schema: erro ao serializar JSON: %v\n", err)
+			fmt.Fprintf(stderr, "pipeline-ai schema: failed to encode JSON: %v\n", err)
 			return 1
 		}
 		return 0
@@ -607,15 +607,15 @@ func runSchema(args []string, stdout, stderr io.Writer) int {
 	for _, cmd := range schema.Commands {
 		if cmd.Name == target {
 			if err := enc.Encode(cmd); err != nil {
-				fmt.Fprintf(stderr, "pipeline-ai schema: erro ao serializar JSON: %v\n", err)
+				fmt.Fprintf(stderr, "pipeline-ai schema: failed to encode JSON: %v\n", err)
 				return 1
 			}
 			return 0
 		}
 	}
 
-	errMsg := fmt.Sprintf("comando desconhecido para schema: %q", target)
-	hint := "Execute 'pipeline-ai schema' para listar todos os comandos disponíveis."
+	errMsg := fmt.Sprintf("unknown command for schema: %q", target)
+	hint := "Run 'pipeline-ai schema' to list all available commands."
 	_ = enc.Encode(map[string]any{
 		"ok":    false,
 		"error": errMsg,

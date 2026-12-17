@@ -2,7 +2,7 @@ package mcp
 
 import "encoding/json"
 
-// Request representa uma requisição JSON-RPC 2.0 do protocolo MCP.
+// Request represents a JSON-RPC 2.0 request in the MCP protocol.
 type Request struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      any             `json:"id,omitempty"`
@@ -10,7 +10,7 @@ type Request struct {
 	Params  json.RawMessage `json:"params,omitempty"`
 }
 
-// Response representa a resposta JSON-RPC 2.0 emitida pelo servidor MCP.
+// Response represents a JSON-RPC 2.0 response emitted by the MCP server.
 type Response struct {
 	JSONRPC string    `json:"jsonrpc"`
 	ID      any       `json:"id,omitempty"`
@@ -18,7 +18,7 @@ type Response struct {
 	Error   *RPCError `json:"error,omitempty"`
 }
 
-// RPCError representa um erro segundo o padrão JSON-RPC 2.0.
+// RPCError represents an error according to the JSON-RPC 2.0 specification.
 type RPCError struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
@@ -33,26 +33,26 @@ const (
 	CodeInternalError  = -32603
 )
 
-// Tool define uma ferramenta exposta pelo servidor MCP.
+// Tool defines a tool exposed by the MCP server.
 type Tool struct {
 	Name        string         `json:"name"`
 	Description string         `json:"description"`
 	InputSchema map[string]any `json:"inputSchema"`
 }
 
-// ToolContent representa um bloco de conteúdo na resposta da ferramenta.
+// ToolContent represents a content block in a tool response.
 type ToolContent struct {
 	Type string `json:"type"`
 	Text string `json:"text"`
 }
 
-// ToolResult é a estrutura de resultado de execução de uma ferramenta no MCP.
+// ToolResult represents the execution result of a tool in MCP.
 type ToolResult struct {
 	Content []ToolContent `json:"content"`
 	IsError bool          `json:"isError,omitempty"`
 }
 
-// Resource representa um recurso de contexto estático ou dinâmico exposto no MCP.
+// Resource represents a static or dynamic context resource exposed via MCP.
 type Resource struct {
 	URI         string `json:"uri"`
 	Name        string `json:"name"`
@@ -60,14 +60,14 @@ type Resource struct {
 	MimeType    string `json:"mimeType"`
 }
 
-// ResourceContent representa o conteúdo retornado por um recurso lido.
+// ResourceContent represents the content returned when reading a resource.
 type ResourceContent struct {
 	URI      string `json:"uri"`
 	MimeType string `json:"mimeType"`
 	Text     string `json:"text"`
 }
 
-// ReadResourceResult representa a resposta estruturada para resources/read.
+// ReadResourceResult represents the structured response for resources/read.
 type ReadResourceResult struct {
 	Contents []ResourceContent `json:"contents"`
 }

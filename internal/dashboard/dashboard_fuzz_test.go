@@ -9,9 +9,9 @@ import (
 )
 
 func FuzzRenderHTML(f *testing.F) {
-	f.Add("pipeline-ai", "api", "DEL-001", "TASK-001", "feat", "Título Exemplo")
+	f.Add("pipeline-ai", "api", "DEL-001", "TASK-001", "feat", "Sample Title")
 	f.Add("", "", "", "", "", "")
-	f.Add("<script>alert(1)</script>", "\x00\xff", "DEL-999", "TASK-999", "bugfix", "Caractere especial: \n\r\t")
+	f.Add("<script>alert(1)</script>", "\x00\xff", "DEL-999", "TASK-999", "bugfix", "Special character: \n\r\t")
 
 	f.Fuzz(func(t *testing.T, projName, projType, delivID, task, delivType, title string) {
 		data := &dashboard.DashboardData{
@@ -23,7 +23,7 @@ func FuzzRenderHTML(f *testing.F) {
 				DeploymentsTotal:    1,
 			},
 			Pillars: []dashboard.PillarInfo{
-				{Name: "Pilar Fuzz", Description: "Desc", Status: "Ativo"},
+				{Name: "Fuzz Pillar", Description: "Desc", Status: "Active"},
 			},
 			Skills: []dashboard.SkillInfo{
 				{Name: "skill-fuzz", Description: "Desc"},
@@ -40,7 +40,7 @@ func FuzzRenderHTML(f *testing.F) {
 			},
 		}
 
-		// A renderização nunca deve entrar em pânico
+		// Rendering must never panic
 		_, _ = dashboard.RenderHTML(data)
 	})
 }

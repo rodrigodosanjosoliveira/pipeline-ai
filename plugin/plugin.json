@@ -2,12 +2,12 @@
   "name": "pipeline-ai",
   "displayName": "Pipeline-AI",
   "version": "0.15.0",
-  "description": "Toolkit de governança determinística, orquestração autônoma, runner e telemetria DORA para múltiplos agentes de IA.",
+  "description": "Deterministic governance toolkit, autonomous orchestration, runner, and DORA telemetry for multi-agent AI workflows.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Execute o pipeline-ai run para validar este projeto",
-    "Mostre o resumo das métricas DORA com pipeline-ai metrics summary",
-    "Gere o dashboard de engenharia com pipeline-ai dashboard"
+    "Run pipeline-ai run to validate this project",
+    "Show the DORA metrics summary with pipeline-ai metrics summary",
+    "Generate the engineering dashboard with pipeline-ai dashboard"
   ],
   "author": "Rodrigo Oliveira",
   "repository": "https://github.com/rodrigodosanjosoliveira/pipeline-ai",

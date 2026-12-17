@@ -1,0 +1,124 @@
+# Application Module Quick Map
+
+> This document serves as a guide for `pm-triage` and technical agents to identify impacted modules from file paths without needing to read the entire codebase.
+
+---
+
+## Execution Flow with Bidirectional Security
+
+```text
+pm-triage
+  → architecture-guardrails [with SECURITY_REQUIREMENTS when SECURITY: yes]
+  → [data-model]
+  → test-writer
+  → dev-implementation
+  → code-reviewer
+  → [migration-reviewer] [query-performance]
+  → security-review        [diff audit against PRE requirements]
+  → supply-chain-review    (when go.mod/go.sum change)
+  → qa-validation
+  → [release-ops]
+  → docs-update
+  → git-delivery
+```
+
+### Roles in Bidirectional Security:
+- **`architecture-guardrails [with SECURITY_REQUIREMENTS when SECURITY: yes]`**: When a request touches the security surface, guardrails performs threat modeling and defines the `SECURITY_REQUIREMENTS` list to guide adversarial tests in `test-writer`.
+- **`security-review [diff audit against PRE requirements]`**: Cross-audits the diff against the `SECURITY_REQUIREMENTS` defined in PRE and verifies there are no called vulnerabilities via `govulncheck ./...`.
+
+---
+
+## 1. Desktop Format (Wails v3 + Go + React)
+
+The desktop project architecture bundles the Go backend and React UI into a single executable binary.
+
+```text
+├── main.go               # Go entrypoint and Wails v3 runtime initialization
+├── Taskfile.yml          # Deterministic build, dev, and gate tasks
+├── .pipeline-ai.json     # Governance configuration (protected paths and modules)
+├── .agents/              # Antigravity skills, rules, and hooks
+├── build/                # Security surface: Windows manifests, icons, and packaging
+├── frontend/             # User interface (UI)
+│   └── src/              # React components, hooks, state (Zustand), Tailwind
+├── internal/             # Protected backend code
+│   ├── app/              # Application orchestration and bindings exposed to Wails/JS
+│   ├── domain/           # Pure business rules, entities, and interfaces (no I/O)
+│   ├── storage/          # Security surface: persistence and database drivers
+│   └── config/           # Environment variable parsing and validation
+└── docs-ai/              # Delivery reports and architecture documentation
+```
+
+### Path Routing Guide (Desktop):
+- Changes in `internal/domain/`: business logic → `architecture-guardrails` → `test-writer` → `dev-implementation`.
+- Changes in `internal/app/`: new methods exposed to the frontend → requires syncing Wails bindings.
+- Changes in `internal/storage/` or `internal/auth/`: security surface → activates `SECURITY: yes`.
+- Changes in `frontend/src/`: UI only → frontend build validation (`npm run build`).
+- Changes in `build/`: packaging or Windows system privileges → activates `release-ops` and `security-review`.
+
+---
+
+## 2. API Format (Go API + Separate React UI)
+
+API-format projects structure an independent backend server with entrypoints under `cmd/`.
+
+```text
+├── cmd/
+│   └── api/
+│       └── main.go       # HTTP server / daemon entrypoint
+├── Taskfile.yml          # Task and gate automation
+├── .pipeline-ai.json     # Governance configuration
+├── .agents/              # Antigravity skills, rules, and hooks
+├── migrations/           # Database migration DDL scripts (security surface)
+├── frontend/             # SPA / consumer web application
+│   └── src/              # React, TypeScript, Tailwind
+├── internal/             # Protected backend code
+│   ├── http/             # Routes, HTTP handlers/controllers, serialization, and middleware
+│   ├── domain/           # Entities, use cases, and business rules
+│   ├── storage/          # Persistence and data repositories
+│   └── config/           # Environment configuration and flags
+└── docs-ai/              # Delivery reports and architecture documentation
+```
+
+### Path Routing Guide (API):
+- Changes in `internal/http/middleware/` or `internal/auth/`: mandatorily activates `SECURITY: yes`.
+- Changes in `migrations/`: mandatorily activates `MIGRATION: yes` and the `migration-reviewer` skill.
+- Changes in `internal/storage/`: evaluate whether indexes or queries require `PERFORMANCE: yes`.
+- Changes in `cmd/`: server lifecycle, OS signals, and graceful shutdown.
+
+---
+
+## 3. CLI / Terminal Format (Go Command-Line Applications)
+
+CLI-format projects structure pure terminal tools with no frontend dependencies.
+
+```text
+├── cmd/
+│   └── <app-name>/
+│       └── main.go       # CLI entrypoint, flag/command parsing, and streams
+├── Taskfile.yml          # CLI task and gate automation
+├── .pipeline-ai.json     # Governance configuration (project_type: "cli")
+├── .agents/              # Antigravity skills, rules, and hooks
+├── internal/             # Protected CLI code
+│   ├── app/              # CLI command execution and handlers
+│   ├── domain/           # Entities and pure business rules
+│   ├── storage/          # Local persistence or connectors (when applicable)
+│   └── config/           # Environment configuration and flags
+└── docs-ai/              # Delivery reports and architecture documentation
+```
+
+### Path Routing Guide (CLI):
+- Changes in `cmd/<app>/`: entrypoints, flags, help text, and stdout/stderr streams.
+- Changes in `internal/app/`: orchestration and execution of CLI workflows.
+- Changes in `internal/storage/` or `internal/auth/`: activates `SECURITY: yes`.
+
+---
+
+## 4. Global Pattern Directories (All Formats)
+
+| Directory / File | Purpose | Access Level |
+|---|---|---|
+| `.agents/` | Antigravity automation config, hooks, and skills | Protected |
+| `.github/workflows/` | CI/CD automation and remote gates | Security Surface |
+| `go.mod` / `go.sum` | Go dependency graph and tools | Security Surface |
+| `docs-ai/deliveries/` | Delivery reports (`report.md`) and index (`INDEX.md`) | Open for writing reports |
+| `docs-ai/` | Architecture decisions and invariants | Open for reading |

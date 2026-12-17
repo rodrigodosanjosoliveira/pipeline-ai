@@ -5,13 +5,13 @@ import (
 	"strings"
 )
 
-// ErrInvalidPreset indica que o preset semântico solicitado não existe.
+// ErrInvalidPreset indicates that the requested semantic preset does not exist.
 var ErrInvalidPreset = errors.New("invalid semantic preset")
 
-const yagniQuestion = "Este código respeita estritamente o princípio YAGNI e minimalismo, sem overengineering, interfaces de implementação única desnecessárias, tipos duplicados do domínio ou abstrações especulativas não solicitadas?"
+const yagniQuestion = "Does this code strictly follow the YAGNI principle and minimalism, with no overengineering, unnecessary single-implementation interfaces, duplicate domain types, or unrequested speculative abstractions?"
 
-// ResolvePreset resolve um preset semântico nomeado (ex: "yagni", "minimalism", "ponytail")
-// para o modo e a pergunta calibrada correspondente.
+// ResolvePreset resolves a named semantic preset (e.g., "yagni", "minimalism", "ponytail")
+// to its corresponding evaluation mode and calibrated question.
 func ResolvePreset(name string) (mode string, question string, err error) {
 	switch strings.ToLower(strings.TrimSpace(name)) {
 	case "yagni", "minimalism", "ponytail":

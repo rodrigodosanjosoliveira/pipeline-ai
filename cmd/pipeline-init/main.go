@@ -1,6 +1,6 @@
-// Command pipeline-init inicializa um novo projeto configurado para o padrão pipeline-ai.
+// Command pipeline-init initializes a new project configured with the pipeline-ai pattern.
 //
-// Pode ser executado via:
+// It can be run via:
 //
 //	go run github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-init@latest
 package main
@@ -18,51 +18,55 @@ import (
 func main() {
 	var opts scaffold.Options
 
-	flag.StringVar(&opts.Name, "name", "", "Nome do projeto (obrigatório)")
-	flag.StringVar(&opts.Type, "type", "", "Formato do projeto: desktop ou api")
-	flag.StringVar(&opts.Database, "db", "", "Banco de dados: postgres, mongo ou dynamo (default: postgres)")
-	flag.StringVar(&opts.Module, "module", "", "Caminho do módulo Go (ex: github.com/user/repo)")
-	flag.StringVar(&opts.TargetDir, "dir", ".", "Diretório de destino (padrão: diretório atual)")
-	flag.StringVar(&opts.Summary, "summary", "", "Uma frase descritiva sobre o projeto")
+	flag.StringVar(&opts.Name, "name", "", "Project name (required)")
+	flag.StringVar(&opts.Type, "type", "", "Project format: desktop, api, or cli")
+	flag.StringVar(&opts.Database, "db", "", "Database: postgres, mongo, or dynamo (default: postgres)")
+	flag.StringVar(&opts.Module, "module", "", "Go module path (e.g., github.com/user/repo)")
+	flag.StringVar(&opts.TargetDir, "dir", ".", "Target directory (default: current directory)")
+	flag.StringVar(&opts.Summary, "summary", "", "One-line project description")
 
-	noGit := flag.Bool("no-git", false, "Não inicializa repositório Git")
+	noGit := flag.Bool("no-git", false, "Do not initialize a Git repository")
 	flag.Parse()
 
 	opts.InitGit = !*noGit
 	opts.Stdout = os.Stdout
 	opts.Stderr = os.Stderr
 
-	// Modo interativo caso flags essenciais não tenham sido fornecidas
+	// Interactive mode when essential flags were not provided
 	reader := bufio.NewReader(os.Stdin)
 
 	if opts.Name == "" {
-		fmt.Print("Nome do projeto: ")
+		fmt.Print("Project name: ")
 		text, _ := reader.ReadString('\n')
 		opts.Name = strings.TrimSpace(text)
 	}
 
 	if opts.Type == "" {
-		fmt.Println("\nEscolha o formato do projeto:")
-		fmt.Println("  1) desktop (Go + Wails v3 + React num binário único)")
-		fmt.Println("  2) api     (Servidor Go API + UI React)")
-		fmt.Print("Opção [1/2, default: 1]: ")
+		fmt.Println("\nChoose the project format:")
+		fmt.Println("  1) desktop (Go + Wails v3 + React in a single binary)")
+		fmt.Println("  2) api     (Go API server + React UI)")
+		fmt.Println("  3) cli     (Pure Go command-line application)")
+		fmt.Print("Option [1/2/3, default: 1]: ")
 		text, _ := reader.ReadString('\n')
-		choice := strings.TrimSpace(text)
-		if choice == "2" || strings.ToLower(choice) == "api" {
+		choice := strings.ToLower(strings.TrimSpace(text))
+		switch choice {
+		case "2", "api":
 			opts.Type = "api"
-		} else {
+		case "3", "cli", "tui":
+			opts.Type = "cli"
+		default:
 			opts.Type = "desktop"
 		}
 	}
 
 	if opts.Database == "" {
-		fmt.Println("\nEscolha o banco de dados:")
-		fmt.Println("  1) PostgreSQL (Relacional)")
-		fmt.Println("  2) MongoDB    (Documento)")
+		fmt.Println("\nChoose the database:")
+		fmt.Println("  1) PostgreSQL (Relational)")
+		fmt.Println("  2) MongoDB    (Document)")
 		fmt.Println("  3) DynamoDB   (NoSQL Key-Value)")
-		fmt.Print("Opção [1/2/3, default: 1]: ")
+		fmt.Print("Option [1/2/3, default: 1]: ")
 		text, _ := reader.ReadString('\n')
-		choice := strings.TrimSpace(text)
+		choice := strings.ToLower(strings.TrimSpace(text))
 		switch choice {
 		case "2", "mongo", "mongodb":
 			opts.Database = "MongoDB"
@@ -74,7 +78,7 @@ func main() {
 	}
 
 	if opts.Module == "" {
-		fmt.Printf("\nCaminho do módulo Go [default: %s]: ", opts.Name)
+		fmt.Printf("\nGo module path [default: %s]: ", opts.Name)
 		text, _ := reader.ReadString('\n')
 		mod := strings.TrimSpace(text)
 		if mod != "" {
@@ -84,16 +88,16 @@ func main() {
 		}
 	}
 
-	fmt.Printf("\nInicializando projeto %q (%s, %s)...\n", opts.Name, opts.Type, opts.Database)
+	fmt.Printf("\nInitializing project %q (%s, %s)...\n", opts.Name, opts.Type, opts.Database)
 	if err := scaffold.Scaffold(opts); err != nil {
-		fmt.Fprintf(os.Stderr, "\nERRO ao inicializar projeto: %v\n", err)
+		fmt.Fprintf(os.Stderr, "\nERROR initializing project: %v\n", err)
 		os.Exit(1)
 	}
 
-	fmt.Println("\nSucesso! Projeto configurado com o padrão pipeline-ai.")
-	fmt.Printf("Diretório: %s\n\n", opts.TargetDir)
-	fmt.Println("Próximos passos:")
+	fmt.Println("\nSuccess! Project configured with the pipeline-ai pattern.")
+	fmt.Printf("Directory: %s\n\n", opts.TargetDir)
+	fmt.Println("Next steps:")
 	fmt.Println("  1. cd", opts.TargetDir)
-	fmt.Println("  2. Abra no Antigravity ou Antigravity IDE")
-	fmt.Println("  3. Abra sua primeira demanda com a skill pm-triage")
+	fmt.Println("  2. Open in Antigravity or Antigravity IDE")
+	fmt.Println("  3. Start your first request with the pm-triage skill")
 }

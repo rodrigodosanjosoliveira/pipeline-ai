@@ -1,0 +1,37 @@
+flowchart LR
+    subgraph S1["📐 1. Scope & Design"]
+        direction TB
+        Triage["pm-triage\n(Scope & DEL-ID)"]
+        Arch["architecture-guardrails\n(Invariants & Boundaries)"]
+        Data["data-model\n(PostgreSQL / Mongo / Dynamo)"]
+        Triage --> Arch
+        Arch -. persistence .-> Data
+    end
+
+    subgraph S2["🧪 2. TDD & Code"]
+        direction TB
+        Test["test-writer\n(TDD & Fuzzing First)"]
+        Hook{{"🛡️ PreToolUse Hook\n(Blocks Unauthorized Writes)"}}
+        Dev["dev-implementation\n(Code Strictly Scoped to Tests)"]
+        Test --> Hook --> Dev
+    end
+
+    subgraph S3["🔍 3. Review & Security"]
+        direction TB
+        Review["code-reviewer\n(Blockers vs Suggestions)"]
+        Sec["security-review\n& supply-chain-review"]
+        DB["migration-reviewer\n& query-performance"]
+        Review --> Sec
+        Review --> DB
+    end
+
+    subgraph S4["🚀 4. Validation & Delivery"]
+        direction TB
+        QA["qa-validation\n(Full Tests & Gates)"]
+        Docs["docs-update\n(Delivery Report)"]
+        Gate{{"⚡ pipeline-validate\n(git diff Validation)"}}
+        Git["git-delivery\n(Branch & Pull Request)"]
+        QA --> Docs --> Gate --> Git
+    end
+
+    S1 ==> S2 ==> S3 ==> S4

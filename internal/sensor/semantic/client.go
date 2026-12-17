@@ -41,13 +41,13 @@ func sanitizeErr(err error, apiKey string) error {
 	}
 }
 
-// Client é o cliente para o sensor semântico calibrado com Jev.
+// Client is the HTTP client for the semantic sensor.
 type Client struct {
 	cfg        ClientConfig
 	httpClient *http.Client
 }
 
-// NewClient cria uma nova instância de Client com a configuração especificada.
+// NewClient creates a new Client instance with the specified configuration.
 func NewClient(cfg ClientConfig) *Client {
 	return &Client{
 		cfg:        cfg,
@@ -55,7 +55,7 @@ func NewClient(cfg ClientConfig) *Client {
 	}
 }
 
-// effectiveProvider determina o provedor semântico em uso (gemini, kronk ou jev).
+// effectiveProvider determines the active semantic provider (gemini, kronk, or jev).
 func (c *Client) effectiveProvider() string {
 	p := strings.ToLower(strings.TrimSpace(c.cfg.Provider))
 	if p == ProviderGemini {
@@ -73,7 +73,7 @@ func (c *Client) effectiveProvider() string {
 	return ProviderJev
 }
 
-// effectiveModel retorna o modelo de avaliação semântica em uso para o provedor configurado.
+// effectiveModel returns the semantic evaluation model for the configured provider.
 func (c *Client) effectiveModel() string {
 	model := strings.TrimSpace(c.cfg.Model)
 	if model != "" {
@@ -89,7 +89,7 @@ func (c *Client) effectiveModel() string {
 	}
 }
 
-// effectiveEndpoint retorna a URL de destino da requisição semântica.
+// effectiveEndpoint returns the target URL for the semantic request.
 func (c *Client) effectiveEndpoint() string {
 	switch c.effectiveProvider() {
 	case ProviderGemini:
@@ -115,7 +115,7 @@ func (c *Client) effectiveEndpoint() string {
 	}
 }
 
-// IsConfigured verifica se o cliente possui endpoint e credenciais configuradas.
+// IsConfigured checks whether the client has the required endpoint and credentials configured.
 func (c *Client) IsConfigured() bool {
 	switch c.effectiveProvider() {
 	case ProviderGemini:
@@ -127,7 +127,7 @@ func (c *Client) IsConfigured() bool {
 	}
 }
 
-// CheckAvailable verifica a disponibilidade e saúde da conexão com o sensor semântico.
+// CheckAvailable checks connectivity and health of the semantic sensor endpoint.
 func (c *Client) CheckAvailable(ctx context.Context) bool {
 	if !c.IsConfigured() {
 		return false
@@ -156,8 +156,8 @@ func (c *Client) CheckAvailable(ctx context.Context) bool {
 	return resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusBadRequest
 }
 
-// doPost realiza a chamada HTTP POST autenticada para o endpoint do sensor semântico,
-// aplicando limites de tamanho (MaxBodyBytes) e sanitização de erros.
+// doPost sends an authenticated HTTP POST request to the semantic sensor endpoint,
+// enforcing body size limits (MaxBodyBytes) and error sanitization.
 func (c *Client) doPost(ctx context.Context, req EvalRequest) ([]byte, int64, error) {
 	var payloadBytes []byte
 	var err error
@@ -322,7 +322,7 @@ func (c *Client) doPost(ctx context.Context, req EvalRequest) ([]byte, int64, er
 	return body, latencyMs, nil
 }
 
-// EvalNoul submete uma requisição de avaliação booleana ao sensor semântico.
+// EvalNoul submits a boolean evaluation request to the semantic sensor.
 func (c *Client) EvalNoul(ctx context.Context, req EvalRequest) (*NoulDecision, error) {
 	if req.State == "" || req.Question == "" || req.Threshold < 0.0 || req.Threshold > 1.0 {
 		return nil, ErrInvalidRequest
@@ -369,9 +369,9 @@ type kronkQuestion struct {
 	Instructions string `json:"instructions"`
 }
 
-// EvalBatchNoul submete múltiplas perguntas booleanas (noul) sobre o mesmo estado.
-// Quando o provider é Kronk, envia todas as perguntas em uma única requisição HTTP.
-// Para Gemini e Jev, executa sequencialmente em ordem determinística de chaves.
+// EvalBatchNoul submits multiple boolean (noul) questions against the same state.
+// When using Kronk, all questions are sent in a single HTTP request.
+// For Gemini and Jev, questions are evaluated sequentially in deterministic key order.
 func (c *Client) EvalBatchNoul(ctx context.Context, state string, questions map[string]string, threshold float64) (map[string]*NoulDecision, error) {
 	if strings.TrimSpace(state) == "" || len(questions) == 0 || threshold < 0.0 || threshold > 1.0 {
 		return nil, ErrInvalidRequest
@@ -486,7 +486,7 @@ func (c *Client) EvalBatchNoul(ctx context.Context, state string, questions map[
 	return results, nil
 }
 
-// EvalChoice submete uma requisição de avaliação de múltipla escolha ao sensor semântico.
+// EvalChoice submits a multiple-choice evaluation request to the semantic sensor.
 func (c *Client) EvalChoice(ctx context.Context, req EvalRequest) (*ChoiceDecision, error) {
 	if req.State == "" || req.Question == "" || req.Threshold < 0.0 || req.Threshold > 1.0 || len(req.Choices) < 2 {
 		return nil, ErrInvalidRequest
@@ -545,7 +545,7 @@ func (c *Client) EvalChoice(ctx context.Context, req EvalRequest) (*ChoiceDecisi
 	return decision, nil
 }
 
-// EvalScore submete uma requisição de avaliação numérica contínua ao sensor semântico.
+// EvalScore submits a continuous numerical score evaluation request to the semantic sensor.
 func (c *Client) EvalScore(ctx context.Context, req EvalRequest) (*ScoreDecision, error) {
 	if req.State == "" || req.Question == "" || req.Threshold < 0.0 || req.Threshold > 1.0 {
 		return nil, ErrInvalidRequest
@@ -612,7 +612,7 @@ type geminiResponse struct {
 	Candidates []geminiCandidate `json:"candidates"`
 }
 
-// ParseGeminiResponse desserializa o envelope oficial do Gemini e extrai o texto JSON do primeiro candidato.
+// ParseGeminiResponse unmarshals the official Gemini envelope and extracts the JSON text from the first candidate.
 func ParseGeminiResponse(data []byte) ([]byte, error) {
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 {
@@ -641,7 +641,7 @@ func ParseGeminiResponse(data []byte) ([]byte, error) {
 	return []byte(text), nil
 }
 
-// ParseNoulResponse desserializa e valida a resposta JSON do sensor semântico.
+// ParseNoulResponse unmarshals and validates the boolean JSON response from the semantic sensor.
 func ParseNoulResponse(data []byte) (*NoulDecision, error) {
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 {
@@ -656,7 +656,7 @@ func ParseNoulResponse(data []byte) (*NoulDecision, error) {
 	return &decision, nil
 }
 
-// ParseChoiceResponse desserializa e valida a resposta JSON de múltipla escolha do sensor semântico.
+// ParseChoiceResponse unmarshals and validates the multiple-choice JSON response from the semantic sensor.
 func ParseChoiceResponse(data []byte) (*ChoiceDecision, error) {
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 {
@@ -671,7 +671,7 @@ func ParseChoiceResponse(data []byte) (*ChoiceDecision, error) {
 	return &decision, nil
 }
 
-// ParseScoreResponse desserializa e valida a resposta JSON de score contínuo do sensor semântico.
+// ParseScoreResponse unmarshals and validates the continuous score JSON response from the semantic sensor.
 func ParseScoreResponse(data []byte) (*ScoreDecision, error) {
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 {

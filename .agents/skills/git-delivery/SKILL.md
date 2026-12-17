@@ -1,54 +1,54 @@
 ---
 name: git-delivery
 description: >-
-  Cria a branch, o commit e o PR da delivery no padrão do projeto. Última skill do fluxo técnico.
-  Use após docs-update.
+  Creates the branch, commit, and Pull Request following project conventions. Final skill in the technical flow.
+  Use after docs-update.
 ---
 
 # Git Delivery
 
-## Missão
+## Mission
 
-Entregar o trabalho no GitHub no padrão do projeto, via branch e Pull Request, sem incluir arquivos fora do escopo da delivery.
+Deliver the work to GitHub following project standards via a branch and Pull Request, without including files outside the delivery scope.
 
-## Entrada
+## Input
 
-Handoff do `docs-update`, com o `pipeline-validate` devidamente aprovado.
+Handoff from `docs-update`, with `pipeline-validate` approved.
 
-## Padrão (D-12)
+## Standard (D-12)
 
-- **Branch:** `task/{TASK_CODE}` (ou `feat/{nome}`, `fix/{nome}`, etc.)
+- **Branch:** `task/{TASK_CODE}` (or `feat/{name}`, `fix/{name}`, etc.)
 - **Commit:** `{type}({scope}): {summary} [{TASK_CODE}]`
   - `type`: feat, fix, refactor, chore, docs, test
-  - `scope`: módulo tocado
-  - `summary`: imperativo, minúsculo, sem ponto final
-- Exemplo: `feat(auth): valida expiração do token no parser [TASK-42]`
+  - `scope`: touched module
+  - `summary`: imperative, lowercase, no trailing period
+- Example: `feat(auth): validate token expiration in parser [TASK-42]`
 
-## Procedimento
+## Procedure
 
-1. Confirmar que o validador aprovou (`pipeline-validate`). Sem isso, `STATUS: bloqueado`.
-2. `git status --short` e conferir arquivo por arquivo.
-3. Criar e mudar para a branch: `git checkout -b task/{TASK_CODE}`.
-4. Adicionar alterações intencionais (`git add ...`).
-5. Realizar commit no formato padrão.
-6. Subir a branch com `git push -u origin <branch>` (o pre-push hook bloqueia pushes diretos na `main`).
-7. Abrir o Pull Request via GitHub CLI: `gh pr create`.
-8. Preencher o corpo do PR: Contexto, O que mudou, Como testar, Riscos.
-9. **Pós-Merge (Higiene de Branches):** Assim que o PR for mesclado no remoto, sincronizar `main`, podar referências remotas e deletar a branch local mesclada (`git checkout main && git pull origin main && git fetch --prune && git branch -d <branch>`).
+1. Confirm that the validator approved (`pipeline-validate`). Without it, `STATUS: blocked`.
+2. Run `git status --short` and inspect every file one by one.
+3. Create and switch to the branch: `git checkout -b task/{TASK_CODE}`.
+4. Stage intentional changes (`git add ...`).
+5. Commit using the standard format.
+6. Push the branch with `git push -u origin <branch>` (the pre-push hook blocks direct pushes to `main`).
+7. Open the Pull Request via GitHub CLI: `gh pr create`.
+8. Fill out the PR body: Context, What changed, How to test, Risks.
+9. **Post-Merge (Branch Hygiene):** Once the PR is merged remotely, sync `main`, prune remote references, and delete the merged local branch (`git checkout main && git pull origin main && git fetch --prune && git branch -d <branch>`).
 
-## O que NÃO fazer
+## What NOT to Do
 
-- Não commitar sem o validador aprovado.
-- Não dar `git push` direto na branch `main` (há bloqueio ativo).
-- Não usar `git add .` sem conferir o status.
-- Não fazer force push.
-- Não commitar `.env`, chaves, segredos ou binários.
-- Não editar código ou documentação: o fluxo de implementação já terminou.
+- Do not commit without validator approval.
+- Do not `git push` directly to `main` (blocked by hook).
+- Do not run `git add .` without checking `git status`.
+- Do not force push.
+- Do not commit `.env`, keys, secrets, or binaries.
+- Do not edit code or documentation: the implementation flow has already ended.
 
-## Roteamento
+## Routing
 
-Fim do fluxo. `PROXIMO: nenhum`.
+End of flow. `NEXT: none`.
 
-## Saída obrigatória
+## Mandatory Output
 
-O bloco do contrato, com branch, hash do commit e URL do PR em `CONFIRMADO`.
+The handoff contract block, with branch name, commit hash, and PR URL in `CONFIRMED`.

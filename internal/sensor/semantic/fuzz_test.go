@@ -6,9 +6,9 @@ import (
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/sensor/semantic"
 )
 
-// FuzzParseNoulResponse testa a robustez do parser contra entradas malformadas ou randômicas.
+// FuzzParseNoulResponse tests parser robustness against malformed or random inputs.
 func FuzzParseNoulResponse(f *testing.F) {
-	// Corpus inicial representativo
+	// Representative seed corpus
 	f.Add([]byte(`{"decision": true, "confidence": 0.95, "reason": "OK"}`))
 	f.Add([]byte(`{"decision": false, "confidence": 0.12, "reason": "Failed condition"}`))
 	f.Add([]byte(`{}`))
@@ -20,12 +20,12 @@ func FuzzParseNoulResponse(f *testing.F) {
 	f.Add([]byte(`{"decision": true, "confidence": -0.5, "reason": "\u0000\ufffd"}`))
 
 	f.Fuzz(func(t *testing.T, data []byte) {
-		// O parser não deve entrar em pânico nem travar com qualquer sequência de bytes
+		// The parser must not panic or hang on any byte sequence
 		_, _ = semantic.ParseNoulResponse(data)
 	})
 }
 
-// FuzzParseChoiceResponse testa a robustez do parser de múltipla escolha contra entradas malformadas.
+// FuzzParseChoiceResponse tests multiple-choice parser robustness against malformed inputs.
 func FuzzParseChoiceResponse(f *testing.F) {
 	f.Add([]byte(`{"selected": "feature", "confidence": 0.92, "options": {"feature": 0.92, "bugfix": 0.08}, "reason": "OK"}`))
 	f.Add([]byte(`{"selected": "", "confidence": 0.0, "options": {}}`))
@@ -39,7 +39,7 @@ func FuzzParseChoiceResponse(f *testing.F) {
 	})
 }
 
-// FuzzParseScoreResponse testa a robustez do parser de score contínuo contra entradas malformadas.
+// FuzzParseScoreResponse tests continuous score parser robustness against malformed inputs.
 func FuzzParseScoreResponse(f *testing.F) {
 	f.Add([]byte(`{"score": 8.5, "max_score": 10.0, "reason": "Good quality"}`))
 	f.Add([]byte(`{"score": -5.0, "max_score": 0.0}`))
@@ -53,7 +53,7 @@ func FuzzParseScoreResponse(f *testing.F) {
 	})
 }
 
-// FuzzParseGeminiResponse testa a robustez da extração do payload do Gemini contra entradas malformadas ou randômicas.
+// FuzzParseGeminiResponse tests Gemini payload extraction robustness against malformed or random inputs.
 func FuzzParseGeminiResponse(f *testing.F) {
 	f.Add([]byte(`{"candidates":[{"content":{"parts":[{"text":"{\"decision\":true,\"confidence\":0.92,\"reason\":\"ok\"}"}]}}]}`))
 	f.Add([]byte(`{"candidates":[]}`))

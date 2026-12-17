@@ -1,4 +1,4 @@
-// Package metrics coleta, persiste e calcula métricas de engenharia e governança (DORA).
+// Package metrics collects, persists, and calculates engineering and governance metrics (DORA).
 package metrics
 
 import (
@@ -15,22 +15,22 @@ import (
 	"time"
 )
 
-// Constantes de diretório e arquivo de métricas.
+// Directory and file constants for metrics storage.
 const (
 	DirName  = ".pipeline-state"
 	FileName = "metrics.json"
 )
 
-// Sentinel errors do pacote metrics.
+// Sentinel errors for the metrics package.
 var (
-	ErrCorruptedMetrics = errors.New("métricas corrompidas")
-	ErrNotFound         = errors.New("arquivo de métricas não encontrado")
-	ErrNotImplemented   = errors.New("não implementado")
+	ErrCorruptedMetrics = errors.New("corrupted metrics")
+	ErrNotFound         = errors.New("metrics file not found")
+	ErrNotImplemented   = errors.New("not implemented")
 )
 
 var mu sync.Mutex
 
-// EventType categoriza os eventos observados no pipeline.
+// EventType categorizes events observed in the pipeline.
 type EventType string
 
 const (
@@ -42,7 +42,7 @@ const (
 	EventSemanticEval EventType = "semantic_eval"
 )
 
-// Event registra uma ocorrência pontual no ciclo de vida do pipeline.
+// Event records a point-in-time occurrence in the pipeline lifecycle.
 type Event struct {
 	ID         string            `json:"id,omitempty"`
 	Type       EventType         `json:"type"`
@@ -55,7 +55,7 @@ type Event struct {
 	Metadata   map[string]string `json:"metadata,omitempty"`
 }
 
-// StageDuration registra o tempo gasto em uma etapa específica.
+// StageDuration records the time spent in a specific stage.
 type StageDuration struct {
 	Stage      string        `json:"stage"`
 	DeliveryID string        `json:"delivery_id,omitempty"`
@@ -64,7 +64,7 @@ type StageDuration struct {
 	Success    bool          `json:"success"`
 }
 
-// DeliveryMetric consolida o ciclo de uma delivery.
+// DeliveryMetric consolidates the lifecycle of a delivery.
 type DeliveryMetric struct {
 	DeliveryID  string                   `json:"delivery_id"`
 	TaskCode    string                   `json:"task_code,omitempty"`
@@ -75,7 +75,7 @@ type DeliveryMetric struct {
 	Stages      map[string]time.Duration `json:"stages,omitempty"`
 }
 
-// MetricsData representa a base persistida de métricas.
+// MetricsData represents the persisted metrics store.
 type MetricsData struct {
 	Version    int              `json:"version"`
 	UpdatedAt  time.Time        `json:"updated_at"`
@@ -84,39 +84,39 @@ type MetricsData struct {
 	Deliveries []DeliveryMetric `json:"deliveries,omitempty"`
 }
 
-// SemanticSummary agrega a telemetria das avaliações semânticas (System One / Jev).
+// SemanticSummary aggregates telemetry for semantic evaluations (System One / Jev).
 type SemanticSummary struct {
 	TotalEvaluations  int            `json:"total_evaluations"`
 	ApprovedTotal     int            `json:"approved_total"`
 	RejectedTotal     int            `json:"rejected_total"`
-	ApprovalRate      float64        `json:"approval_rate"`      // Percentual (0.0 a 100.0)
-	AverageConfidence float64        `json:"average_confidence"` // Confiança média (0.0 a 1.0)
+	ApprovalRate      float64        `json:"approval_rate"`      // Percentage (0.0 to 100.0)
+	AverageConfidence float64        `json:"average_confidence"` // Average confidence (0.0 to 1.0)
 	AverageDuration   time.Duration  `json:"average_duration"`
-	ByMode            map[string]int `json:"by_mode"` // Contagem por modo ("noul", "choice", "score")
+	ByMode            map[string]int `json:"by_mode"` // Count by mode ("noul", "choice", "score")
 	ByProvider        map[string]int `json:"by_provider,omitempty"`
 	ByModel           map[string]int `json:"by_model,omitempty"`
 }
 
-// DORAMetrics consolida as quatro métricas-chave DORA.
+// DORAMetrics consolidates the four key DORA metrics.
 type DORAMetrics struct {
-	DeploymentFrequency float64         `json:"deployment_frequency"` // Deploys por dia
+	DeploymentFrequency float64         `json:"deployment_frequency"` // Deployments per day
 	DeploymentsTotal    int             `json:"deployments_total"`
-	LeadTimeForChanges  time.Duration   `json:"lead_time_for_changes"` // Lead time médio
-	ChangeFailureRate   float64         `json:"change_failure_rate"`   // Taxa percentual de falha (0.0 a 100.0)
+	LeadTimeForChanges  time.Duration   `json:"lead_time_for_changes"` // Average lead time
+	ChangeFailureRate   float64         `json:"change_failure_rate"`   // Failure rate percentage (0.0 to 100.0)
 	FailedDeployments   int             `json:"failed_deployments"`
-	TimeToRestore       time.Duration   `json:"time_to_restore"` // MTTR médio
+	TimeToRestore       time.Duration   `json:"time_to_restore"` // Average MTTR
 	RestoresTotal       int             `json:"restores_total"`
 	Semantic            SemanticSummary `json:"semantic"`
 }
 
-// DORAOptions configura parâmetros de janela temporal para cálculo DORA.
+// DORAOptions configures time-window parameters for DORA calculation.
 type DORAOptions struct {
 	Window time.Duration
 	Since  time.Time
 	Until  time.Time
 }
 
-// Aliases para compatibilidade de nomenclatura.
+// Aliases for naming compatibility.
 type (
 	MetricEvent     = Event
 	StageMetric     = StageDuration
@@ -124,12 +124,12 @@ type (
 	DORASummary     = DORAMetrics
 )
 
-// Store encapsula operações de persistência e cálculo de métricas para um workspace.
+// Store encapsulates metrics persistence and calculation operations for a workspace.
 type Store struct {
 	rootDir string
 }
 
-// NewStore cria uma nova instância de Store para rootDir.
+// NewStore creates a new Store instance for rootDir.
 func NewStore(rootDir string) *Store {
 	if rootDir == "" {
 		rootDir = "."
@@ -137,42 +137,42 @@ func NewStore(rootDir string) *Store {
 	return &Store{rootDir: rootDir}
 }
 
-// Load carrega as métricas da Store.
+// Load reads metrics from the Store.
 func (s *Store) Load() (*MetricsData, error) {
 	return Load(s.rootDir)
 }
 
-// Save persiste as métricas na Store.
+// Save persists metrics to the Store.
 func (s *Store) Save(data *MetricsData) error {
 	return Save(s.rootDir, data)
 }
 
-// RecordEvent adiciona um evento na Store.
+// RecordEvent appends an event to the Store.
 func (s *Store) RecordEvent(event Event) error {
 	return RecordEvent(s.rootDir, event)
 }
 
-// RecordStageDuration registra a duração de um estágio na Store.
+// RecordStageDuration records a stage duration in the Store.
 func (s *Store) RecordStageDuration(deliveryID, stage string, duration time.Duration, success ...bool) error {
 	return RecordStageDuration(s.rootDir, deliveryID, stage, duration, success...)
 }
 
-// RecordSemanticEval registra uma avaliação semântica na Store.
+// RecordSemanticEval records a semantic evaluation in the Store.
 func (s *Store) RecordSemanticEval(deliveryID, mode string, duration time.Duration, success bool, confidence float64) error {
 	return RecordSemanticEval(s.rootDir, deliveryID, mode, duration, success, confidence)
 }
 
-// RecordDeliveryClose registra o fechamento de uma delivery na Store.
+// RecordDeliveryClose records the completion of a delivery in the Store.
 func (s *Store) RecordDeliveryClose(deliveryID, taskCode string, openedAt, completedAt time.Time) error {
 	return RecordDeliveryClose(s.rootDir, deliveryID, taskCode, openedAt, completedAt)
 }
 
-// CalculateDORA calcula as métricas DORA sobre os dados da Store.
+// CalculateDORA calculates DORA metrics from the Store data.
 func (s *Store) CalculateDORA(opts ...DORAOptions) (*DORAMetrics, error) {
 	return GetDORA(s.rootDir, opts...)
 }
 
-// ParseMetrics converte bytes JSON na estrutura MetricsData com tolerância fail-safe.
+// ParseMetrics unmarshals JSON bytes into MetricsData with fail-safe tolerance.
 func ParseMetrics(data []byte) (*MetricsData, error) {
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 {
@@ -205,7 +205,7 @@ func ParseMetrics(data []byte) (*MetricsData, error) {
 	return &md, nil
 }
 
-// Load carrega as métricas persistidas em rootDir.
+// Load reads the persisted metrics from rootDir.
 func Load(rootDir string) (*MetricsData, error) {
 	stateDir := filepath.Join(rootDir, DirName)
 	metricsFile := filepath.Join(stateDir, FileName)
@@ -226,7 +226,7 @@ func Load(rootDir string) (*MetricsData, error) {
 	return ParseMetrics(data)
 }
 
-// Save persiste as métricas no arquivo padrão dentro de rootDir.
+// Save persists metrics to the default file inside rootDir.
 func Save(rootDir string, data *MetricsData) error {
 	mu.Lock()
 	defer mu.Unlock()
@@ -252,31 +252,31 @@ func Save(rootDir string, data *MetricsData) error {
 
 	stateDir := filepath.Join(rootDir, DirName)
 	if err := os.MkdirAll(stateDir, 0o755); err != nil {
-		return fmt.Errorf("erro ao criar diretório %s: %w", stateDir, err)
+		return fmt.Errorf("failed to create directory %s: %w", stateDir, err)
 	}
 
 	raw, err := json.MarshalIndent(data, "", "  ")
 	if err != nil {
-		return fmt.Errorf("erro ao serializar métricas: %w", err)
+		return fmt.Errorf("failed to marshal metrics: %w", err)
 	}
 
 	tmpFile := filepath.Join(stateDir, fmt.Sprintf("%s.tmp.%d", FileName, time.Now().UnixNano()))
 	if err := os.WriteFile(tmpFile, raw, 0o644); err != nil {
-		return fmt.Errorf("erro ao escrever arquivo temporário de métricas: %w", err)
+		return fmt.Errorf("failed to write temporary metrics file: %w", err)
 	}
 
 	targetFile := filepath.Join(stateDir, FileName)
 	if err := os.Rename(tmpFile, targetFile); err != nil {
 		_ = os.Remove(tmpFile)
 		if writeErr := os.WriteFile(targetFile, raw, 0o644); writeErr != nil {
-			return fmt.Errorf("erro ao persistir métricas: %w", writeErr)
+			return fmt.Errorf("failed to persist metrics: %w", writeErr)
 		}
 	}
 
 	return nil
 }
 
-// RecordEvent adiciona um evento ao registro de métricas de rootDir.
+// RecordEvent appends an event to the metrics log in rootDir.
 func RecordEvent(rootDir string, event Event) error {
 	data, err := Load(rootDir)
 	if err != nil {
@@ -296,7 +296,7 @@ func RecordEvent(rootDir string, event Event) error {
 	return Save(rootDir, data)
 }
 
-// RecordStageDuration registra a duração de uma etapa em rootDir.
+// RecordStageDuration records the duration of a stage in rootDir.
 func RecordStageDuration(rootDir string, deliveryID, stage string, duration time.Duration, success ...bool) error {
 	succ := true
 	if len(success) > 0 {
@@ -322,12 +322,12 @@ func RecordStageDuration(rootDir string, deliveryID, stage string, duration time
 	return Save(rootDir, data)
 }
 
-// RecordSemanticEval registra um evento de telemetria de avaliação semântica (System One / Jev).
+// RecordSemanticEval records a semantic evaluation telemetry event (System One / Jev).
 func RecordSemanticEval(rootDir, deliveryID, mode string, duration time.Duration, success bool, confidence float64) error {
 	return RecordSemanticEvalWithProvider(rootDir, deliveryID, mode, "", "", duration, success, confidence)
 }
 
-// RecordSemanticEvalWithProvider registra um evento de telemetria de avaliação semântica com provider e model (sem credenciais).
+// RecordSemanticEvalWithProvider records a semantic evaluation telemetry event with provider and model (without credentials).
 func RecordSemanticEvalWithProvider(rootDir, deliveryID, mode, provider, model string, duration time.Duration, success bool, confidence float64) error {
 	meta := map[string]string{
 		"mode":       strings.TrimSpace(mode),
@@ -350,7 +350,7 @@ func RecordSemanticEvalWithProvider(rootDir, deliveryID, mode, provider, model s
 	})
 }
 
-// RecordDeliveryClose registra a conclusão de uma delivery com cálculo de Lead Time e evento de deployment DORA.
+// RecordDeliveryClose records the completion of a delivery along with its Lead Time calculation and a DORA deployment event.
 func RecordDeliveryClose(rootDir, deliveryID, taskCode string, openedAt, completedAt time.Time) error {
 	data, err := Load(rootDir)
 	if err != nil {
@@ -396,7 +396,7 @@ func RecordDeliveryClose(rootDir, deliveryID, taskCode string, openedAt, complet
 	return Save(rootDir, data)
 }
 
-// CalculateDORA calcula as 4 métricas DORA sobre o conjunto de dados fornecido.
+// CalculateDORA calculates the four DORA metrics over the provided dataset.
 func CalculateDORA(data *MetricsData, opts ...DORAOptions) DORAMetrics {
 	byMode := map[string]int{
 		"noul":   0,
@@ -543,7 +543,7 @@ func CalculateDORA(data *MetricsData, opts ...DORAOptions) DORAMetrics {
 		}
 	}
 
-	// 3. Lead Time For Changes (tempo médio das deliveries concluídas com sucesso)
+	// 3. Lead Time For Changes (average duration of successfully completed deliveries)
 	var totalLeadTime time.Duration
 	var leadTimeCount int
 	for _, d := range data.Deliveries {
@@ -731,7 +731,7 @@ func CalculateDORA(data *MetricsData, opts ...DORAOptions) DORAMetrics {
 	}
 }
 
-// CalculateDORAWithOptions carrega os dados de rootDir e calcula as métricas DORA retornando por valor.
+// CalculateDORAWithOptions loads data from rootDir and calculates DORA metrics, returning by value.
 func CalculateDORAWithOptions(rootDir string, opts ...DORAOptions) (DORAMetrics, error) {
 	data, err := Load(rootDir)
 	if err != nil {
@@ -740,7 +740,7 @@ func CalculateDORAWithOptions(rootDir string, opts ...DORAOptions) (DORAMetrics,
 	return CalculateDORA(data, opts...), nil
 }
 
-// GetDORA carrega os dados de rootDir e calcula as métricas DORA.
+// GetDORA loads data from rootDir and calculates DORA metrics.
 func GetDORA(rootDir string, opts ...DORAOptions) (*DORAMetrics, error) {
 	data, err := Load(rootDir)
 	if err != nil {

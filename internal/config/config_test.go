@@ -26,7 +26,7 @@ const validBody = `{
   "security_surface_paths": ["internal/auth/", "go.mod"]
 }`
 
-func TestFindSobeAteAraiz(t *testing.T) {
+func TestFindWalksUpToRoot(t *testing.T) {
 	root := t.TempDir()
 	writeConfig(t, root, validBody)
 	deep := filepath.Join(root, "a", "b", "c")
@@ -40,71 +40,71 @@ func TestFindSobeAteAraiz(t *testing.T) {
 	}
 	want := filepath.Join(root, FileName)
 	if got != want {
-		t.Errorf("Find = %q, quer %q", got, want)
+		t.Errorf("Find = %q, want %q", got, want)
 	}
 }
 
-func TestFindSemConfig(t *testing.T) {
-	// t.TempDir() fica sob /tmp; se existir um .pipeline-ai.json acima, o teste
-	// perde o sentido. Checamos o tipo de erro, não a ausência absoluta.
+func TestFindNoConfig(t *testing.T) {
+	// t.TempDir() lives under /tmp; if a .pipeline-ai.json exists above it,
+	// this test is inconclusive. We check the error type rather than absolute absence.
 	dir := t.TempDir()
 	if _, err := Find(dir); err == nil {
-		t.Skip("existe um " + FileName + " acima de " + dir + "; nada a testar")
+		t.Skip("a " + FileName + " exists above " + dir + "; nothing to test")
 	} else if err != ErrNotFound {
-		t.Errorf("erro = %v, quer ErrNotFound", err)
+		t.Errorf("err = %v, want ErrNotFound", err)
 	}
 }
 
-func TestLoadValidacao(t *testing.T) {
+func TestLoadValidation(t *testing.T) {
 	tests := []struct {
 		name    string
 		body    string
 		wantErr bool
 	}{
 		{
-			name: "config válida",
+			name: "valid config",
 			body: validBody,
 		},
 		{
-			name: "config válida cli",
+			name: "valid cli config",
 			body: `{"version":1,"project_type":"cli","protected_paths":["internal/","cmd/"]}`,
 		},
 		{
-			name: "enabled_modules válidos",
+			name: "valid enabled_modules",
 			body: `{"version":1,"project_type":"api","protected_paths":["internal/"],"enabled_modules":["data-model","release-ops"]}`,
 		},
 		{
-			name:    "enabled_modules com módulo inválido",
-			body:    `{"version":1,"project_type":"api","protected_paths":["internal/"],"enabled_modules":["modulo-inexistente"]}`,
+			name:    "enabled_modules with invalid module",
+			body:    `{"version":1,"project_type":"api","protected_paths":["internal/"],"enabled_modules":["nonexistent-module"]}`,
 			wantErr: true,
 		},
 		{
-			name:    "enabled_modules com item vazio",
+			name:    "enabled_modules with empty item",
 			body:    `{"version":1,"project_type":"api","protected_paths":["internal/"],"enabled_modules":[""]}`,
 			wantErr: true,
 		},
 		{
-			name:    "project_type ausente",
+			name:    "missing project_type",
 			body:    `{"version":1,"protected_paths":["internal/"]}`,
 			wantErr: true,
 		},
 		{
-			name:    "project_type inválido",
+			name:    "invalid project_type",
 			body:    `{"version":1,"project_type":"mobile","protected_paths":["internal/"]}`,
 			wantErr: true,
 		},
 		{
-			name:    "protected_paths vazio",
+			name:    "empty protected_paths",
 			body:    `{"version":1,"project_type":"api","protected_paths":[]}`,
 			wantErr: true,
 		},
 		{
-			name:    "version futura",
+			name:    "future version",
 			body:    `{"version":99,"project_type":"api","protected_paths":["internal/"]}`,
 			wantErr: true,
 		},
 		{
-			name:    "JSON malformado",
+			name:    "malformed JSON",
 			body:    `{"version":1,`,
 			wantErr: true,
 		},
@@ -116,10 +116,10 @@ func TestLoadValidacao(t *testing.T) {
 			writeConfig(t, dir, tt.body)
 			_, err := Load(dir)
 			if tt.wantErr && err == nil {
-				t.Fatal("esperava erro, obteve nil")
+				t.Fatal("expected error, got nil")
 			}
 			if !tt.wantErr && err != nil {
-				t.Fatalf("erro inesperado: %v", err)
+				t.Fatalf("unexpected error: %v", err)
 			}
 		})
 	}
@@ -156,19 +156,19 @@ func TestIsProtected(t *testing.T) {
 		path string
 		want bool
 	}{
-		{"dentro de internal", filepath.Join(dir, "internal", "auth", "token.go"), true},
-		{"dentro de cmd", filepath.Join(dir, "cmd", "app", "main.go"), true},
-		{"dentro do frontend", filepath.Join(dir, "frontend", "src", "App.tsx"), true},
-		{"fora dos protegidos", filepath.Join(dir, "docs-ai", "nota.md"), false},
-		{"raiz do projeto", filepath.Join(dir, "README.md"), false},
-		{"prefixo parcial não casa", filepath.Join(dir, "internals", "x.go"), false},
-		{"fora da raiz", filepath.Join(filepath.Dir(dir), "outro", "internal", "x.go"), false},
+		{"inside internal", filepath.Join(dir, "internal", "auth", "token.go"), true},
+		{"inside cmd", filepath.Join(dir, "cmd", "app", "main.go"), true},
+		{"inside frontend", filepath.Join(dir, "frontend", "src", "App.tsx"), true},
+		{"outside protected paths", filepath.Join(dir, "docs-ai", "note.md"), false},
+		{"project root", filepath.Join(dir, "README.md"), false},
+		{"partial prefix does not match", filepath.Join(dir, "internals", "x.go"), false},
+		{"outside project root", filepath.Join(filepath.Dir(dir), "other", "internal", "x.go"), false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := c.IsProtected(tt.path); got != tt.want {
-				t.Errorf("IsProtected(%q) = %v, quer %v", tt.path, got, tt.want)
+				t.Errorf("IsProtected(%q) = %v, want %v", tt.path, got, tt.want)
 			}
 		})
 	}
@@ -187,18 +187,18 @@ func TestIsEditorAgent(t *testing.T) {
 		agent string
 		want  bool
 	}{
-		{"agent autorizado", "dev-implementation", true},
-		{"outro autorizado", "test-writer", true},
+		{"authorized agent", "dev-implementation", true},
+		{"another authorized agent", "test-writer", true},
 		{"case-insensitive", "Dev-Implementation", true},
-		{"com espaços", "  test-writer  ", true},
-		{"agent não autorizado", "pm-triage", false},
-		{"sessão principal", "", false},
+		{"with whitespace", "  test-writer  ", true},
+		{"unauthorized agent", "pm-triage", false},
+		{"main session", "", false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := c.IsEditorAgent(tt.agent); got != tt.want {
-				t.Errorf("IsEditorAgent(%q) = %v, quer %v", tt.agent, got, tt.want)
+				t.Errorf("IsEditorAgent(%q) = %v, want %v", tt.agent, got, tt.want)
 			}
 		})
 	}
@@ -217,16 +217,16 @@ func TestIsSecuritySurface(t *testing.T) {
 		path string
 		want bool
 	}{
-		{"diretório de auth", "internal/auth/jwt.go", true},
-		{"arquivo exato go.mod", "go.mod", true},
-		{"fora da superfície", "internal/ui/render.go", false},
-		{"go.sum não listado", "go.sum", false},
+		{"auth directory", "internal/auth/jwt.go", true},
+		{"exact file go.mod", "go.mod", true},
+		{"outside security surface", "internal/ui/render.go", false},
+		{"unlisted go.sum", "go.sum", false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := c.IsSecuritySurface(tt.path); got != tt.want {
-				t.Errorf("IsSecuritySurface(%q) = %v, quer %v", tt.path, got, tt.want)
+				t.Errorf("IsSecuritySurface(%q) = %v, want %v", tt.path, got, tt.want)
 			}
 		})
 	}
@@ -251,25 +251,25 @@ func TestIsModuleEnabled(t *testing.T) {
 		module string
 		want   bool
 	}{
-		{"módulo ativo", "data-model", true},
-		{"outro ativo", "release-ops", true},
+		{"enabled module", "data-model", true},
+		{"another enabled module", "release-ops", true},
 		{"case-insensitive", "Query-Performance", true},
-		{"com espaços", "  data-model  ", true},
-		{"módulo válido mas não ativo", "migration-reviewer", false},
-		{"módulo inexistente", "desconhecido", false},
-		{"string vazia", "", false},
+		{"with whitespace", "  data-model  ", true},
+		{"valid but disabled module", "migration-reviewer", false},
+		{"nonexistent module", "unknown", false},
+		{"empty string", "", false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := c.IsModuleEnabled(tt.module); got != tt.want {
-				t.Errorf("IsModuleEnabled(%q) = %v, quer %v", tt.module, got, tt.want)
+				t.Errorf("IsModuleEnabled(%q) = %v, want %v", tt.module, got, tt.want)
 			}
 		})
 	}
 }
 
-func TestIsModuleEnabledSemModulos(t *testing.T) {
+func TestIsModuleEnabledNoModules(t *testing.T) {
 	dir := t.TempDir()
 	writeConfig(t, dir, validBody)
 	c, err := Load(dir)
@@ -277,7 +277,7 @@ func TestIsModuleEnabledSemModulos(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 	if c.IsModuleEnabled("data-model") {
-		t.Errorf("IsModuleEnabled devolveu true sem enabled_modules configurado")
+		t.Errorf("IsModuleEnabled returned true with no enabled_modules configured")
 	}
 }
 
@@ -325,47 +325,47 @@ func TestIsProtectedSymlinks(t *testing.T) {
 		want bool
 	}{
 		{
-			name: "arquivo existente via symlink de diretório protegido",
+			name: "existing file via symlink to protected directory",
 			path: filepath.Join(root, "link_to_internal", "secret.go"),
 			want: true,
 		},
 		{
-			name: "arquivo novo ou inexistente via symlink de diretório protegido",
+			name: "new or nonexistent file via symlink to protected directory",
 			path: filepath.Join(root, "link_to_internal", "new_file.go"),
 			want: true,
 		},
 		{
-			name: "arquivo em subdiretório aninhado inexistente via symlink de diretório protegido",
+			name: "file in nonexistent nested subdirectory via symlink to protected directory",
 			path: filepath.Join(root, "link_to_internal", "sub", "deep", "new_file.go"),
 			want: true,
 		},
 		{
-			name: "arquivo em subdiretório aninhado inexistente quando root é carregado via symlink",
+			name: "file in nonexistent nested subdirectory when root is loaded via symlink",
 			path: filepath.Join(symlinkRoot, "internal", "auth", "token.go"),
 			want: true,
 		},
 		{
-			name: "arquivo direto existente em internal",
+			name: "direct existing file in internal",
 			path: secretFile,
 			want: true,
 		},
 		{
-			name: "arquivo direto inexistente em internal",
+			name: "direct nonexistent file in internal",
 			path: filepath.Join(internalDir, "new_file_direct.go"),
 			want: true,
 		},
 		{
-			name: "symlink dentro de diretório protegido apontando para fora da raiz",
+			name: "symlink inside protected directory pointing outside root",
 			path: filepath.Join(internalDir, "escape_link", "outside.go"),
 			want: false,
 		},
 		{
-			name: "symlink dentro de diretório protegido com subdiretório inexistente apontando para fora da raiz",
+			name: "symlink inside protected directory with nonexistent subdirectory pointing outside root",
 			path: filepath.Join(internalDir, "escape_link", "sub", "deep", "outside.go"),
 			want: false,
 		},
 		{
-			name: "arquivo fora do escopo protegido",
+			name: "file outside protected scope",
 			path: filepath.Join(root, "README.md"),
 			want: false,
 		},
@@ -374,7 +374,7 @@ func TestIsProtectedSymlinks(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := cfg.IsProtected(tt.path); got != tt.want {
-				t.Errorf("IsProtected(%q) = %v, quer %v", tt.path, got, tt.want)
+				t.Errorf("IsProtected(%q) = %v, want %v", tt.path, got, tt.want)
 			}
 		})
 	}
@@ -389,7 +389,7 @@ func TestIsImmutable(t *testing.T) {
     ".pipeline-ai.json",
     "AGENTS.md",
     "internal/core/",
-    "docs-ai/01-INVARIANTES-GLOBAIS.md"
+    "docs-ai/01-GLOBAL-INVARIANTS.md"
   ]
 }`
 	dir := t.TempDir()
@@ -405,57 +405,57 @@ func TestIsImmutable(t *testing.T) {
 		want bool
 	}{
 		{
-			name: "arquivo exato .pipeline-ai.json",
+			name: "exact file .pipeline-ai.json",
 			path: filepath.Join(dir, ".pipeline-ai.json"),
 			want: true,
 		},
 		{
-			name: "arquivo exato AGENTS.md",
+			name: "exact file AGENTS.md",
 			path: filepath.Join(dir, "AGENTS.md"),
 			want: true,
 		},
 		{
-			name: "arquivo dentro de diretorio imutavel internal/core/",
+			name: "file inside immutable directory internal/core/",
 			path: filepath.Join(dir, "internal", "core", "guard.go"),
 			want: true,
 		},
 		{
-			name: "arquivo em subdiretorio dentro de internal/core/",
+			name: "file in subdirectory inside internal/core/",
 			path: filepath.Join(dir, "internal", "core", "sub", "rule.go"),
 			want: true,
 		},
 		{
-			name: "arquivo exato em docs-ai imutavel",
-			path: filepath.Join(dir, "docs-ai", "01-INVARIANTES-GLOBAIS.md"),
+			name: "exact immutable file in docs-ai",
+			path: filepath.Join(dir, "docs-ai", "01-GLOBAL-INVARIANTS.md"),
 			want: true,
 		},
 		{
-			name: "outro arquivo em docs-ai nao configurado em immutable_paths",
-			path: filepath.Join(dir, "docs-ai", "DECISOES.md"),
+			name: "other file in docs-ai not listed in immutable_paths",
+			path: filepath.Join(dir, "docs-ai", "DECISIONS.md"),
 			want: false,
 		},
 		{
-			name: "arquivo em internal mas fora de internal/core (apenas protegido, nao imutavel)",
+			name: "file in internal outside internal/core (protected only, not immutable)",
 			path: filepath.Join(dir, "internal", "auth", "token.go"),
 			want: false,
 		},
 		{
-			name: "arquivo na raiz nao imutavel",
+			name: "non-immutable file at root",
 			path: filepath.Join(dir, "README.md"),
 			want: false,
 		},
 		{
-			name: "prefixo parcial nao casa com diretorio imutavel",
+			name: "partial prefix does not match immutable directory",
 			path: filepath.Join(dir, "internal", "core_extra", "file.go"),
 			want: false,
 		},
 		{
-			name: "caminho fora da raiz do projeto",
-			path: filepath.Join(filepath.Dir(dir), "outro", "AGENTS.md"),
+			name: "path outside project root",
+			path: filepath.Join(filepath.Dir(dir), "other", "AGENTS.md"),
 			want: false,
 		},
 		{
-			name: "caminho vazio",
+			name: "empty path",
 			path: "",
 			want: false,
 		},
@@ -464,7 +464,7 @@ func TestIsImmutable(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := c.IsImmutable(tt.path); got != tt.want {
-				t.Errorf("IsImmutable(%q) = %v, quer %v", tt.path, got, tt.want)
+				t.Errorf("IsImmutable(%q) = %v, want %v", tt.path, got, tt.want)
 			}
 		})
 	}
@@ -477,7 +477,7 @@ func TestLoadImmutablePaths(t *testing.T) {
 		wantCount int
 	}{
 		{
-			name: "com immutable_paths configurado",
+			name: "with immutable_paths configured",
 			body: `{
 				"version": 1,
 				"project_type": "api",
@@ -487,7 +487,7 @@ func TestLoadImmutablePaths(t *testing.T) {
 			wantCount: 2,
 		},
 		{
-			name: "sem immutable_paths configurado",
+			name: "without immutable_paths configured",
 			body: `{
 				"version": 1,
 				"project_type": "api",
@@ -506,7 +506,7 @@ func TestLoadImmutablePaths(t *testing.T) {
 				t.Fatalf("Load: %v", err)
 			}
 			if len(c.ImmutablePaths) != tt.wantCount {
-				t.Errorf("len(c.ImmutablePaths) = %d, quer %d", len(c.ImmutablePaths), tt.wantCount)
+				t.Errorf("len(c.ImmutablePaths) = %d, want %d", len(c.ImmutablePaths), tt.wantCount)
 			}
 		})
 	}
@@ -522,23 +522,23 @@ func TestLoadFlexibleDeliveryConfig(t *testing.T) {
 		wantIsIndexRequired bool
 	}{
 		{
-			name: "campos flexíveis configurados",
+			name: "flexible fields configured",
 			body: `{
 				"version": 1,
 				"project_type": "api",
 				"protected_paths": ["internal/"],
 				"delivery_id_pattern": "^DEL-[0-9]{3,}$",
 				"task_code_pattern": "^TASK-[0-9]+$",
-				"custom_sections": ["Arquitetura", "Rollback Plan"],
+				"custom_sections": ["Architecture", "Rollback Plan"],
 				"require_index": false
 			}`,
 			wantDeliveryPattern: "^DEL-[0-9]{3,}$",
 			wantTaskPattern:     "^TASK-[0-9]+$",
-			wantCustomSections:  []string{"Arquitetura", "Rollback Plan"},
+			wantCustomSections:  []string{"Architecture", "Rollback Plan"},
 			wantIsIndexRequired: false,
 		},
 		{
-			name: "campos flexíveis omitidos (valores default)",
+			name: "flexible fields omitted (default values)",
 			body: `{
 				"version": 1,
 				"project_type": "desktop",
@@ -561,21 +561,21 @@ func TestLoadFlexibleDeliveryConfig(t *testing.T) {
 			}
 
 			if c.DeliveryIDPattern != tt.wantDeliveryPattern {
-				t.Errorf("DeliveryIDPattern = %q, quer %q", c.DeliveryIDPattern, tt.wantDeliveryPattern)
+				t.Errorf("DeliveryIDPattern = %q, want %q", c.DeliveryIDPattern, tt.wantDeliveryPattern)
 			}
 			if c.TaskCodePattern != tt.wantTaskPattern {
-				t.Errorf("TaskCodePattern = %q, quer %q", c.TaskCodePattern, tt.wantTaskPattern)
+				t.Errorf("TaskCodePattern = %q, want %q", c.TaskCodePattern, tt.wantTaskPattern)
 			}
 			if len(c.CustomSections) != len(tt.wantCustomSections) {
-				t.Fatalf("len(CustomSections) = %d, quer %d", len(c.CustomSections), len(tt.wantCustomSections))
+				t.Fatalf("len(CustomSections) = %d, want %d", len(c.CustomSections), len(tt.wantCustomSections))
 			}
 			for i, s := range tt.wantCustomSections {
 				if c.CustomSections[i] != s {
-					t.Errorf("CustomSections[%d] = %q, quer %q", i, c.CustomSections[i], s)
+					t.Errorf("CustomSections[%d] = %q, want %q", i, c.CustomSections[i], s)
 				}
 			}
 			if got := c.IsIndexRequired(); got != tt.wantIsIndexRequired {
-				t.Errorf("IsIndexRequired() = %v, quer %v", got, tt.wantIsIndexRequired)
+				t.Errorf("IsIndexRequired() = %v, want %v", got, tt.wantIsIndexRequired)
 			}
 		})
 	}
@@ -588,7 +588,7 @@ func TestConfigPatternValidation(t *testing.T) {
 		wantErr bool
 	}{
 		{
-			name: "delivery_id_pattern regex válida",
+			name: "valid delivery_id_pattern regex",
 			body: `{
 				"version": 1,
 				"project_type": "api",
@@ -598,7 +598,7 @@ func TestConfigPatternValidation(t *testing.T) {
 			wantErr: false,
 		},
 		{
-			name: "delivery_id_pattern regex inválida",
+			name: "invalid delivery_id_pattern regex",
 			body: `{
 				"version": 1,
 				"project_type": "api",
@@ -608,7 +608,7 @@ func TestConfigPatternValidation(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name: "task_code_pattern regex válida",
+			name: "valid task_code_pattern regex",
 			body: `{
 				"version": 1,
 				"project_type": "api",
@@ -618,7 +618,7 @@ func TestConfigPatternValidation(t *testing.T) {
 			wantErr: false,
 		},
 		{
-			name: "task_code_pattern regex inválida",
+			name: "invalid task_code_pattern regex",
 			body: `{
 				"version": 1,
 				"project_type": "api",
@@ -635,10 +635,10 @@ func TestConfigPatternValidation(t *testing.T) {
 			writeConfig(t, dir, tt.body)
 			_, err := Load(dir)
 			if tt.wantErr && err == nil {
-				t.Errorf("esperava erro de validação para regex inválida, obteve nil")
+				t.Errorf("expected validation error for invalid regex, got nil")
 			}
 			if !tt.wantErr && err != nil {
-				t.Errorf("erro inesperado: %v", err)
+				t.Errorf("unexpected error: %v", err)
 			}
 		})
 	}
@@ -651,17 +651,17 @@ func TestIsIndexRequired(t *testing.T) {
 		want bool
 	}{
 		{
-			name: "omitido no JSON retorna true",
+			name: "omitted in JSON returns true",
 			body: `{"version": 1, "project_type": "desktop", "protected_paths": ["internal/"]}`,
 			want: true,
 		},
 		{
-			name: "explicitamente true",
+			name: "explicitly true",
 			body: `{"version": 1, "project_type": "desktop", "protected_paths": ["internal/"], "require_index": true}`,
 			want: true,
 		},
 		{
-			name: "explicitamente false",
+			name: "explicitly false",
 			body: `{"version": 1, "project_type": "desktop", "protected_paths": ["internal/"], "require_index": false}`,
 			want: false,
 		},
@@ -676,7 +676,7 @@ func TestIsIndexRequired(t *testing.T) {
 				t.Fatalf("Load: %v", err)
 			}
 			if got := c.IsIndexRequired(); got != tt.want {
-				t.Errorf("IsIndexRequired() = %v, quer %v", got, tt.want)
+				t.Errorf("IsIndexRequired() = %v, want %v", got, tt.want)
 			}
 		})
 	}
@@ -690,49 +690,49 @@ func TestValidateDeliveryID(t *testing.T) {
 		wantErr    bool
 	}{
 		{
-			name:       "default pattern caso válido",
+			name:       "default pattern valid case",
 			pattern:    "",
 			deliveryID: "DEL-001",
 			wantErr:    false,
 		},
 		{
-			name:       "default pattern caso válido de 4 digitos",
+			name:       "default pattern valid 4-digit case",
 			pattern:    "",
 			deliveryID: "DEL-1234",
 			wantErr:    false,
 		},
 		{
-			name:       "default pattern com prefixo errado",
+			name:       "default pattern wrong prefix",
 			pattern:    "",
 			deliveryID: "REL-001",
 			wantErr:    true,
 		},
 		{
-			name:       "default pattern vazio",
+			name:       "default pattern empty",
 			pattern:    "",
 			deliveryID: "",
 			wantErr:    true,
 		},
 		{
-			name:       "default pattern minúsculas",
+			name:       "default pattern lowercase",
 			pattern:    "",
 			deliveryID: "del-001",
 			wantErr:    true,
 		},
 		{
-			name:       "custom pattern válido",
+			name:       "custom pattern valid",
 			pattern:    "^REL-[0-9]{4}$",
 			deliveryID: "REL-2026",
 			wantErr:    false,
 		},
 		{
-			name:       "custom pattern não casa com DEL padrão",
+			name:       "custom pattern does not match default DEL",
 			pattern:    "^REL-[0-9]{4}$",
 			deliveryID: "DEL-001",
 			wantErr:    true,
 		},
 		{
-			name:       "custom pattern tamanho incompatível",
+			name:       "custom pattern length mismatch",
 			pattern:    "^REL-[0-9]{4}$",
 			deliveryID: "REL-12",
 			wantErr:    true,
@@ -746,10 +746,10 @@ func TestValidateDeliveryID(t *testing.T) {
 			}
 			err := cfg.ValidateDeliveryID(tt.deliveryID)
 			if tt.wantErr && err == nil {
-				t.Errorf("ValidateDeliveryID(%q) com pattern %q esperava erro, obteve nil", tt.deliveryID, tt.pattern)
+				t.Errorf("ValidateDeliveryID(%q) with pattern %q expected error, got nil", tt.deliveryID, tt.pattern)
 			}
 			if !tt.wantErr && err != nil {
-				t.Errorf("ValidateDeliveryID(%q) com pattern %q erro inesperado: %v", tt.deliveryID, tt.pattern, err)
+				t.Errorf("ValidateDeliveryID(%q) with pattern %q unexpected error: %v", tt.deliveryID, tt.pattern, err)
 			}
 		})
 	}
@@ -763,37 +763,37 @@ func TestValidateTaskCode(t *testing.T) {
 		wantErr  bool
 	}{
 		{
-			name:     "default pattern caso válido",
+			name:     "default pattern valid case",
 			pattern:  "",
 			taskCode: "TASK-42",
 			wantErr:  false,
 		},
 		{
-			name:     "default pattern caso válido 3 dígitos",
+			name:     "default pattern valid 3-digit case",
 			pattern:  "",
 			taskCode: "TASK-001",
 			wantErr:  false,
 		},
 		{
-			name:     "default pattern vazio",
+			name:     "default pattern empty",
 			pattern:  "",
 			taskCode: "",
 			wantErr:  true,
 		},
 		{
-			name:     "default pattern com formato desconhecido",
+			name:     "default pattern unknown format",
 			pattern:  "",
 			taskCode: "INVALID",
 			wantErr:  true,
 		},
 		{
-			name:     "custom pattern válido Jira",
+			name:     "custom pattern valid Jira",
 			pattern:  "^PROJ-[0-9]+$",
 			taskCode: "PROJ-1234",
 			wantErr:  false,
 		},
 		{
-			name:     "custom pattern inválido contra TASK",
+			name:     "custom pattern rejects TASK",
 			pattern:  "^PROJ-[0-9]+$",
 			taskCode: "TASK-42",
 			wantErr:  true,
@@ -807,10 +807,10 @@ func TestValidateTaskCode(t *testing.T) {
 			}
 			err := cfg.ValidateTaskCode(tt.taskCode)
 			if tt.wantErr && err == nil {
-				t.Errorf("ValidateTaskCode(%q) com pattern %q esperava erro, obteve nil", tt.taskCode, tt.pattern)
+				t.Errorf("ValidateTaskCode(%q) with pattern %q expected error, got nil", tt.taskCode, tt.pattern)
 			}
 			if !tt.wantErr && err != nil {
-				t.Errorf("ValidateTaskCode(%q) com pattern %q erro inesperado: %v", tt.taskCode, tt.pattern, err)
+				t.Errorf("ValidateTaskCode(%q) with pattern %q unexpected error: %v", tt.taskCode, tt.pattern, err)
 			}
 		})
 	}
@@ -828,7 +828,7 @@ func FuzzValidateDeliveryID(f *testing.F) {
 
 	cfg := &Config{}
 	f.Fuzz(func(t *testing.T, s string) {
-		// Não deve dar panic com nenhuma string arbitrária
+		// Must not panic on any arbitrary string.
 		_ = cfg.ValidateDeliveryID(s)
 	})
 }
@@ -840,17 +840,17 @@ func TestConfig_RequireRollback(t *testing.T) {
 		wantRequired bool
 	}{
 		{
-			name:         "omitido assume default false",
+			name:         "omitted defaults to false",
 			body:         `{"version": 1, "project_type": "desktop", "protected_paths": ["internal/"]}`,
 			wantRequired: false,
 		},
 		{
-			name:         "explicitamente false",
+			name:         "explicitly false",
 			body:         `{"version": 1, "project_type": "desktop", "protected_paths": ["internal/"], "require_rollback": false}`,
 			wantRequired: false,
 		},
 		{
-			name:         "explicitamente true",
+			name:         "explicitly true",
 			body:         `{"version": 1, "project_type": "desktop", "protected_paths": ["internal/"], "require_rollback": true}`,
 			wantRequired: true,
 		},
@@ -863,11 +863,11 @@ func TestConfig_RequireRollback(t *testing.T) {
 
 			cfg, err := Load(dir)
 			if err != nil {
-				t.Fatalf("Load falhou: %v", err)
+				t.Fatalf("Load failed: %v", err)
 			}
 
 			if got := cfg.IsRollbackRequired(); got != tt.wantRequired {
-				t.Errorf("cfg.IsRollbackRequired() = %v, quer %v", got, tt.wantRequired)
+				t.Errorf("cfg.IsRollbackRequired() = %v, want %v", got, tt.wantRequired)
 			}
 		})
 	}
@@ -875,7 +875,7 @@ func TestConfig_RequireRollback(t *testing.T) {
 	t.Run("nil receiver safe", func(t *testing.T) {
 		var nilCfg *Config
 		if nilCfg.IsRollbackRequired() != false {
-			t.Errorf("nilCfg.IsRollbackRequired() deveria retornar false")
+			t.Errorf("nilCfg.IsRollbackRequired() should return false")
 		}
 	})
 }
@@ -893,51 +893,51 @@ func TestConfig_ModuleManagement(t *testing.T) {
 
 		cfg, err := Load(dir)
 		if err != nil {
-			t.Fatalf("Load falhou: %v", err)
+			t.Fatalf("Load failed: %v", err)
 		}
 
-		// 1. Ativa módulo válido
+		// 1. Enable a valid module.
 		if err := cfg.EnableModule("data-model"); err != nil {
-			t.Fatalf("EnableModule(\"data-model\") retornou erro: %v", err)
+			t.Fatalf("EnableModule(\"data-model\") returned error: %v", err)
 		}
 		if !cfg.IsModuleEnabled("data-model") {
-			t.Errorf("módulo data-model deveria estar habilitado")
+			t.Errorf("module data-model should be enabled")
 		}
 
-		// 2. Idempotência: ativar novamente não duplica
+		// 2. Idempotency: enabling again does not duplicate.
 		countBefore := len(cfg.EnabledModules)
 		if err := cfg.EnableModule("data-model"); err != nil {
-			t.Fatalf("EnableModule repetido falhou: %v", err)
+			t.Fatalf("repeated EnableModule failed: %v", err)
 		}
 		if len(cfg.EnabledModules) != countBefore {
-			t.Errorf("EnableModule duplicou módulo: len antes=%d, depois=%d", countBefore, len(cfg.EnabledModules))
+			t.Errorf("EnableModule duplicated module: len before=%d, after=%d", countBefore, len(cfg.EnabledModules))
 		}
 
-		// 3. Normalização case-insensitive e trim
+		// 3. Case-insensitive normalization and trimming.
 		if err := cfg.EnableModule("  agent-auditor  "); err != nil {
-			t.Fatalf("EnableModule com espaços falhou: %v", err)
+			t.Fatalf("EnableModule with spaces failed: %v", err)
 		}
 		if !cfg.IsModuleEnabled("agent-auditor") {
-			t.Errorf("módulo agent-auditor deveria estar habilitado")
+			t.Errorf("module agent-auditor should be enabled")
 		}
 
-		// 4. Erro ao tentar ativar módulo inexistente/inválido
+		// 4. Error when enabling an invalid/nonexistent module.
 		invalidCases := []string{
-			"modulo-desconhecido",
+			"unknown-module",
 			"",
 			"   ",
 			"../escape",
 		}
 		for _, inv := range invalidCases {
 			if err := cfg.EnableModule(inv); err == nil {
-				t.Errorf("EnableModule(%q) esperava erro, retornou nil", inv)
+				t.Errorf("EnableModule(%q) expected error, got nil", inv)
 			}
 		}
 
-		// 5. Nil receiver safe
+		// 5. Nil receiver safe.
 		var nilCfg *Config
 		if err := nilCfg.EnableModule("data-model"); err == nil {
-			t.Errorf("nilCfg.EnableModule esperava erro, retornou nil")
+			t.Errorf("nilCfg.EnableModule expected error, got nil")
 		}
 	})
 
@@ -953,37 +953,37 @@ func TestConfig_ModuleManagement(t *testing.T) {
 
 		cfg, err := Load(dir)
 		if err != nil {
-			t.Fatalf("Load falhou: %v", err)
+			t.Fatalf("Load failed: %v", err)
 		}
 
-		// 1. Desativa módulo existente
+		// 1. Disable an enabled module.
 		if err := cfg.DisableModule("release-ops"); err != nil {
-			t.Fatalf("DisableModule(\"release-ops\") retornou erro: %v", err)
+			t.Fatalf("DisableModule(\"release-ops\") returned error: %v", err)
 		}
 		if cfg.IsModuleEnabled("release-ops") {
-			t.Errorf("módulo release-ops deveria estar desabilitado")
+			t.Errorf("module release-ops should be disabled")
 		}
 
-		// 2. Idempotência: desativar módulo já inativo não falha
+		// 2. Idempotency: disabling an already disabled module does not fail.
 		if err := cfg.DisableModule("release-ops"); err != nil {
-			t.Errorf("DisableModule repetido retornou erro: %v", err)
+			t.Errorf("repeated DisableModule returned error: %v", err)
 		}
 		if err := cfg.DisableModule("query-performance"); err != nil {
-			t.Errorf("DisableModule em módulo nunca ativado retornou erro: %v", err)
+			t.Errorf("DisableModule on never-enabled module returned error: %v", err)
 		}
 
-		// 3. Case-insensibilidade ao desativar
+		// 3. Case-insensitivity when disabling.
 		if err := cfg.DisableModule("DATA-MODEL"); err != nil {
-			t.Errorf("DisableModule case-insensitive retornou erro: %v", err)
+			t.Errorf("case-insensitive DisableModule returned error: %v", err)
 		}
 		if cfg.IsModuleEnabled("data-model") {
-			t.Errorf("módulo data-model ainda está ativo")
+			t.Errorf("module data-model is still enabled")
 		}
 
-		// 4. Nil receiver safe
+		// 4. Nil receiver safe.
 		var nilCfg *Config
 		if err := nilCfg.DisableModule("data-model"); err == nil {
-			t.Errorf("nilCfg.DisableModule esperava erro, retornou nil")
+			t.Errorf("nilCfg.DisableModule expected error, got nil")
 		}
 	})
 
@@ -1000,46 +1000,46 @@ func TestConfig_ModuleManagement(t *testing.T) {
 
 		cfg, err := Load(dir)
 		if err != nil {
-			t.Fatalf("Load falhou: %v", err)
+			t.Fatalf("Load failed: %v", err)
 		}
 
-		// Habilita novo módulo e salva
+		// Enable a new module and save.
 		if err := cfg.EnableModule("context-loader"); err != nil {
-			t.Fatalf("EnableModule falhou: %v", err)
+			t.Fatalf("EnableModule failed: %v", err)
 		}
 
 		if err := cfg.Save(); err != nil {
-			t.Fatalf("Save falhou: %v", err)
+			t.Fatalf("Save failed: %v", err)
 		}
 
-		// Recarrega do disco e valida persistência
+		// Reload from disk and verify persistence.
 		reloaded, err := Load(dir)
 		if err != nil {
-			t.Fatalf("Load após Save falhou: %v", err)
+			t.Fatalf("Load after Save failed: %v", err)
 		}
 
 		if !reloaded.IsModuleEnabled("context-loader") {
-			t.Errorf("módulo context-loader não persistido após Save")
+			t.Errorf("module context-loader was not persisted after Save")
 		}
 		if !reloaded.IsModuleEnabled("release-ops") {
-			t.Errorf("módulo release-ops perdido após Save")
+			t.Errorf("module release-ops was lost after Save")
 		}
 		if reloaded.ProjectType != "desktop" {
-			t.Errorf("project_type corrompido: %q", reloaded.ProjectType)
+			t.Errorf("project_type corrupted: %q", reloaded.ProjectType)
 		}
 		if len(reloaded.ProtectedPaths) != 2 {
-			t.Errorf("protected_paths corrompido: %v", reloaded.ProtectedPaths)
+			t.Errorf("protected_paths corrupted: %v", reloaded.ProtectedPaths)
 		}
 
-		// Nil receiver e root vazio
+		// Nil receiver and empty root.
 		var nilCfg *Config
 		if err := nilCfg.Save(); err == nil {
-			t.Errorf("nilCfg.Save esperava erro, obteve nil")
+			t.Errorf("nilCfg.Save expected error, got nil")
 		}
 
 		emptyRootCfg := &Config{}
 		if err := emptyRootCfg.Save(); err == nil {
-			t.Errorf("Save com root vazio esperava erro, obteve nil")
+			t.Errorf("Save with empty root expected error, got nil")
 		}
 	})
 }
@@ -1066,14 +1066,14 @@ func FuzzModuleManagement(f *testing.F) {
 	}
 
 	f.Fuzz(func(t *testing.T, mod string) {
-		// Enable e Disable não devem entrar em panic com nenhuma entrada
+		// Enable and Disable must not panic on any input.
 		_ = cfg.EnableModule(mod)
 		_ = cfg.DisableModule(mod)
 	})
 }
 
 func TestModelRoutingAndResolveSkillModel(t *testing.T) {
-	t.Run("DefaultModelRouting retorna matriz de tiers esperada", func(t *testing.T) {
+	t.Run("DefaultModelRouting returns expected tier matrix", func(t *testing.T) {
 		got := DefaultModelRouting()
 		expected := map[string]string{
 			"docs-update":             "gemini-4-hydrogen-low",
@@ -1086,33 +1086,33 @@ func TestModelRoutingAndResolveSkillModel(t *testing.T) {
 		}
 		for skill, wantModel := range expected {
 			if got[skill] != wantModel {
-				t.Errorf("DefaultModelRouting[%q] = %q, quer %q", skill, got[skill], wantModel)
+				t.Errorf("DefaultModelRouting[%q] = %q, want %q", skill, got[skill], wantModel)
 			}
 		}
 	})
 
-	t.Run("ResolveSkillModel com config nil ou sem ModelRouting", func(t *testing.T) {
+	t.Run("ResolveSkillModel with nil config or without ModelRouting", func(t *testing.T) {
 		var nilCfg *Config
 		if got := nilCfg.ResolveSkillModel("docs-update"); got != "gemini-4-hydrogen-low" {
-			t.Errorf("nilCfg.ResolveSkillModel(docs-update) = %q, quer %q", got, "gemini-4-hydrogen-low")
+			t.Errorf("nilCfg.ResolveSkillModel(docs-update) = %q, want %q", got, "gemini-4-hydrogen-low")
 		}
 		if got := nilCfg.ResolveSkillModel("architecture-guardrails"); got != "gemini-4-hydrogen-high" {
-			t.Errorf("nilCfg.ResolveSkillModel(architecture-guardrails) = %q, quer %q", got, "gemini-4-hydrogen-high")
+			t.Errorf("nilCfg.ResolveSkillModel(architecture-guardrails) = %q, want %q", got, "gemini-4-hydrogen-high")
 		}
-		if got := nilCfg.ResolveSkillModel("skill-desconhecida"); got != "gemini-4-hydrogen-medium" {
-			t.Errorf("nilCfg.ResolveSkillModel(skill-desconhecida) = %q, quer %q (fallback padrão)", got, "gemini-4-hydrogen-medium")
+		if got := nilCfg.ResolveSkillModel("unknown-skill"); got != "gemini-4-hydrogen-medium" {
+			t.Errorf("nilCfg.ResolveSkillModel(unknown-skill) = %q, want %q (default fallback)", got, "gemini-4-hydrogen-medium")
 		}
 
 		emptyCfg := &Config{}
 		if got := emptyCfg.ResolveSkillModel("pm-triage"); got != "gemini-4-hydrogen-medium" {
-			t.Errorf("emptyCfg.ResolveSkillModel(pm-triage) = %q, quer %q", got, "gemini-4-hydrogen-medium")
+			t.Errorf("emptyCfg.ResolveSkillModel(pm-triage) = %q, want %q", got, "gemini-4-hydrogen-medium")
 		}
-		if got := emptyCfg.ResolveSkillModel("desconhecida"); got != "gemini-4-hydrogen-medium" {
-			t.Errorf("emptyCfg.ResolveSkillModel(desconhecida) = %q, quer %q", got, "gemini-4-hydrogen-medium")
+		if got := emptyCfg.ResolveSkillModel("unknown"); got != "gemini-4-hydrogen-medium" {
+			t.Errorf("emptyCfg.ResolveSkillModel(unknown) = %q, want %q", got, "gemini-4-hydrogen-medium")
 		}
 	})
 
-	t.Run("ResolveSkillModel com sobrescrita via .pipeline-ai.json", func(t *testing.T) {
+	t.Run("ResolveSkillModel with override via .pipeline-ai.json", func(t *testing.T) {
 		dir := t.TempDir()
 		body := `{
 			"version": 1,
@@ -1125,31 +1125,31 @@ func TestModelRoutingAndResolveSkillModel(t *testing.T) {
 		writeConfig(t, dir, body)
 		cfg, err := Load(dir)
 		if err != nil {
-			t.Fatalf("Load falhou: %v", err)
+			t.Fatalf("Load failed: %v", err)
 		}
 
 		if got := cfg.ResolveSkillModel("code-reviewer"); got != "gemini-4-hydrogen-xhigh" {
-			t.Errorf("cfg.ResolveSkillModel(code-reviewer) = %q, quer %q (sobrescrito)", got, "gemini-4-hydrogen-xhigh")
+			t.Errorf("cfg.ResolveSkillModel(code-reviewer) = %q, want %q (overridden)", got, "gemini-4-hydrogen-xhigh")
 		}
-		// Os demais devem permanecer os defaults da matriz
+		// Remaining skills must keep the default matrix values.
 		if got := cfg.ResolveSkillModel("docs-update"); got != "gemini-4-hydrogen-low" {
-			t.Errorf("cfg.ResolveSkillModel(docs-update) = %q, quer %q", got, "gemini-4-hydrogen-low")
+			t.Errorf("cfg.ResolveSkillModel(docs-update) = %q, want %q", got, "gemini-4-hydrogen-low")
 		}
 		if got := cfg.ResolveSkillModel("security-review"); got != "gemini-4-hydrogen-high" {
-			t.Errorf("cfg.ResolveSkillModel(security-review) = %q, quer %q", got, "gemini-4-hydrogen-high")
+			t.Errorf("cfg.ResolveSkillModel(security-review) = %q, want %q", got, "gemini-4-hydrogen-high")
 		}
-		if got := cfg.ResolveSkillModel("skill-inexistente"); got != "gemini-4-hydrogen-medium" {
-			t.Errorf("cfg.ResolveSkillModel(skill-inexistente) = %q, quer %q", got, "gemini-4-hydrogen-medium")
+		if got := cfg.ResolveSkillModel("nonexistent-skill"); got != "gemini-4-hydrogen-medium" {
+			t.Errorf("cfg.ResolveSkillModel(nonexistent-skill) = %q, want %q", got, "gemini-4-hydrogen-medium")
 		}
 	})
 
-	t.Run("Load rejeita model_routing com chave ou valor vazio", func(t *testing.T) {
+	t.Run("Load rejects model_routing with empty key or value", func(t *testing.T) {
 		tests := []struct {
 			name string
 			body string
 		}{
 			{
-				name: "chave vazia",
+				name: "empty key",
 				body: `{
 					"version": 1,
 					"project_type": "desktop",
@@ -1160,7 +1160,7 @@ func TestModelRoutingAndResolveSkillModel(t *testing.T) {
 				}`,
 			},
 			{
-				name: "chave apenas espaços",
+				name: "whitespace-only key",
 				body: `{
 					"version": 1,
 					"project_type": "desktop",
@@ -1171,7 +1171,7 @@ func TestModelRoutingAndResolveSkillModel(t *testing.T) {
 				}`,
 			},
 			{
-				name: "valor vazio",
+				name: "empty value",
 				body: `{
 					"version": 1,
 					"project_type": "desktop",
@@ -1182,7 +1182,7 @@ func TestModelRoutingAndResolveSkillModel(t *testing.T) {
 				}`,
 			},
 			{
-				name: "valor apenas espaços",
+				name: "whitespace-only value",
 				body: `{
 					"version": 1,
 					"project_type": "desktop",
@@ -1200,7 +1200,7 @@ func TestModelRoutingAndResolveSkillModel(t *testing.T) {
 				writeConfig(t, dir, tt.body)
 				_, err := Load(dir)
 				if err == nil {
-					t.Errorf("Load deveria rejeitar %s, mas retornou sucesso", tt.name)
+					t.Errorf("Load should reject %s, but succeeded", tt.name)
 				}
 			})
 		}
@@ -1214,7 +1214,7 @@ func TestModelRoutingForProfile(t *testing.T) {
 		want    map[string]string
 	}{
 		{
-			name:    "profile vazio usa hydrogen (default retrocompatível)",
+			name:    "empty profile uses hydrogen (backward-compatible default)",
 			profile: "",
 			want: map[string]string{
 				"docs-update":        "gemini-4-hydrogen-low",
@@ -1224,7 +1224,7 @@ func TestModelRoutingForProfile(t *testing.T) {
 			},
 		},
 		{
-			name:    "profile hydrogen",
+			name:    "hydrogen profile",
 			profile: "hydrogen",
 			want: map[string]string{
 				"docs-update":        "gemini-4-hydrogen-low",
@@ -1234,7 +1234,7 @@ func TestModelRoutingForProfile(t *testing.T) {
 			},
 		},
 		{
-			name:    "profile neon",
+			name:    "neon profile",
 			profile: "neon",
 			want: map[string]string{
 				"docs-update":        "gemini-4-hydrogen-low",
@@ -1244,7 +1244,7 @@ func TestModelRoutingForProfile(t *testing.T) {
 			},
 		},
 		{
-			name:    "profile carbon",
+			name:    "carbon profile",
 			profile: "carbon",
 			want: map[string]string{
 				"docs-update":        "gemini-4-hydrogen-low",
@@ -1259,7 +1259,7 @@ func TestModelRoutingForProfile(t *testing.T) {
 			got := ModelRoutingForProfile(tt.profile)
 			for skill, wantModel := range tt.want {
 				if got[skill] != wantModel {
-					t.Errorf("ModelRoutingForProfile(%q)[%q] = %q, quer %q", tt.profile, skill, got[skill], wantModel)
+					t.Errorf("ModelRoutingForProfile(%q)[%q] = %q, want %q", tt.profile, skill, got[skill], wantModel)
 				}
 			}
 		})
@@ -1274,25 +1274,25 @@ func TestResolveSkillModelWithProfileAndOverride(t *testing.T) {
 		want  string
 	}{
 		{
-			name:  "neon resolve dev-implementation",
+			name:  "neon resolves dev-implementation",
 			cfg:   &Config{RoutingProfile: "neon"},
 			skill: "dev-implementation",
 			want:  "gemini-4-neon",
 		},
 		{
-			name:  "neon resolve security-review",
+			name:  "neon resolves security-review",
 			cfg:   &Config{RoutingProfile: "neon"},
 			skill: "security-review",
 			want:  "gemini-4-neon-high",
 		},
 		{
-			name:  "neon fallback para skill desconhecida",
+			name:  "neon fallback for unknown skill",
 			cfg:   &Config{RoutingProfile: "neon"},
-			skill: "skill-desconhecida",
+			skill: "unknown-skill",
 			want:  "gemini-4-neon",
 		},
 		{
-			name: "override explícito em ModelRouting tem precedência sobre RoutingProfile",
+			name: "explicit override in ModelRouting takes precedence over RoutingProfile",
 			cfg: &Config{
 				RoutingProfile: "neon",
 				ModelRouting: map[string]string{
@@ -1303,7 +1303,7 @@ func TestResolveSkillModelWithProfileAndOverride(t *testing.T) {
 			want:  "gemini-4-carbon",
 		},
 		{
-			name: "skill sem override segue RoutingProfile mesmo quando ModelRouting tem outras chaves",
+			name: "non-overridden skill follows RoutingProfile even when ModelRouting has other keys",
 			cfg: &Config{
 				RoutingProfile: "neon",
 				ModelRouting: map[string]string{
@@ -1318,7 +1318,7 @@ func TestResolveSkillModelWithProfileAndOverride(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := tt.cfg.ResolveSkillModel(tt.skill); got != tt.want {
-				t.Errorf("ResolveSkillModel(%q) = %q, quer %q", tt.skill, got, tt.want)
+				t.Errorf("ResolveSkillModel(%q) = %q, want %q", tt.skill, got, tt.want)
 			}
 		})
 	}

@@ -1,48 +1,49 @@
 ---
 name: docs-update
 description: >-
-  Atualiza a documentação afetada e monta o relatório de delivery para validação.
-  Use após qa-validation ou release-ops, antes de git-delivery.
+  Updates affected documentation and builds the delivery report for validation.
+  Use after qa-validation or release-ops, before git-delivery.
 ---
 
 # Docs Update
 
-## Missão
+## Mission
 
-Deixar a documentação coerente com o que mudou e montar o relatório de delivery que o `pipeline-validate` vai checar antes da conclusão da tarefa.
+Keep documentation consistent with what changed and build the delivery report that `pipeline-validate` will verify before the task is completed.
 
-## Entrada
+## Input
 
-Todos os handoffs da delivery.
+All handoffs from the delivery.
 
-## Procedimento
+## Procedure
 
-1. Atualizar apenas a documentação dos módulos que o diff tocou:
-   - `AGENTS.md` (ou `GEMINI.md`): só se a estrutura ou um invariante mudou
-   - `docs-ai/03-MAPA-RAPIDO-MODULOS.md`: se um módulo nasceu, sumiu ou mudou de responsabilidade
-   - docstrings dos símbolos exportados alterados
-2. Montar `docs-ai/deliveries/{DELIVERY_ID}/report.md` a partir do template (`docs-ai/deliveries/_template/report.md`).
-3. Preencher o front matter. `require_security` reflete o sinal real da delivery: se `security-review` rodou, é `true`.
-4. Preencher todas as seções obrigatórias: Contexto, Escopo, Implementação, Testes, Code Review, Final Checklist.
-5. Marcar os itens do Final Checklist **apenas** com a evidência comprovada dos handoffs.
-6. Registrar a delivery em `docs-ai/deliveries/INDEX.md`.
-7. Rodar o validador e colar a saída:
+1. Update only the documentation for modules touched by the diff:
+   - `AGENTS.md` (or `GEMINI.md`): only if the structure or an invariant changed
+   - `docs-ai/03-MODULE-QUICK-MAP.md`: if a module was added, removed, or changed responsibility
+   - `docs/interactive/index.html`: **mandatory** whenever the delivery adds a user/agent-facing feature (suitable for an article/demo) or publishes a new article in `docs-ai/articles/`, updating `LESSONS` and `LESSON_ARTICLES` (see D-46)
+   - docstrings of modified exported symbols
+2. Build `docs-ai/deliveries/{DELIVERY_ID}/report.md` from the template (`docs-ai/deliveries/_template/report.md`).
+3. Fill in the front matter. `require_security` reflects the delivery's actual signal: if `security-review` ran, set it to `true`.
+4. Fill in all mandatory sections: `# Context`, `# Scope`, `# Implementation`, `# Tests`, `# Code Review`, `# Final Checklist` (plus conditional `# Security`, `# Migration`, `# Performance`, `# Rollback Plan` when applicable).
+5. Check off `# Final Checklist` items **only** with verified evidence from the handoffs.
+6. Register the delivery in `docs-ai/deliveries/INDEX.md`.
+7. Run the validator and paste its output:
    ```bash
    go tool pipeline-validate docs-ai/deliveries/{DELIVERY_ID}/report.md
    ```
-8. Reprovado → corrigir o relatório e rodar de novo. Não seguir com reprovação.
+8. If validation fails → fix the report and run again. Do not proceed with a failing validation.
 
-## O que NÃO fazer
+## What NOT to Do
 
-- Não documentar módulo que não foi tocado.
-- Não deixar `TODO`, `TBD`, `pendente` ou `N/A` em campo obrigatório: o validador reprova fatalmente.
-- Não marcar checkbox sem evidência nos handoffs.
-- Não editar arquivos de código de negócio.
+- Do not document modules that were not touched.
+- Do not leave `TODO`, `TBD`, `pending`, or `N/A` in any mandatory field: the validator will reject it.
+- Do not check a checkbox without evidence in the handoffs.
+- Do not edit business logic code files.
 
-## Roteamento
+## Routing
 
 `git-delivery`.
 
-## Saída obrigatória
+## Mandatory Output
 
-O bloco do contrato, com a saída real do `pipeline-validate` em `CONFIRMADO`.
+The handoff contract block, with the real output of `pipeline-validate` in `CONFIRMED`.

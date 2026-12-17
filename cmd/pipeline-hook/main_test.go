@@ -32,7 +32,7 @@ func setupProject(t *testing.T, body string) string {
 func TestRun(t *testing.T) {
 	root := setupProject(t, cfgBody)
 	protected := filepath.Join(root, "internal", "auth", "token.go")
-	livre := filepath.Join(root, "docs-ai", "nota.md")
+	unprotected := filepath.Join(root, "docs-ai", "note.md")
 
 	tests := []struct {
 		name               string
@@ -41,53 +41,53 @@ func TestRun(t *testing.T) {
 		wantStderrContains string
 	}{
 		{
-			name:    "sessão principal em caminho protegido bloqueia",
+			name:    "main session on protected path blocks",
 			payload: `{"tool_name":"Edit","cwd":"` + root + `","tool_input":{"file_path":"` + protected + `"}}`,
 			want:    exitBlock,
 		},
 		{
-			name:    "agent autorizado passa",
+			name:    "authorized agent passes",
 			payload: `{"tool_name":"Edit","agent_type":"dev-implementation","cwd":"` + root + `","tool_input":{"file_path":"` + protected + `"}}`,
 			want:    exitAllow,
 		},
 		{
-			name:    "agent não autorizado bloqueia",
+			name:    "unauthorized agent blocks",
 			payload: `{"tool_name":"Write","agent_type":"pm-triage","cwd":"` + root + `","tool_input":{"file_path":"` + protected + `"}}`,
 			want:    exitBlock,
 		},
 		{
-			name:    "caminho não protegido passa",
-			payload: `{"tool_name":"Edit","cwd":"` + root + `","tool_input":{"file_path":"` + livre + `"}}`,
+			name:    "unprotected path passes",
+			payload: `{"tool_name":"Edit","cwd":"` + root + `","tool_input":{"file_path":"` + unprotected + `"}}`,
 			want:    exitAllow,
 		},
 		{
-			name:    "ferramenta de leitura passa",
+			name:    "read tool passes",
 			payload: `{"tool_name":"Read","cwd":"` + root + `","tool_input":{"file_path":"` + protected + `"}}`,
 			want:    exitAllow,
 		},
 		{
-			name:    "MultiEdit é coberto",
+			name:    "MultiEdit is covered",
 			payload: `{"tool_name":"MultiEdit","cwd":"` + root + `","tool_input":{"file_path":"` + protected + `"}}`,
 			want:    exitBlock,
 		},
 		{
-			name:    "payload de edicao sem file_path bloqueia",
+			name:    "edit payload without file_path blocks",
 			payload: `{"tool_name":"Edit","cwd":"` + root + `","tool_input":{}}`,
 			want:    exitBlock,
 		},
 		{
-			name:    "payload de edicao com file_path vazio bloqueia",
+			name:    "edit payload with empty file_path blocks",
 			payload: `{"tool_name":"Edit","cwd":"` + root + `","tool_input":{"file_path":"   "}}`,
 			want:    exitBlock,
 		},
 		{
-			name:               "JSON inválido não trava a sessão",
+			name:               "invalid JSON blocks fail-closed suggesting doctor",
 			payload:            `{"tool_name":`,
 			want:               exitBlock,
 			wantStderrContains: "doctor",
 		},
 		{
-			name:               "stdin vazio bloqueia fail-closed sugerindo doctor",
+			name:               "empty stdin blocks fail-closed suggesting doctor",
 			payload:            "",
 			want:               exitBlock,
 			wantStderrContains: "doctor",
@@ -99,19 +99,19 @@ func TestRun(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			got := run(strings.NewReader(tt.payload), &stdout, &stderr)
 			if got != tt.want {
-				t.Errorf("run = %d, quer %d (stderr: %s)", got, tt.want, stderr.String())
+				t.Errorf("run = %d, want %d (stderr: %s)", got, tt.want, stderr.String())
 			}
 			if tt.wantStderrContains != "" && !strings.Contains(stderr.String(), tt.wantStderrContains) {
-				t.Errorf("stderr não contém %q (stderr: %s)", tt.wantStderrContains, stderr.String())
+				t.Errorf("stderr does not contain %q (stderr: %s)", tt.wantStderrContains, stderr.String())
 			}
 		})
 	}
 }
 
-// TestRegressaoCampoNaRaiz fixa o bug que existia na versão em bash: o caminho
-// vem em tool_input.file_path. Um payload com file_path na raiz não deve
-// bloquear nada, porque não é o formato real do PreToolUse.
-func TestRegressaoCampoNaRaiz(t *testing.T) {
+// TestRootLevelFieldRegression pins the bug that existed in the bash version: the path
+// arrives in tool_input.file_path. A payload with file_path at the root must not
+// block anything because that is not the real PreToolUse format.
+func TestRootLevelFieldRegression(t *testing.T) {
 	root := setupProject(t, cfgBody)
 	protected := filepath.Join(root, "internal", "auth", "token.go")
 
@@ -119,24 +119,24 @@ func TestRegressaoCampoNaRaiz(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if got := run(strings.NewReader(payload), &stdout, &stderr); got != exitAllow {
-		t.Errorf("run = %d, quer %d: campo na raiz não é o formato do PreToolUse", got, exitAllow)
+		t.Errorf("run = %d, want %d: root-level field is not the PreToolUse format", got, exitAllow)
 	}
 }
 
-func TestConfigQuebradaBloqueia(t *testing.T) {
+func TestMalformedConfigBlocks(t *testing.T) {
 	root := setupProject(t, `{"version":1,`)
 	payload := `{"tool_name":"Edit","cwd":"` + root + `","tool_input":{"file_path":"` + filepath.Join(root, "internal", "x.go") + `"}}`
 
 	var stdout, stderr bytes.Buffer
 	if got := run(strings.NewReader(payload), &stdout, &stderr); got != exitBlock {
-		t.Errorf("run = %d, quer %d: config quebrada deve bloquear", got, exitBlock)
+		t.Errorf("run = %d, want %d: malformed config must block", got, exitBlock)
 	}
 	if !strings.Contains(stderr.String(), config.FileName) {
-		t.Errorf("stderr não menciona o arquivo de config: %s", stderr.String())
+		t.Errorf("stderr does not mention config file: %s", stderr.String())
 	}
 }
 
-func TestMensagemDeBloqueioOrienta(t *testing.T) {
+func TestBlockMessageGuidance(t *testing.T) {
 	root := setupProject(t, cfgBody)
 	payload := `{"tool_name":"Edit","cwd":"` + root + `","tool_input":{"file_path":"` + filepath.Join(root, "internal", "x.go") + `"}}`
 
@@ -144,9 +144,9 @@ func TestMensagemDeBloqueioOrienta(t *testing.T) {
 	run(strings.NewReader(payload), &stdout, &stderr)
 	msg := stderr.String()
 
-	for _, want := range []string{"BLOQUEADO", "/triage", "dev-implementation"} {
+	for _, want := range []string{"BLOCKED", "/triage", "dev-implementation"} {
 		if !strings.Contains(msg, want) {
-			t.Errorf("mensagem não contém %q:\n%s", want, msg)
+			t.Errorf("message does not contain %q:\n%s", want, msg)
 		}
 	}
 }
@@ -154,7 +154,7 @@ func TestMensagemDeBloqueioOrienta(t *testing.T) {
 func TestAntigravityProtocol(t *testing.T) {
 	root := setupProject(t, cfgBody)
 	protected := filepath.Join(root, "internal", "auth", "token.go")
-	livre := filepath.Join(root, "docs-ai", "nota.md")
+	unprotected := filepath.Join(root, "docs-ai", "note.md")
 
 	tests := []struct {
 		name         string
@@ -164,17 +164,17 @@ func TestAntigravityProtocol(t *testing.T) {
 		containsText string
 	}{
 		{
-			name: "write_to_file em caminho protegido bloqueia",
+			name: "write_to_file on protected path blocks",
 			payload: `{
 				"toolCall": {"name": "write_to_file", "args": {"TargetFile": "` + protected + `"}},
 				"workspacePaths": ["` + root + `"]
 			}`,
 			wantExit:     exitAllow,
 			wantDecision: "deny",
-			containsText: "BLOQUEADO pelo pipeline-ai",
+			containsText: "BLOCKED by pipeline-ai",
 		},
 		{
-			name: "replace_file_content em caminho protegido bloqueia",
+			name: "replace_file_content on protected path blocks",
 			payload: `{
 				"toolCall": {"name": "replace_file_content", "args": {"TargetFile": "` + protected + `"}},
 				"workspacePaths": ["` + root + `"]
@@ -184,17 +184,17 @@ func TestAntigravityProtocol(t *testing.T) {
 			containsText: "dev-implementation",
 		},
 		{
-			name: "multi_replace_file_content em caminho protegido bloqueia",
+			name: "multi_replace_file_content on protected path blocks",
 			payload: `{
 				"toolCall": {"name": "multi_replace_file_content", "args": {"TargetFile": "` + protected + `"}},
 				"workspacePaths": ["` + root + `"]
 			}`,
 			wantExit:     exitAllow,
 			wantDecision: "deny",
-			containsText: "BLOQUEADO",
+			containsText: "BLOCKED",
 		},
 		{
-			name: "agent autorizado em subagentId passa",
+			name: "authorized agent in subagentId passes",
 			payload: `{
 				"toolCall": {"name": "replace_file_content", "args": {"TargetFile": "` + protected + `"}},
 				"workspacePaths": ["` + root + `"],
@@ -204,16 +204,16 @@ func TestAntigravityProtocol(t *testing.T) {
 			wantDecision: "allow",
 		},
 		{
-			name: "write_to_file em caminho não protegido passa",
+			name: "write_to_file on unprotected path passes",
 			payload: `{
-				"toolCall": {"name": "write_to_file", "args": {"TargetFile": "` + livre + `"}},
+				"toolCall": {"name": "write_to_file", "args": {"TargetFile": "` + unprotected + `"}},
 				"workspacePaths": ["` + root + `"]
 			}`,
 			wantExit:     exitAllow,
 			wantDecision: "allow",
 		},
 		{
-			name: "ferramenta de leitura passa",
+			name: "non-edit tool passes",
 			payload: `{
 				"toolCall": {"name": "run_command", "args": {"CommandLine": "go test ./..."}},
 				"workspacePaths": ["` + root + `"]
@@ -222,7 +222,7 @@ func TestAntigravityProtocol(t *testing.T) {
 			wantDecision: "allow",
 		},
 		{
-			name: "NotebookEdit em caminho protegido com notebook_path e agente não autorizado bloqueia",
+			name: "NotebookEdit on protected path with notebook_path and unauthorized agent blocks",
 			payload: `{
 				"toolCall": {"name": "NotebookEdit", "args": {"notebook_path": "` + filepath.Join(root, "internal", "foo.go") + `"}},
 				"workspacePaths": ["` + root + `"],
@@ -230,20 +230,20 @@ func TestAntigravityProtocol(t *testing.T) {
 			}`,
 			wantExit:     exitAllow,
 			wantDecision: "deny",
-			containsText: "BLOQUEADO",
+			containsText: "BLOCKED",
 		},
 		{
-			name: "NotebookEdit em caminho protegido com notebook_path na sessao principal bloqueia",
+			name: "NotebookEdit on protected path with notebook_path in main session blocks",
 			payload: `{
 				"toolCall": {"name": "NotebookEdit", "args": {"notebook_path": "` + filepath.Join(root, "internal", "foo.go") + `"}},
 				"workspacePaths": ["` + root + `"]
 			}`,
 			wantExit:     exitAllow,
 			wantDecision: "deny",
-			containsText: "BLOQUEADO",
+			containsText: "BLOCKED",
 		},
 		{
-			name: "write_to_file com caminho ausente bloqueia com deny",
+			name: "write_to_file with missing path blocks with deny",
 			payload: `{
 				"toolCall": {"name": "write_to_file", "args": {}},
 				"workspacePaths": ["` + root + `"]
@@ -252,7 +252,7 @@ func TestAntigravityProtocol(t *testing.T) {
 			wantDecision: "deny",
 		},
 		{
-			name: "write_to_file com caminho vazio bloqueia com deny",
+			name: "write_to_file with empty path blocks with deny",
 			payload: `{
 				"toolCall": {"name": "write_to_file", "args": {"TargetFile": "   "}},
 				"workspacePaths": ["` + root + `"]
@@ -261,7 +261,7 @@ func TestAntigravityProtocol(t *testing.T) {
 			wantDecision: "deny",
 		},
 		{
-			name: "Edit com caminho ausente bloqueia com deny",
+			name: "Edit with missing path blocks with deny",
 			payload: `{
 				"toolCall": {"name": "Edit", "args": {}},
 				"workspacePaths": ["` + root + `"]
@@ -270,7 +270,7 @@ func TestAntigravityProtocol(t *testing.T) {
 			wantDecision: "deny",
 		},
 		{
-			name:         "payload Antigravity quebrado contendo toolCall responde com deny",
+			name:         "malformed Antigravity payload containing toolCall replies with deny",
 			payload:      `{"toolCall": {"name": "write_to_file", "args": {`,
 			wantExit:     exitAllow,
 			wantDecision: "deny",
@@ -282,20 +282,20 @@ func TestAntigravityProtocol(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			got := run(strings.NewReader(tt.payload), &stdout, &stderr)
 			if got != tt.wantExit {
-				t.Errorf("exit = %d, quer %d", got, tt.wantExit)
+				t.Errorf("exit = %d, want %d", got, tt.wantExit)
 			}
 			outStr := stdout.String()
 			if !strings.Contains(outStr, `"decision":"`+tt.wantDecision+`"`) {
-				t.Errorf("stdout não tem decision %q: %s", tt.wantDecision, outStr)
+				t.Errorf("stdout does not have decision %q: %s", tt.wantDecision, outStr)
 			}
 			if tt.containsText != "" && !strings.Contains(outStr, tt.containsText) {
-				t.Errorf("stdout não contém %q: %s", tt.containsText, outStr)
+				t.Errorf("stdout does not contain %q: %s", tt.containsText, outStr)
 			}
 		})
 	}
 }
 
-func TestAntigravityConfigQuebrada(t *testing.T) {
+func TestAntigravityMalformedConfig(t *testing.T) {
 	root := setupProject(t, `{"version":1,`)
 	payload := `{
 		"toolCall": {"name": "write_to_file", "args": {"TargetFile": "` + filepath.Join(root, "internal", "x.go") + `"}},
@@ -305,31 +305,31 @@ func TestAntigravityConfigQuebrada(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	got := run(strings.NewReader(payload), &stdout, &stderr)
 	if got != exitAllow {
-		t.Errorf("exit = %d, quer %d", got, exitAllow)
+		t.Errorf("exit = %d, want %d", got, exitAllow)
 	}
 	outStr := stdout.String()
 	if !strings.Contains(outStr, `"decision":"deny"`) {
-		t.Errorf("stdout não tem decision deny: %s", outStr)
+		t.Errorf("stdout does not have decision deny: %s", outStr)
 	}
 	if !strings.Contains(outStr, config.FileName) {
-		t.Errorf("stdout não menciona o config: %s", outStr)
+		t.Errorf("stdout does not mention config file: %s", outStr)
 	}
 }
 
 type errReader struct{}
 
 func (errReader) Read(p []byte) (n int, err error) {
-	return 0, errors.New("read error simulado")
+	return 0, errors.New("simulated read error")
 }
 
-func TestStdinIlegivelBloqueia(t *testing.T) {
+func TestUnreadableStdinBlocks(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	got := run(errReader{}, &stdout, &stderr)
 	if got != exitBlock {
-		t.Errorf("run = %d, quer %d para stdin com erro de leitura", got, exitBlock)
+		t.Errorf("run = %d, want %d for unreadable stdin", got, exitBlock)
 	}
 	if !strings.Contains(stderr.String(), "doctor") {
-		t.Errorf("stderr não sugere doctor: %s", stderr.String())
+		t.Errorf("stderr does not suggest doctor: %s", stderr.String())
 	}
 }
 
@@ -363,7 +363,7 @@ func TestHybridGateActiveDelivery(t *testing.T) {
 		containsText string
 	}{
 		{
-			name: "sessao principal liberada com delivery ativa valida no protocolo CLI",
+			name: "main session allowed with valid active delivery in CLI protocol",
 			setupState: func(t *testing.T, root string) {
 				setActiveDelivery(t, root, "DEL-010", "TASK-010", time.Now().Add(1*time.Hour))
 			},
@@ -371,7 +371,7 @@ func TestHybridGateActiveDelivery(t *testing.T) {
 			wantExit: exitAllow,
 		},
 		{
-			name: "sessao principal liberada com delivery ativa valida no protocolo Antigravity",
+			name: "main session allowed with valid active delivery in Antigravity protocol",
 			setupState: func(t *testing.T, root string) {
 				setActiveDelivery(t, root, "DEL-010", "TASK-010", time.Now().Add(1*time.Hour))
 			},
@@ -383,7 +383,7 @@ func TestHybridGateActiveDelivery(t *testing.T) {
 			wantDecision: "allow",
 		},
 		{
-			name: "sessao principal bloqueada quando delivery ativa esta expirada no protocolo CLI",
+			name: "main session blocked when active delivery is expired in CLI protocol",
 			setupState: func(t *testing.T, root string) {
 				setActiveDelivery(t, root, "DEL-010", "TASK-010", time.Now().Add(-15*time.Minute))
 			},
@@ -392,7 +392,7 @@ func TestHybridGateActiveDelivery(t *testing.T) {
 			containsText: "expir",
 		},
 		{
-			name: "sessao principal bloqueada quando delivery ativa esta expirada no protocolo Antigravity",
+			name: "main session blocked when active delivery is expired in Antigravity protocol",
 			setupState: func(t *testing.T, root string) {
 				setActiveDelivery(t, root, "DEL-010", "TASK-010", time.Now().Add(-15*time.Minute))
 			},
@@ -420,20 +420,20 @@ func TestHybridGateActiveDelivery(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			got := run(strings.NewReader(payload), &stdout, &stderr)
 			if got != tt.wantExit {
-				t.Errorf("exit = %d, quer %d (stderr: %s, stdout: %s)", got, tt.wantExit, stderr.String(), stdout.String())
+				t.Errorf("exit = %d, want %d (stderr: %s, stdout: %s)", got, tt.wantExit, stderr.String(), stdout.String())
 			}
 
 			if tt.wantDecision != "" {
 				outStr := stdout.String()
 				if !strings.Contains(outStr, `"decision":"`+tt.wantDecision+`"`) {
-					t.Errorf("stdout não contém decision %q: %s", tt.wantDecision, outStr)
+					t.Errorf("stdout does not contain decision %q: %s", tt.wantDecision, outStr)
 				}
 			}
 
 			if tt.containsText != "" {
 				combined := stdout.String() + "\n" + stderr.String()
 				if !strings.Contains(strings.ToLower(combined), strings.ToLower(tt.containsText)) {
-					t.Errorf("saída não contém %q (stdout: %s, stderr: %s)", tt.containsText, stdout.String(), stderr.String())
+					t.Errorf("output does not contain %q (stdout: %s, stderr: %s)", tt.containsText, stdout.String(), stderr.String())
 				}
 			}
 		})
@@ -463,34 +463,34 @@ func TestImmutablePathsHookBlocking(t *testing.T) {
 		containsText string
 	}{
 		{
-			name:         "dev-implementation tentando editar .pipeline-ai.json bloqueia sempre",
+			name:         "dev-implementation trying to edit .pipeline-ai.json always blocks",
 			filePath:     ".pipeline-ai.json",
 			agentType:    "dev-implementation",
 			withDelivery: false,
 			wantExit:     exitAllow,
 			wantDecision: "deny",
-			containsText: "imutável",
+			containsText: "immutable",
 		},
 		{
-			name:         "sessao principal com delivery ativa tentando editar AGENTS.md bloqueia sempre",
+			name:         "main session with active delivery trying to edit AGENTS.md always blocks",
 			filePath:     "AGENTS.md",
 			agentType:    "",
 			withDelivery: true,
 			wantExit:     exitAllow,
 			wantDecision: "deny",
-			containsText: "imutável",
+			containsText: "immutable",
 		},
 		{
-			name:         "dev-implementation com delivery ativa tentando editar arquivo em internal/core/ bloqueia sempre",
+			name:         "dev-implementation with active delivery trying to edit file in internal/core/ always blocks",
 			filePath:     filepath.Join("internal", "core", "guard.go"),
 			agentType:    "dev-implementation",
 			withDelivery: true,
 			wantExit:     exitAllow,
 			wantDecision: "deny",
-			containsText: "imutável",
+			containsText: "immutable",
 		},
 		{
-			name:         "dev-implementation tentando editar caminho protegido normal (nao imutavel) passa",
+			name:         "dev-implementation trying to edit regular protected path (non-immutable) passes",
 			filePath:     filepath.Join("internal", "auth", "token.go"),
 			agentType:    "dev-implementation",
 			withDelivery: false,
@@ -517,17 +517,17 @@ func TestImmutablePathsHookBlocking(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			got := run(strings.NewReader(payload), &stdout, &stderr)
 			if got != tt.wantExit {
-				t.Errorf("exit = %d, quer %d (stderr: %s)", got, tt.wantExit, stderr.String())
+				t.Errorf("exit = %d, want %d (stderr: %s)", got, tt.wantExit, stderr.String())
 			}
 
 			outStr := stdout.String()
 			if tt.wantDecision != "" && !strings.Contains(outStr, `"decision":"`+tt.wantDecision+`"`) {
-				t.Errorf("stdout não contém decision %q: %s", tt.wantDecision, outStr)
+				t.Errorf("stdout does not contain decision %q: %s", tt.wantDecision, outStr)
 			}
 			if tt.containsText != "" {
 				combined := strings.ToLower(stdout.String() + "\n" + stderr.String())
-				if !strings.Contains(combined, strings.ToLower(tt.containsText)) && !strings.Contains(combined, "immutable") {
-					t.Errorf("saída não menciona imutabilidade: stdout=%s stderr=%s", stdout.String(), stderr.String())
+				if !strings.Contains(combined, strings.ToLower(tt.containsText)) {
+					t.Errorf("output does not mention immutability: stdout=%s stderr=%s", stdout.String(), stderr.String())
 				}
 			}
 		})

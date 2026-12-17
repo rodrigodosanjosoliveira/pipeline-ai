@@ -13,15 +13,15 @@ import (
 )
 
 const (
-	// DefaultMaxBodyChars é o limite padrão de caracteres por corpo de comentário.
+	// DefaultMaxBodyChars is the default character limit per comment body.
 	DefaultMaxBodyChars = 500
 	defaultCmdTimeout   = 15 * time.Second
 )
 
-// CmdRunner abstrai a execução de comandos externos (ex: gh) para permitir testes offline.
+// CmdRunner abstracts external command execution (e.g., gh) to enable offline testing.
 type CmdRunner func(ctx context.Context, dir string, name string, args ...string) ([]byte, error)
 
-// Options configura a coleta de comentários e checks de um Pull Request.
+// Options configures the collection of comments and checks for a Pull Request.
 type Options struct {
 	Dir          string
 	PRNumber     int
@@ -29,7 +29,7 @@ type Options struct {
 	Runner       CmdRunner
 }
 
-// Comment representa um comentário normalizado e classificado do Pull Request.
+// Comment represents a normalized and classified Pull Request comment.
 type Comment struct {
 	Source   string `json:"source"`
 	Author   string `json:"author"`
@@ -43,7 +43,7 @@ type Comment struct {
 	Body     string `json:"body"`
 }
 
-// Check representa um status check de CI associado ao Pull Request.
+// Check represents a CI status check associated with the Pull Request.
 type Check struct {
 	Name       string `json:"name"`
 	Status     string `json:"status"`
@@ -51,7 +51,7 @@ type Check struct {
 	DetailsURL string `json:"details_url,omitempty"`
 }
 
-// Report consolida metadados, comentários classificados e checks do Pull Request.
+// Report consolidates metadata, classified comments, and checks for a Pull Request.
 type Report struct {
 	PRNumber      int       `json:"pr_number"`
 	Title         string    `json:"title"`
@@ -139,8 +139,8 @@ func defaultCmdRunner(ctx context.Context, dir string, name string, args ...stri
 	return stdout.Bytes(), nil
 }
 
-// ClassifyComment classifica deterministicamente um comentário de PR por categoria,
-// severidade e autoria de bot sem dependências externas.
+// ClassifyComment deterministically classifies a PR comment by category,
+// severity, and bot authorship without external dependencies.
 func ClassifyComment(body, author string) (category, severity string, isBot bool) {
 	lowerAuthor := strings.ToLower(strings.TrimSpace(author))
 	isBot = strings.HasSuffix(lowerAuthor, "[bot]") ||
@@ -157,6 +157,10 @@ func ClassifyComment(body, author string) (category, severity string, isBot bool
 		"sql injection",
 		"xss",
 		"csrf",
+		"ssrf",
+		"rce",
+		"path traversal",
+		"command injection",
 		"secret leak",
 		"secret",
 		"credential",
@@ -168,6 +172,8 @@ func ClassifyComment(body, author string) (category, severity string, isBot bool
 		"auth bypass",
 		"injection",
 		"unsanitized",
+		"hardcoded key",
+		"hardcoded secret",
 	}
 	for _, kw := range securityKeywords {
 		if strings.Contains(lowerBody, kw) {
@@ -177,8 +183,10 @@ func ClassifyComment(body, author string) (category, severity string, isBot bool
 
 	bugKeywords := []string{
 		"nil pointer",
+		"null pointer",
 		"panic",
 		"race condition",
+		"data race",
 		"deadlock",
 		"crash",
 		"test failed",
@@ -186,6 +194,7 @@ func ClassifyComment(body, author string) (category, severity string, isBot bool
 		"fix this",
 		"must fix",
 		"blocker",
+		"blocking",
 		"regression",
 		"memory leak",
 		"overflow",
@@ -205,6 +214,8 @@ func ClassifyComment(body, author string) (category, severity string, isBot bool
 		"formatting",
 		"whitespace",
 		"minor:",
+		"style:",
+		"cosmetic",
 	}
 	for _, kw := range nitpickKeywords {
 		if strings.Contains(lowerBody, kw) {
@@ -215,7 +226,9 @@ func ClassifyComment(body, author string) (category, severity string, isBot bool
 	if strings.Contains(lowerBody, "?") ||
 		strings.HasPrefix(lowerBody, "why ") ||
 		strings.HasPrefix(lowerBody, "how ") ||
+		strings.HasPrefix(lowerBody, "what ") ||
 		strings.Contains(lowerBody, "could you explain") ||
+		strings.Contains(lowerBody, "can you clarify") ||
 		strings.Contains(lowerBody, "question:") {
 		return "question", "question", isBot
 	}
@@ -223,7 +236,8 @@ func ClassifyComment(body, author string) (category, severity string, isBot bool
 	return "suggestion", "suggestion", isBot
 }
 
-// Collect coleta metadados, comentários (issue, review e inline) e checks de um Pull Request via gh CLI.
+// Collect gathers metadata, comments (issue, review, and inline), and status checks
+// for a Pull Request using the gh CLI.
 func Collect(ctx context.Context, opts Options) (*Report, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -247,15 +261,15 @@ func Collect(ctx context.Context, opts Options) (*Report, error) {
 
 	rawView, err := runner(ctx, opts.Dir, "gh", viewArgs...)
 	if err != nil {
-		return nil, fmt.Errorf("pr: falha ao executar gh pr view: %w", err)
+		return nil, fmt.Errorf("pr: failed to execute gh pr view: %w", err)
 	}
 	if len(strings.TrimSpace(string(rawView))) == 0 {
-		return nil, errors.New("pr: saída vazia de gh pr view")
+		return nil, errors.New("pr: empty output from gh pr view")
 	}
 
 	var view ghPRViewPayload
 	if err := json.Unmarshal(rawView, &view); err != nil {
-		return nil, fmt.Errorf("pr: falha ao decodificar JSON de gh pr view: %w", err)
+		return nil, fmt.Errorf("pr: failed to decode gh pr view JSON: %w", err)
 	}
 
 	report := &Report{
@@ -314,7 +328,7 @@ func Collect(ctx context.Context, opts Options) (*Report, error) {
 		appendComment("review", r.Author.Login, r.Body, "", 0, r.State, r.URL)
 	}
 
-	// Coleta fail-safe de comentários inline via gh api
+	// Fail-safe collection of inline review comments via gh api
 	if report.PRNumber > 0 {
 		endpoint := buildInlineCommentsEndpoint(report.URL, report.PRNumber)
 		if rawAPI, apiErr := runner(ctx, opts.Dir, "gh", "api", endpoint); apiErr == nil && len(strings.TrimSpace(string(rawAPI))) > 0 {
@@ -368,7 +382,7 @@ func extractOwnerRepo(prURL string) string {
 		trimmed = trimmed[idx+3:]
 	}
 	parts := strings.Split(trimmed, "/")
-	// Esperado: github.com/<owner>/<repo>/pull/<num>
+	// Expected: github.com/<owner>/<repo>/pull/<num>
 	if len(parts) >= 3 && parts[1] != "" && parts[2] != "" {
 		return parts[1] + "/" + parts[2]
 	}

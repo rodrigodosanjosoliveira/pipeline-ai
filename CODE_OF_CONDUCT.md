@@ -1,41 +1,41 @@
-# Código de Conduta (Contributor Covenant)
+# Code of Conduct (Contributor Covenant)
 
-## Nosso Compromisso
+## Our Pledge
 
-Nós, como membros, contribuidores e mantenedores do **pipeline-ai**, nos comprometemos a fazer da participação em nossa comunidade uma experiência livre de assédio para todos, independentemente de idade, porte físico, deficiência visível ou invisível, etnia, características sexuais, identidade e expressão de gênero, nível de experiência, educação, status socioeconômico, nacionalidade, aparência pessoal, raça, religião ou identidade e orientação sexual.
+We as members, contributors, and maintainers of **pipeline-ai** pledge to make participation in our community a harassment-free experience for everyone, regardless of age, body size, visible or invisible disability, ethnicity, sex characteristics, gender identity and expression, level of experience, education, socio-economic status, nationality, personal appearance, race, religion, or sexual identity and orientation.
 
-Comprometemo-nos a agir e interagir de maneiras que contribuam para uma comunidade aberta, acolhedora, diversa, inclusiva e saudável.
+We pledge to act and interact in ways that contribute to an open, welcoming, diverse, inclusive, and healthy community.
 
-## Nossos Padrões
+## Our Standards
 
-Exemplos de comportamento que contribuem para um ambiente positivo incluem:
+Examples of behavior that contributes to a positive environment include:
 
-- Demonstrar empatia e gentileza com outras pessoas;
-- Respeitar diferentes opiniões, pontos de vista e experiências;
-- Dar e aceitar feedback construtivo de forma respeitosa;
-- Assumir responsabilidade e pedir desculpas aos afetados por nossos erros, aprendendo com a experiência;
-- Focar no que é melhor não apenas para nós como indivíduos, mas para a comunidade como um todo.
+- Demonstrating empathy and kindness toward other people;
+- Being respectful of differing opinions, viewpoints, and experiences;
+- Giving and gracefully accepting constructive feedback;
+- Accepting responsibility and apologizing to those affected by our mistakes, and learning from the experience;
+- Focusing on what is best not just for us as individuals, but for the overall community.
 
-Exemplos de comportamento inaceitável incluem:
+Examples of unacceptable behavior include:
 
-- Uso de linguagem ou imagens sexualizadas e atenção ou avanços sexuais de qualquer tipo;
-- Trolling, comentários insultuosos ou depreciativos e ataques pessoais ou políticos;
-- Assédio público ou privado;
-- Publicação de informações privadas de terceiros (como endereço físico ou e-mail) sem permissão explícita;
-- Outras condutas que possam ser razoavelmente consideradas inapropriadas em um ambiente profissional.
+- The use of sexualized language or imagery, and sexual attention or advances of any kind;
+- Trolling, insulting or derogatory comments, and personal or political attacks;
+- Public or private harassment;
+- Publishing others' private information (such as a physical or email address) without their explicit permission;
+- Other conduct which could reasonably be considered inappropriate in a professional setting.
 
-## Responsabilidades de Aplicação
+## Enforcement Responsibilities
 
-Os mantenedores do projeto são responsáveis por esclarecer e aplicar nossos padrões de comportamento aceitável e tomarão medidas corretivas apropriadas e justas em resposta a qualquer comportamento que considerem inapropriado, ameaçador, ofensivo ou prejudicial.
+Project maintainers are responsible for clarifying and enforcing our standards of acceptable behavior and will take appropriate and fair corrective action in response to any behavior that they deem inappropriate, threatening, offensive, or harmful.
 
-## Escopo
+## Scope
 
-Este Código de Conduta aplica-se a todos os espaços da comunidade (issues, pull requests, discussões e comentários) e também quando um indivíduo representa oficialmente a comunidade em espaços públicos.
+This Code of Conduct applies within all community spaces (issues, pull requests, discussions, and comments), and also applies when an individual is officially representing the community in public spaces.
 
-## Relato e Aplicação
+## Reporting and Enforcement
 
-Casos de comportamento abusivo, de assédio ou de outra forma inaceitável podem ser reportados aos mantenedores do projeto abrindo um canal privado via GitHub ou entrando em contato diretamente com o mantenedor do repositório (`@rodrigodosanjosoliveira`). Todas as denúncias serão analisadas e investigadas prontamente e de forma justa.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the project maintainers by opening a private channel via GitHub or contacting the repository maintainer directly (`@rodrigodosanjosoliveira`). All reports will be reviewed and investigated promptly and fairly.
 
-## Atribuição
+## Attribution
 
-Este Código de Conduta é adaptado do [Contributor Covenant](https://www.contributor-covenant.org), versão 2.1, disponível em [https://www.contributor-covenant.org/version/2/1/code_of_conduct.html](https://www.contributor-covenant.org/version/2/1/code_of_conduct.html).
+This Code of Conduct is adapted from the [Contributor Covenant](https://www.contributor-covenant.org), version 2.1, available at [https://www.contributor-covenant.org/version/2/1/code_of_conduct.html](https://www.contributor-covenant.org/version/2/1/code_of_conduct.html).

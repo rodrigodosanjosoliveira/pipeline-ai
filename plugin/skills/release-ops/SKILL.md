@@ -1,54 +1,53 @@
 ---
 name: release-ops
 description: >-
-  Prepara a entrega para release, avaliando versionamento semântico, empacotamento, manifests e prontidão operacional.
-  Use após qa-validation quando o módulo release-ops estiver habilitado.
+  Prepares a delivery for release by assessing semantic versioning, packaging, manifests, and operational readiness.
+  Use after qa-validation when the release-ops module is enabled.
 ---
 
 # Release Ops
 
-## Missão
+## Mission
 
-Garantir que a entrega está operacionalmente pronta para release, definindo impacto de versionamento semântico, checando manifests de empacotamento, configurações de ambiente e requisitos de deploy antes da documentação e entrega final.
+Ensure the delivery is operationally ready for release by determining its semantic versioning impact, checking packaging manifests, environment configuration, and deployment requirements before documentation and final delivery.
 
-## Entrada
+## Input
 
-Handoff do `qa-validation` com testes e gates aprovados, mais o histórico de mudanças da delivery.
+Handoff from `qa-validation` with passing tests and gates, plus the delivery change history.
 
-## Procedimento
+## Procedure
 
-1. **Avaliar impacto de versionamento (SemVer):**
-   - `major` (X.0.0): alterações com quebra de contrato, remoção de endpoints ou mudanças estruturais incompatíveis.
-   - `minor` (0.X.0): novas funcionalidades compatíveis com versões anteriores.
-   - `patch` (0.0.X): correções de bugs, ajustes de documentação ou refatorações internas sem impacto externo.
-2. **Checagem de empacotamento e manifests:**
-   - **Projeto Desktop (Wails v3):**
-     - Verificar se `build/` (manifests Windows, ícones e metadados) foi impactado ou precisa de atualização.
-     - Confirmar se novas dependências mantêm compatibilidade sem CGO (cross-compilação WSL2 -> Windows).
-   - **Projeto API:**
-     - Verificar se variáveis de ambiente novas foram adicionadas e documentadas em `.env.example`.
-     - Confirmar se novas migrações em `migrations/` possuem script de rollback ou idempotência.
-     - Verificar healthchecks e prontidão de inicialização.
-3. **Otimizações (PGO - Profile Guided Optimization):**
-   - Havendo arquivo `default.pgo` no repositório, verificar se a compilação de release o incorpora sem regressões.
-4. **Resumo operacional:**
-   - Resumir o impacto operacional da entrega em notas para o changelog / release notes.
+1. **Assess Semantic Versioning (SemVer) impact:**
+   - `major` (X.0.0): breaking contract changes, removed endpoints, or incompatible structural changes.
+   - `minor` (0.X.0): backward-compatible new features.
+   - `patch` (0.0.X): bug fixes, documentation updates, or internal refactorings with no external impact.
+2. **Packaging and Manifest Checks:**
+   - **Desktop Project (Wails v3):**
+     - Check whether `build/` (Windows manifests, icons, and metadata) was impacted or needs updates.
+     - Confirm new dependencies preserve no-CGO compatibility (WSL2 -> Windows cross-compilation).
+   - **API Project:**
+     - Check whether new environment variables were added and documented in `.env.example`.
+     - Confirm new migrations in `migrations/` include a rollback script or are idempotent.
+     - Verify health checks and startup readiness.
+3. **Optimizations (PGO - Profile-Guided Optimization):**
+   - If a `default.pgo` file exists in the repository, verify that the release build incorporates it without regressions.
+4. **Operational Summary:**
+   - Summarize the operational impact of the delivery as notes for the changelog / release notes.
 
-## O que NÃO fazer
+## What NOT to Do
 
-- Não criar tags nem fazer pushes no Git (a criação de branch/PR é exclusiva do `git-delivery`).
-- Não reverter código nem alterar implementação (se houver bloqueio operacional, devolver para `architecture-guardrails` ou `dev-implementation`).
-- Não pular ou ignorar gates do `qa-validation`.
-- Não rotear para outro agente que não seja `docs-update`.
+- Do not create tags or push to Git (branch/PR creation belongs exclusively to `git-delivery`).
+- Do not revert code or alter implementation (if an operational blocker exists, return to `architecture-guardrails` or `dev-implementation`).
+- Do not skip or ignore `qa-validation` gates.
+- Do not route to any agent other than `docs-update`.
 
-## Roteamento
+## Routing
 
-Sempre para `docs-update`.
+Always route to `docs-update`.
 
-## Saída obrigatória
+## Mandatory Output
 
-O bloco do contrato de handoff, com:
-- `SEMVER_SUGERIDO`: `patch` | `minor` | `major` (com justificativa).
-- `IMPACTO_OPERACIONAL`: novas variáveis de ambiente, passos de deploy ou notas de release.
-- `MANIFESTS_VERIFICADOS`: caminhos e status dos artefatos operacionais.
-
+The handoff contract block, including:
+- `SUGGESTED_SEMVER`: `patch` | `minor` | `major` (with justification).
+- `OPERATIONAL_IMPACT`: new environment variables, deployment steps, or release notes.
+- `VERIFIED_MANIFESTS`: paths and status of verified operational artifacts.

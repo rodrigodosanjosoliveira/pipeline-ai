@@ -7,7 +7,7 @@ import (
 	"unicode"
 )
 
-// Signals representa os sinais de roteamento do handoff.
+// Signals represents the handoff routing signals.
 type Signals struct {
 	Security    bool `json:"security"`
 	SupplyChain bool `json:"supply_chain"`
@@ -15,25 +15,25 @@ type Signals struct {
 	Performance bool `json:"performance"`
 }
 
-// Handoff representa os campos estruturados de um contrato de handoff entre agentes/skills.
+// Handoff represents the structured fields of a handoff contract between agents/skills.
 type Handoff struct {
-	De                  string   `json:"de"`
-	Para                string   `json:"para"`
-	DeliveryID          string   `json:"delivery_id"`
-	TaskCode            string   `json:"task_code,omitempty"`
-	Status              string   `json:"status"`
-	Escopo              string   `json:"escopo"`
-	Arquivos            []string `json:"arquivos"`
-	RequisitosSeguranca string   `json:"requisitos_seguranca,omitempty"`
-	Confirmado          string   `json:"confirmado"`
-	Assuncoes           string   `json:"assuncoes"`
-	Riscos              string   `json:"riscos"`
-	Sinais              Signals  `json:"sinais"`
-	Proximo             string   `json:"proximo"`
-	Motivo              string   `json:"motivo"`
+	From                 string   `json:"from"`
+	To                   string   `json:"to"`
+	DeliveryID           string   `json:"delivery_id"`
+	TaskCode             string   `json:"task_code,omitempty"`
+	Status               string   `json:"status"`
+	Scope                string   `json:"scope"`
+	Files                []string `json:"files"`
+	SecurityRequirements string   `json:"security_requirements,omitempty"`
+	Confirmed            string   `json:"confirmed"`
+	Assumptions          string   `json:"assumptions"`
+	Risks                string   `json:"risks"`
+	Signals              Signals  `json:"signals"`
+	Next                 string   `json:"next"`
+	Reason               string   `json:"reason"`
 }
 
-// ValidationResult representa o resultado da validação de integridade e regras do handoff.
+// ValidationResult represents the result of validating handoff integrity and rules.
 type ValidationResult struct {
 	Valid    bool     `json:"valid"`
 	Errors   []string `json:"errors,omitempty"`
@@ -41,25 +41,65 @@ type ValidationResult struct {
 	Handoff  *Handoff `json:"handoff,omitempty"`
 }
 
-var recognizedKeys = map[string]bool{
-	"DE":                   true,
-	"PARA":                 true,
-	"DELIVERY_ID":          true,
-	"TASK_CODE":            true,
-	"STATUS":               true,
-	"ESCOPO":               true,
-	"ARQUIVOS":             true,
-	"REQUISITOS_SEGURANCA": true,
-	"CONFIRMADO":           true,
-	"ASSUNCOES":            true,
-	"RISCOS":               true,
-	"SINAIS":               true,
-	"PROXIMO":              true,
-	"MOTIVO":               true,
+var recognizedKeys = map[string]string{
+	// Canonical English keys
+	"FROM":                  "FROM",
+	"TO":                    "TO",
+	"DELIVERY_ID":           "DELIVERY_ID",
+	"TASK_CODE":             "TASK_CODE",
+	"STATUS":                "STATUS",
+	"SCOPE":                 "SCOPE",
+	"FILES":                 "FILES",
+	"SECURITY_REQUIREMENTS": "SECURITY_REQUIREMENTS",
+	"CONFIRMED":             "CONFIRMED",
+	"ASSUMPTIONS":           "ASSUMPTIONS",
+	"RISKS":                 "RISKS",
+	"SIGNALS":               "SIGNALS",
+	"NEXT":                  "NEXT",
+	"REASON":                "REASON",
+
+	// Legacy Portuguese alias keys for backward compatibility
+	"DE":                   "FROM",
+	"PARA":                 "TO",
+	"ESCOPO":               "SCOPE",
+	"ARQUIVOS":             "FILES",
+	"REQUISITOS_SEGURANCA": "SECURITY_REQUIREMENTS",
+	"CONFIRMADO":           "CONFIRMED",
+	"ASSUNCOES":            "ASSUMPTIONS",
+	"RISCOS":               "RISKS",
+	"SINAIS":               "SIGNALS",
+	"PROXIMO":              "NEXT",
+	"MOTIVO":               "REASON",
 }
 
 var evasivePhrases = map[string]bool{
-	"ok":                   true,
+	// English evasive phrases
+	"ok":                true,
+	"all good":          true,
+	"all set":           true,
+	"looks good":        true,
+	"lgtm":              true,
+	"tested":            true,
+	"none":              true,
+	"verified":          true,
+	"verified and ok":   true,
+	"passed":            true,
+	"pass":              true,
+	"success":           true,
+	"done":              true,
+	"completed":         true,
+	"ready":             true,
+	"validated":         true,
+	"nothing to report": true,
+	"n/a":               true,
+	"not applicable":    true,
+	"tests ok":          true,
+	"tests pass":        true,
+	"tests passed":      true,
+	"works":             true,
+	"it works":          true,
+
+	// Legacy Portuguese evasive phrases
 	"tudo certo":           true,
 	"tudo ok":              true,
 	"testado":              true,
@@ -89,7 +129,6 @@ var evasivePhrases = map[string]bool{
 	"validado":             true,
 	"validada":             true,
 	"nada a declarar":      true,
-	"n/a":                  true,
 	"nao se aplica":        true,
 	"não se aplica":        true,
 	"testes ok":            true,
@@ -98,7 +137,7 @@ var evasivePhrases = map[string]bool{
 func parseBool(s string) bool {
 	s = strings.ToLower(strings.TrimSpace(s))
 	switch s {
-	case "sim", "true", "yes", "1", "s", "y":
+	case "yes", "true", "y", "1", "sim", "s":
 		return true
 	default:
 		return false
@@ -146,7 +185,7 @@ func cleanMarkdownFences(content string) string {
 			body := afterStart[firstNL+1:]
 			if end := strings.Index(body, "```"); end != -1 {
 				inner := strings.TrimSpace(body[:end])
-				if strings.Contains(inner, "DE:") || strings.Contains(inner, "STATUS:") {
+				if strings.Contains(inner, "FROM:") || strings.Contains(inner, "DE:") || strings.Contains(inner, "STATUS:") {
 					return inner
 				}
 			}
@@ -189,8 +228,11 @@ func isEvasiveEvidence(text string) bool {
 		strings.Contains(text, "FAIL") ||
 		strings.Contains(clean, "exit") ||
 		strings.Contains(clean, "status") ||
+		strings.Contains(clean, "test") ||
 		strings.Contains(clean, "teste") ||
+		strings.Contains(clean, "line") ||
 		strings.Contains(clean, "linha") ||
+		strings.Contains(clean, "time") ||
 		strings.Contains(clean, "tempo") ||
 		strings.Contains(clean, "%")
 
@@ -210,15 +252,15 @@ func isEvasiveEvidence(text string) bool {
 	return false
 }
 
-// Parse extrai os campos estruturados de um handoff textual (puro ou envolto em cerca de código markdown).
+// Parse extracts the structured fields from a text handoff (plain or wrapped in a markdown code fence).
 func Parse(content string) (*Handoff, error) {
 	clean := cleanMarkdownFences(content)
 	if strings.TrimSpace(clean) == "" {
-		return nil, errors.New("conteúdo de handoff vazio")
+		return nil, errors.New("empty handoff content")
 	}
 
 	h := &Handoff{
-		Arquivos: make([]string, 0),
+		Files: make([]string, 0),
 	}
 
 	lines := strings.Split(clean, "\n")
@@ -233,26 +275,26 @@ func Parse(content string) (*Handoff, error) {
 			continue
 		}
 
-		if currentField == "SINAIS" || strings.HasPrefix(trimmedLine, "SECURITY:") || strings.HasPrefix(trimmedLine, "SUPPLY_CHAIN:") || strings.HasPrefix(trimmedLine, "MIGRATION:") || strings.HasPrefix(trimmedLine, "PERFORMANCE:") {
+		if currentField == "SIGNALS" || strings.HasPrefix(trimmedLine, "SECURITY:") || strings.HasPrefix(trimmedLine, "SUPPLY_CHAIN:") || strings.HasPrefix(trimmedLine, "MIGRATION:") || strings.HasPrefix(trimmedLine, "PERFORMANCE:") {
 			parts := strings.SplitN(trimmedLine, ":", 2)
 			if len(parts) == 2 {
 				k := strings.ToUpper(strings.TrimSpace(parts[0]))
 				v := strings.TrimSpace(parts[1])
 				switch k {
 				case "SECURITY":
-					h.Sinais.Security = parseBool(v)
+					h.Signals.Security = parseBool(v)
 					foundAnyKey = true
 					continue
 				case "SUPPLY_CHAIN":
-					h.Sinais.SupplyChain = parseBool(v)
+					h.Signals.SupplyChain = parseBool(v)
 					foundAnyKey = true
 					continue
 				case "MIGRATION":
-					h.Sinais.Migration = parseBool(v)
+					h.Signals.Migration = parseBool(v)
 					foundAnyKey = true
 					continue
 				case "PERFORMANCE":
-					h.Sinais.Performance = parseBool(v)
+					h.Signals.Performance = parseBool(v)
 					foundAnyKey = true
 					continue
 				}
@@ -262,49 +304,53 @@ func Parse(content string) (*Handoff, error) {
 		parts := strings.SplitN(trimmedLine, ":", 2)
 		if len(parts) == 2 {
 			k := strings.ToUpper(strings.TrimSpace(parts[0]))
-			if recognizedKeys[k] {
-				currentField = k
+			if canonicalKey, ok := recognizedKeys[k]; ok {
+				currentField = canonicalKey
 				foundAnyKey = true
 				val := strings.TrimSpace(parts[1])
 
-				switch k {
-				case "DE":
-					h.De = val
-				case "PARA":
-					h.Para = val
+				switch canonicalKey {
+				case "FROM":
+					h.From = val
+				case "TO":
+					h.To = val
 				case "DELIVERY_ID":
 					h.DeliveryID = val
 				case "TASK_CODE":
 					h.TaskCode = val
 				case "STATUS":
-					h.Status = strings.ToLower(val)
-				case "ESCOPO":
-					h.Escopo = val
-				case "ARQUIVOS":
+					st := strings.ToLower(val)
+					if st == "bloqueado" {
+						st = "blocked"
+					}
+					h.Status = st
+				case "SCOPE":
+					h.Scope = val
+				case "FILES":
 					if val != "" {
 						for _, item := range strings.Split(val, ",") {
 							item = strings.TrimSpace(item)
 							if item != "" {
-								h.Arquivos = append(h.Arquivos, item)
+								h.Files = append(h.Files, item)
 							}
 						}
 					}
-				case "REQUISITOS_SEGURANCA":
-					h.RequisitosSeguranca = val
-				case "CONFIRMADO":
-					h.Confirmado = val
-				case "ASSUNCOES":
-					h.Assuncoes = val
-				case "RISCOS":
-					h.Riscos = val
-				case "SINAIS":
+				case "SECURITY_REQUIREMENTS":
+					h.SecurityRequirements = val
+				case "CONFIRMED":
+					h.Confirmed = val
+				case "ASSUMPTIONS":
+					h.Assumptions = val
+				case "RISKS":
+					h.Risks = val
+				case "SIGNALS":
 					if val != "" {
-						parseInlineSignals(val, &h.Sinais)
+						parseInlineSignals(val, &h.Signals)
 					}
-				case "PROXIMO":
-					h.Proximo = val
-				case "MOTIVO":
-					h.Motivo = val
+				case "NEXT":
+					h.Next = val
+				case "REASON":
+					h.Reason = val
 				}
 				continue
 			}
@@ -315,60 +361,60 @@ func Parse(content string) (*Handoff, error) {
 		}
 
 		switch currentField {
-		case "ARQUIVOS":
+		case "FILES":
 			item := strings.TrimPrefix(trimmedLine, "-")
 			item = strings.TrimPrefix(item, "*")
 			item = strings.TrimSpace(item)
 			if item != "" {
-				h.Arquivos = append(h.Arquivos, item)
+				h.Files = append(h.Files, item)
 			}
-		case "CONFIRMADO":
-			if h.Confirmado == "" {
-				h.Confirmado = trimmedLine
+		case "CONFIRMED":
+			if h.Confirmed == "" {
+				h.Confirmed = trimmedLine
 			} else {
-				h.Confirmado += "\n" + trimmedLine
+				h.Confirmed += "\n" + trimmedLine
 			}
-		case "REQUISITOS_SEGURANCA":
-			if h.RequisitosSeguranca == "" {
-				h.RequisitosSeguranca = trimmedLine
+		case "SECURITY_REQUIREMENTS":
+			if h.SecurityRequirements == "" {
+				h.SecurityRequirements = trimmedLine
 			} else {
-				h.RequisitosSeguranca += "\n" + trimmedLine
+				h.SecurityRequirements += "\n" + trimmedLine
 			}
-		case "ASSUNCOES":
-			if h.Assuncoes == "" {
-				h.Assuncoes = trimmedLine
+		case "ASSUMPTIONS":
+			if h.Assumptions == "" {
+				h.Assumptions = trimmedLine
 			} else {
-				h.Assuncoes += "\n" + trimmedLine
+				h.Assumptions += "\n" + trimmedLine
 			}
-		case "RISCOS":
-			if h.Riscos == "" {
-				h.Riscos = trimmedLine
+		case "RISKS":
+			if h.Risks == "" {
+				h.Risks = trimmedLine
 			} else {
-				h.Riscos += "\n" + trimmedLine
+				h.Risks += "\n" + trimmedLine
 			}
-		case "ESCOPO":
-			if h.Escopo == "" {
-				h.Escopo = trimmedLine
+		case "SCOPE":
+			if h.Scope == "" {
+				h.Scope = trimmedLine
 			} else {
-				h.Escopo += " " + trimmedLine
+				h.Scope += " " + trimmedLine
 			}
-		case "MOTIVO":
-			if h.Motivo == "" {
-				h.Motivo = trimmedLine
+		case "REASON":
+			if h.Reason == "" {
+				h.Reason = trimmedLine
 			} else {
-				h.Motivo += " " + trimmedLine
+				h.Reason += " " + trimmedLine
 			}
 		}
 	}
 
 	if !foundAnyKey {
-		return nil, errors.New("nenhuma chave de handoff reconhecida no conteúdo")
+		return nil, errors.New("no recognized handoff keys found in content")
 	}
 
 	return h, nil
 }
 
-// Validate valida as regras e invariantes de integridade sobre um handoff parseado.
+// Validate checks integrity rules and invariants on a parsed handoff.
 func Validate(h *Handoff) *ValidationResult {
 	res := &ValidationResult{
 		Valid:    true,
@@ -379,42 +425,42 @@ func Validate(h *Handoff) *ValidationResult {
 
 	if h == nil {
 		res.Valid = false
-		res.Errors = append(res.Errors, "handoff nulo")
+		res.Errors = append(res.Errors, "handoff is nil")
 		return res
 	}
 
-	if strings.TrimSpace(h.De) == "" {
-		res.Errors = append(res.Errors, "campo DE é obrigatório")
+	if strings.TrimSpace(h.From) == "" {
+		res.Errors = append(res.Errors, "FROM field is required")
 	}
-	if strings.TrimSpace(h.Para) == "" {
-		res.Errors = append(res.Errors, "campo PARA é obrigatório")
+	if strings.TrimSpace(h.To) == "" {
+		res.Errors = append(res.Errors, "TO field is required")
 	}
 	if strings.TrimSpace(h.DeliveryID) == "" {
-		res.Errors = append(res.Errors, "campo DELIVERY_ID é obrigatório")
+		res.Errors = append(res.Errors, "DELIVERY_ID field is required")
 	}
-	if strings.TrimSpace(h.Proximo) == "" {
-		res.Errors = append(res.Errors, "campo PROXIMO é obrigatório")
+	if strings.TrimSpace(h.Next) == "" {
+		res.Errors = append(res.Errors, "NEXT field is required")
 	}
-	if strings.TrimSpace(h.Motivo) == "" {
-		res.Errors = append(res.Errors, "campo MOTIVO é obrigatório")
+	if strings.TrimSpace(h.Reason) == "" {
+		res.Errors = append(res.Errors, "REASON field is required")
 	}
 
 	statusLower := strings.ToLower(strings.TrimSpace(h.Status))
 	if statusLower == "" {
-		res.Errors = append(res.Errors, "campo STATUS é obrigatório")
-	} else if statusLower != "ok" && statusLower != "bloqueado" {
-		res.Errors = append(res.Errors, fmt.Sprintf("campo STATUS inválido: %q (valores permitidos: 'ok' ou 'bloqueado')", h.Status))
+		res.Errors = append(res.Errors, "STATUS field is required")
+	} else if statusLower != "ok" && statusLower != "blocked" {
+		res.Errors = append(res.Errors, fmt.Sprintf("invalid STATUS field: %q (allowed values: 'ok' or 'blocked')", h.Status))
 	}
 
-	trimmedConf := strings.TrimSpace(h.Confirmado)
+	trimmedConf := strings.TrimSpace(h.Confirmed)
 	if trimmedConf == "" {
-		res.Errors = append(res.Errors, "campo CONFIRMADO é obrigatório e deve conter evidência real dos comandos e gates executados")
+		res.Errors = append(res.Errors, "CONFIRMED field is required and must contain real evidence of executed commands and gates")
 	} else if isEvasiveEvidence(trimmedConf) {
-		res.Errors = append(res.Errors, "evidência insuficiente em CONFIRMADO: respostas genéricas ou evasivas não são permitidas; forneça saídas reais de comandos, caminhos de arquivos ou testes executados")
+		res.Errors = append(res.Errors, "insufficient evidence in CONFIRMED: generic or evasive responses are not allowed; provide real command outputs, file paths, or executed tests")
 	}
 
-	if h.Sinais.Security && strings.TrimSpace(h.RequisitosSeguranca) == "" {
-		res.Errors = append(res.Errors, "campo REQUISITOS_SEGURANCA é obrigatório quando o sinal SECURITY está ativado (SECURITY: sim)")
+	if h.Signals.Security && strings.TrimSpace(h.SecurityRequirements) == "" {
+		res.Errors = append(res.Errors, "SECURITY_REQUIREMENTS field is required when the SECURITY signal is enabled (SECURITY: yes)")
 	}
 
 	if len(res.Errors) > 0 {
@@ -424,13 +470,13 @@ func Validate(h *Handoff) *ValidationResult {
 	return res
 }
 
-// ValidateContent faz o parsing e validação de um conteúdo bruto de handoff.
+// ValidateContent parses and validates raw handoff content.
 func ValidateContent(content string) (*ValidationResult, error) {
 	h, err := Parse(content)
 	if err != nil {
 		return &ValidationResult{
 			Valid:  false,
-			Errors: []string{fmt.Sprintf("erro ao processar handoff: %v", err)},
+			Errors: []string{fmt.Sprintf("failed to parse handoff: %v", err)},
 		}, err
 	}
 	res := Validate(h)

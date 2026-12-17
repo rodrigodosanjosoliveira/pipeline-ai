@@ -1,5 +1,5 @@
-# Regras do Projeto (Antigravity / Gemini)
+# Project Rules (Antigravity / Gemini)
 
-Este projeto segue as regras e diretrizes centralizadas em [AGENTS.md](./AGENTS.md).
+This project follows the rules and guidelines centralized in [AGENTS.md](./AGENTS.md).
 
-Consulte [AGENTS.md](./AGENTS.md) para detalhes completos sobre o fluxo de execução, gates obrigatórios, invariantes da arquitetura e especificações de delivery.
+See [AGENTS.md](./AGENTS.md) for full details on the execution flow, mandatory gates, architectural invariants, and delivery specifications.

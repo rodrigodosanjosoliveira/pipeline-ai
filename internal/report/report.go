@@ -1,7 +1,7 @@
-// Package report faz o parsing e a validação do relatório de delivery.
+// Package report parses and validates delivery reports.
 //
-// O front matter é lido por um parser próprio, restrito a "chave: valor", para
-// manter o módulo sem dependências externas (ver D-17 e D-19).
+// Front matter is parsed by a lightweight custom parser restricted to "key: value"
+// pairs in order to keep the module free of external dependencies (see D-17 and D-19).
 package report
 
 import (
@@ -13,57 +13,66 @@ import (
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/config"
 )
 
-// Report é um relatório de delivery já parseado.
+// Report represents a parsed delivery report.
 type Report struct {
 	Front    map[string]string
-	Sections map[string]string // título normalizado -> corpo
-	Order    []string          // títulos na ordem em que aparecem
+	Sections map[string]string // canonical normalized heading -> body
+	Order    []string          // headings in order of appearance
 	Body     string
 }
 
-// Finding é um problema encontrado na validação.
+// Finding represents a validation issue.
 type Finding struct {
-	Level   string // "ERRO" ou "AVISO"
+	Level   string // "ERROR" or "WARNING"
 	Message string
 }
 
 func (f Finding) String() string { return f.Level + ": " + f.Message }
 
-// Marcadores que não podem sobreviver a uma entrega.
+// Markers that must not survive into a finished delivery.
 //
-// A detecção é por palavra inteira, não por substring. A primeira versão usava
-// strings.Contains e reprovava qualquer relatório em português, porque "todos"
-// contém "todo" e "independente" contém "pendente".
+// Matching is performed on whole words rather than substrings. An earlier version
+// used strings.Contains and rejected valid Portuguese prose because "todos"
+// contains "todo" and "independente" contains "pendente".
 //
-// Convenções de código (TODO, FIXME) casam só em caixa alta: é como aparecem em
-// comentários, e exigir caixa alta elimina o falso positivo com a palavra
-// portuguesa "todo".
+// Code convention markers (TODO, FIXME) match uppercase only: that is how they
+// appear in code comments, and requiring uppercase avoids false positives with
+// common words such as Portuguese "todo".
 var codeMarkerRE = regexp.MustCompile(`\b(TODO|TBD|FIXME|XXX|HACK|WIP)\b`)
 
-// Frases de preenchimento, case-insensitive e por palavra inteira.
-var fillerRE = regexp.MustCompile(`(?i)\b(a definir|a preencher|preencher aqui|lorem ipsum|descreva aqui)\b`)
+// Placeholder filler phrases, matched case-insensitively on whole words
+// (supports both English and legacy Portuguese phrases).
+var fillerRE = regexp.MustCompile(`(?i)\b(to be defined|to be filled|fill here|describe here|insert here|placeholder|lorem ipsum|a definir|a preencher|preencher aqui|descreva aqui)\b`)
 
-// requiredFront são os campos de front matter obrigatórios em toda delivery.
+// requiredFront lists the front matter fields required in every delivery report.
 var requiredFront = []string{"delivery_id", "task_code", "title", "status"}
 
-// alwaysSections são as seções obrigatórias, independentemente das flags.
+// alwaysSections lists the canonical section names required regardless of flags.
 var alwaysSections = []string{
-	"contexto",
-	"escopo",
-	"implementacao",
-	"testes",
+	"context",
+	"scope",
+	"implementation",
+	"tests",
 	"code review",
 	"final checklist",
 }
 
-// conditionalSections mapeia a flag de front matter para a seção que ela exige.
+// sectionAliases maps legacy Portuguese normalized headings to canonical English keys.
+var sectionAliases = map[string]string{
+	"contexto":      "context",
+	"escopo":        "scope",
+	"implementacao": "implementation",
+	"testes":        "tests",
+}
+
+// conditionalSections maps a front matter flag to the section it requires.
 var conditionalSections = map[string]string{
 	"require_security":    "security",
 	"require_migration":   "migration",
 	"require_performance": "performance",
 }
 
-// Parse lê o conteúdo bruto de um relatório.
+// Parse reads and parses the raw contents of a delivery report.
 func Parse(content string) (*Report, error) {
 	content = strings.ReplaceAll(content, "\r\n", "\n")
 
@@ -83,12 +92,12 @@ func Parse(content string) (*Report, error) {
 
 func splitFrontMatter(content string) (map[string]string, string, error) {
 	if !strings.HasPrefix(content, "---\n") {
-		return nil, "", fmt.Errorf("relatório não começa com front matter (---)")
+		return nil, "", fmt.Errorf("report does not start with front matter (---)")
 	}
 	rest := content[len("---\n"):]
 	end := strings.Index(rest, "\n---")
 	if end < 0 {
-		return nil, "", fmt.Errorf("front matter não foi fechado com ---")
+		return nil, "", fmt.Errorf("front matter was not closed with ---")
 	}
 	raw := rest[:end]
 	body := rest[end+len("\n---"):]
@@ -111,7 +120,7 @@ func splitFrontMatter(content string) (map[string]string, string, error) {
 		front[key] = value
 	}
 	if err := sc.Err(); err != nil {
-		return nil, "", fmt.Errorf("falha ao ler front matter: %w", err)
+		return nil, "", fmt.Errorf("failed to read front matter: %w", err)
 	}
 	return front, body, nil
 }
@@ -133,7 +142,7 @@ func (r *Report) parseSections(body string) {
 		line := sc.Text()
 		if strings.HasPrefix(line, "#") {
 			flush()
-			current = normalize(strings.TrimLeft(line, "# "))
+			current = canonicalSection(normalize(strings.TrimLeft(line, "# ")))
 			r.Order = append(r.Order, current)
 			continue
 		}
@@ -143,7 +152,16 @@ func (r *Report) parseSections(body string) {
 	flush()
 }
 
-// normalize deixa o título comparável: minúsculas, sem acento e sem pontuação.
+// canonicalSection maps legacy Portuguese normalized section headings to
+// canonical English section keys.
+func canonicalSection(s string) string {
+	if canonical, ok := sectionAliases[s]; ok {
+		return canonical
+	}
+	return s
+}
+
+// normalize makes a section heading comparable: lowercase, stripped of accents and punctuation.
 func normalize(s string) string {
 	s = strings.ToLower(strings.TrimSpace(s))
 	replacer := strings.NewReplacer(
@@ -158,7 +176,7 @@ func normalize(s string) string {
 	return strings.TrimSpace(replacer.Replace(s))
 }
 
-// Flag lê uma flag booleana do front matter. Ausente vale false (ver D-14).
+// Flag reads a boolean flag from front matter. Missing flags default to false (see D-14).
 func (r *Report) Flag(name string) bool {
 	v, ok := r.Front[strings.ToLower(name)]
 	if !ok {
@@ -172,8 +190,8 @@ func (r *Report) Flag(name string) bool {
 	}
 }
 
-// Validate roda todas as checagens internas ao relatório.
-// A checagem cruzada com o diff do git fica no comando, que tem acesso ao repo.
+// Validate runs all self-contained checks on the report.
+// Cross-checking against the git diff is handled by the validator command, which has repository access.
 func (r *Report) Validate() []Finding {
 	var out []Finding
 
@@ -187,7 +205,7 @@ func (r *Report) Validate() []Finding {
 	return out
 }
 
-// ValidateWithConfig executa a validação do relatório considerando parâmetros do .pipeline-ai.json.
+// ValidateWithConfig validates the report against project rules from .pipeline-ai.json.
 func (r *Report) ValidateWithConfig(cfg *config.Config) []Finding {
 	out := r.Validate()
 	if cfg == nil {
@@ -198,34 +216,34 @@ func (r *Report) ValidateWithConfig(cfg *config.Config) []Finding {
 		body, ok := r.findRollbackSection()
 		if !ok || strings.TrimSpace(body) == "" || isNA(strings.TrimSpace(body)) {
 			out = append(out, Finding{
-				Level:   "ERRO",
-				Message: "política do projeto exige plano de rollback mas a seção de rollback não foi fornecida",
+				Level:   "ERROR",
+				Message: "project policy requires a rollback plan, but no rollback section was provided",
 			})
 		}
 	}
 
 	if err := cfg.ValidateDeliveryID(r.Front["delivery_id"]); err != nil {
-		out = append(out, Finding{Level: "ERRO", Message: fmt.Sprintf("front matter: %v", err)})
+		out = append(out, Finding{Level: "ERROR", Message: fmt.Sprintf("front matter: %v", err)})
 	}
 
 	if err := cfg.ValidateTaskCode(r.Front["task_code"]); err != nil {
-		out = append(out, Finding{Level: "ERRO", Message: fmt.Sprintf("front matter: %v", err)})
+		out = append(out, Finding{Level: "ERROR", Message: fmt.Sprintf("front matter: %v", err)})
 	}
 
 	for _, sec := range cfg.CustomSections {
-		normSec := normalize(sec)
+		normSec := canonicalSection(normalize(sec))
 		body, ok := r.Sections[normSec]
 		if !ok {
 			out = append(out, Finding{
-				Level:   "ERRO",
-				Message: "seção obrigatória customizada ausente: " + strings.ToLower(sec),
+				Level:   "ERROR",
+				Message: "missing required custom section: " + strings.ToLower(sec),
 			})
 			continue
 		}
 		if strings.TrimSpace(body) == "" {
 			out = append(out, Finding{
-				Level:   "ERRO",
-				Message: "seção obrigatória customizada vazia: " + strings.ToLower(sec),
+				Level:   "ERROR",
+				Message: "empty required custom section: " + strings.ToLower(sec),
 			})
 		}
 	}
@@ -238,11 +256,11 @@ func (r *Report) checkFrontMatter() []Finding {
 	for _, key := range requiredFront {
 		v, ok := r.Front[key]
 		if !ok {
-			out = append(out, Finding{"ERRO", "front matter: campo obrigatório ausente: " + key})
+			out = append(out, Finding{"ERROR", "front matter: missing required field: " + key})
 			continue
 		}
 		if strings.TrimSpace(v) == "" {
-			out = append(out, Finding{"ERRO", "front matter: campo vazio: " + key})
+			out = append(out, Finding{"ERROR", "front matter: empty field: " + key})
 		}
 	}
 	return out
@@ -254,11 +272,11 @@ func (r *Report) checkSections() []Finding {
 	for _, want := range alwaysSections {
 		body, ok := r.Sections[want]
 		if !ok {
-			out = append(out, Finding{"ERRO", "seção obrigatória ausente: " + want})
+			out = append(out, Finding{"ERROR", "missing required section: " + want})
 			continue
 		}
 		if strings.TrimSpace(body) == "" {
-			out = append(out, Finding{"ERRO", "seção vazia: " + want})
+			out = append(out, Finding{"ERROR", "empty section: " + want})
 		}
 	}
 
@@ -268,19 +286,19 @@ func (r *Report) checkSections() []Finding {
 		}
 		body, ok := r.Sections[section]
 		if !ok {
-			out = append(out, Finding{"ERRO",
-				fmt.Sprintf("%s=true exige a seção %q, que não existe", flag, section)})
+			out = append(out, Finding{"ERROR",
+				fmt.Sprintf("%s=true requires section %q, which is missing", flag, section)})
 			continue
 		}
 		trimmed := strings.TrimSpace(body)
 		if trimmed == "" {
-			out = append(out, Finding{"ERRO",
-				fmt.Sprintf("%s=true mas a seção %q está vazia", flag, section)})
+			out = append(out, Finding{"ERROR",
+				fmt.Sprintf("%s=true but section %q is empty", flag, section)})
 			continue
 		}
 		if isNA(trimmed) {
-			out = append(out, Finding{"ERRO",
-				fmt.Sprintf("%s=true mas a seção %q está marcada como N/A", flag, section)})
+			out = append(out, Finding{"ERROR",
+				fmt.Sprintf("%s=true but section %q is marked as N/A", flag, section)})
 		}
 	}
 
@@ -289,6 +307,8 @@ func (r *Report) checkSections() []Finding {
 
 var rollbackSectionCandidates = []string{
 	"rollback plan",
+	"rollback",
+	"reversibility",
 	"plano de rollback",
 	"reversibilidade",
 	"plano de reversibilidade",
@@ -310,21 +330,21 @@ func (r *Report) checkRollback() []Finding {
 	}
 	body, ok := r.findRollbackSection()
 	if !ok {
-		return []Finding{{"ERRO", `require_rollback=true exige a seção "Rollback Plan" (ou "Plano de Rollback" / "Reversibilidade"), que não existe`}}
+		return []Finding{{"ERROR", `require_rollback=true requires a "Rollback Plan" (or "Rollback" / "Reversibility") section, which is missing`}}
 	}
 	trimmed := strings.TrimSpace(body)
 	if trimmed == "" {
-		return []Finding{{"ERRO", `require_rollback=true mas a seção de rollback está vazia`}}
+		return []Finding{{"ERROR", `require_rollback=true but the rollback section is empty`}}
 	}
 	if isNA(trimmed) {
-		return []Finding{{"ERRO", `require_rollback=true mas a seção de rollback está marcada como N/A`}}
+		return []Finding{{"ERROR", `require_rollback=true but the rollback section is marked as N/A`}}
 	}
 	return nil
 }
 
 func isNA(s string) bool {
 	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "n/a", "na", "não se aplica", "nao se aplica", "-":
+	case "n/a", "na", "none", "not applicable", "-", "nenhum", "nenhuma", "não se aplica", "nao se aplica":
 		return true
 	}
 	return false
@@ -335,8 +355,8 @@ func (r *Report) checkPlaceholders() []Finding {
 
 	for _, re := range []*regexp.Regexp{codeMarkerRE, fillerRE} {
 		for _, loc := range re.FindAllStringIndex(r.Body, -1) {
-			out = append(out, Finding{"ERRO",
-				fmt.Sprintf("marcador %q encontrado no relatório (linha %d)",
+			out = append(out, Finding{"ERROR",
+				fmt.Sprintf("placeholder marker %q found in report (line %d)",
 					r.Body[loc[0]:loc[1]], lineOf(r.Body, loc[0]))})
 		}
 	}
@@ -344,8 +364,8 @@ func (r *Report) checkPlaceholders() []Finding {
 	for key, value := range r.Front {
 		for _, re := range []*regexp.Regexp{codeMarkerRE, fillerRE} {
 			if m := re.FindString(value); m != "" {
-				out = append(out, Finding{"ERRO",
-					fmt.Sprintf("front matter: campo %q contém o marcador %q", key, m)})
+				out = append(out, Finding{"ERROR",
+					fmt.Sprintf("front matter: field %q contains placeholder marker %q", key, m)})
 				break
 			}
 		}
@@ -366,7 +386,7 @@ func (r *Report) checkChecklist() []Finding {
 
 	body, ok := r.Sections["final checklist"]
 	if !ok {
-		return out // já reportado em checkSections
+		return out // already reported by checkSections
 	}
 
 	var total, done int
@@ -376,7 +396,7 @@ func (r *Report) checkChecklist() []Finding {
 		switch {
 		case strings.HasPrefix(line, "- [ ]"):
 			total++
-			out = append(out, Finding{"ERRO", "checklist com item não concluído: " + strings.TrimSpace(line[5:])})
+			out = append(out, Finding{"ERROR", "incomplete checklist item: " + strings.TrimSpace(line[5:])})
 		case strings.HasPrefix(line, "- [x]"), strings.HasPrefix(line, "- [X]"):
 			total++
 			done++
@@ -384,7 +404,7 @@ func (r *Report) checkChecklist() []Finding {
 	}
 
 	if total == 0 {
-		out = append(out, Finding{"ERRO", "Final Checklist não contém nenhum item"})
+		out = append(out, Finding{"ERROR", "Final Checklist contains no items"})
 	}
 	_ = done
 
@@ -392,7 +412,7 @@ func (r *Report) checkChecklist() []Finding {
 }
 
 func (r *Report) checkTestEvidence() []Finding {
-	body, ok := r.Sections["testes"]
+	body, ok := r.Sections["tests"]
 	if !ok {
 		return nil
 	}
@@ -422,7 +442,11 @@ func (r *Report) checkTestEvidence() []Finding {
 		lacksEvidence = true
 	} else if strings.Contains(lower, "[no test files]") {
 		lacksEvidence = true
-	} else if strings.Contains(lower, "rodados com sucesso") ||
+	} else if strings.Contains(lower, "ran successfully") ||
+		strings.Contains(lower, "executed successfully") ||
+		strings.Contains(lower, "were run") ||
+		strings.Contains(lower, "were executed") ||
+		strings.Contains(lower, "rodados com sucesso") ||
 		strings.Contains(lower, "executados com sucesso") ||
 		strings.Contains(lower, "foram rodados") ||
 		strings.Contains(lower, "foram executados") {
@@ -432,8 +456,8 @@ func (r *Report) checkTestEvidence() []Finding {
 	if lacksEvidence {
 		return []Finding{
 			{
-				Level:   "ERRO",
-				Message: "relatório deve conter evidência real de execução de testes na seção Testes",
+				Level:   "ERROR",
+				Message: "report must include real test execution evidence in the Tests section",
 			},
 		}
 	}

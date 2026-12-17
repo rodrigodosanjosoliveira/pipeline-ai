@@ -1,7 +1,7 @@
 ---
 delivery_id: {{DEL-NNN}}
 task_code: {{TASK-NNN}}
-title: {{resumo em uma linha, imperativo}}
+title: {{one-line imperative summary}}
 status: draft
 require_security: false
 require_migration: false
@@ -9,68 +9,68 @@ require_performance: false
 require_rollback: false
 ---
 
-# Contexto
+# Context
 
-{{Por que esta delivery existe. O problema, não a solução.}}
+{{Why this delivery exists. Describe the problem, not the solution.}}
 
-# Escopo
+# Scope
 
-{{O que entra. Copiado do handoff do pm-triage.}}
+{{What is in scope. Copied from the pm-triage handoff.}}
 
-**Fora de escopo:**
-{{O que deliberadamente não entra. Copiado do mesmo handoff.}}
+**Out of scope:**
+{{What is deliberately excluded. Copied from the same handoff.}}
 
-# Implementação
+# Implementation
 
-{{A abordagem tomada e por quê. Se divergiu do que a arquitetura definiu,
-explique aqui.}}
+{{The approach taken and why. If it diverged from what architecture defined,
+explain it here.}}
 
-**Arquivos alterados:**
-- `{{caminho}}` — {{o que mudou}}
+**Modified files:**
+- `{{path}}` — {{what changed}}
 
-# Testes
+# Tests
 
 **Gates:**
 
 ```
 $ gofmt -l .
-{{saída real}}
+{{actual output}}
 
 $ go build ./...
-{{saída real}}
+{{actual output}}
 
 $ go vet ./...
-{{saída real}}
+{{actual output}}
 
 $ go test ./...
-{{saída real}}
+{{actual output}}
 ```
 
-**Cobertura do escopo:**
+**Scope coverage:**
 
-| Item do escopo | Teste que cobre |
+| Scope item | Covering test |
 |---|---|
-| {{item}} | `{{TestX}}` em `{{arquivo}}` |
+| {{item}} | `{{TestX}}` in `{{file}}` |
 
 # Code Review
 
-**Bloqueios:** {{nenhum, ou a lista com [arquivo:linha]}}
+**Blockers:** {{none, or list with [file:line]}}
 
-**Sugestões acatadas:** {{o que foi ajustado}}
+**Accepted suggestions:** {{what was adjusted}}
 
-**Sugestões recusadas:** {{o que não foi, e por quê}}
+**Declined suggestions:** {{what was not changed, and why}}
 
 # Rollback Plan
 
-{{Obrigatório se require_rollback=true ou exigido pela política do projeto. Descreva passos de reversão, comandos operacionais e impacto.}}
+{{Required if require_rollback=true or mandated by project policy. Describe rollback steps, operational commands, and impact.}}
 
 # Final Checklist
 
-- [ ] `gofmt -l .` sem saída
-- [ ] `go build ./...` limpo
-- [ ] `go vet ./...` limpo
-- [ ] `go test ./...` verde
-- [ ] Escopo coberto por teste
-- [ ] Nada do fora-de-escopo foi implementado
-- [ ] Documentação dos módulos tocados atualizada
-- [ ] Delivery registrada no INDEX.md
+- [ ] `gofmt -l .` produces no output
+- [ ] `go build ./...` clean
+- [ ] `go vet ./...` clean
+- [ ] `go test ./...` passing
+- [ ] Scope covered by tests
+- [ ] Nothing from out-of-scope was implemented
+- [ ] Documentation for touched modules updated
+- [ ] Delivery registered in INDEX.md

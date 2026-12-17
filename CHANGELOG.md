@@ -1,74 +1,86 @@
 # Changelog
 
-Todas as mudanças notáveis neste projeto são documentadas neste arquivo, seguindo o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e [Semantic Versioning](https://semver.org/lang/pt-BR/).
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Changed
+- **Full English Migration (`DEL-067`):** Migrated the entire repository—CLI help/usage/schema, Go runtime and error messages, MCP tool/resource descriptions, HTML dashboard, interactive GitHub Pages guide (`docs/interactive/index.html`), all 17 skills and 3 rules (`.agents/`, `plugin/`, and embedded scaffold templates with automated byte-for-byte parity testing), root/GitHub governance files, and core `docs-ai/` documentation—to canonical English.
+- **Canonical English Contracts with Legacy PT-BR Compatibility (`DEL-067`):**
+  - `internal/handoff`: Switched canonical handoff keys (`FROM`, `TO`, `SCOPE`, `FILES`, `SECURITY_REQUIREMENTS`, `CONFIRMED`, `ASSUMPTIONS`, `RISKS`, `SIGNALS`, `NEXT`, `REASON`), status (`ok` / `blocked`), and **JSON output struct tags** (`from`, `to`, `scope`, `files`, `security_requirements`, `confirmed`, `assumptions`, `risks`, `signals`, `next`, `reason`) to English. Legacy Portuguese input keys and `STATUS: bloqueado` remain accepted by the parser. *(Breaking JSON schema change for `pipeline-ai handoff validate -json` consumers.)*
+  - `internal/report` & `internal/validate`: Switched canonical report sections (`# Context`, `# Scope`, `# Implementation`, `# Tests`, `# Code Review`, `# Final Checklist`), finding levels (`ERROR` / `WARNING`), and CLI verdicts (`PASSED` / `FAILED`) to English while keeping backward-compatible Portuguese section aliases so historical reports (`DEL-001`..`DEL-066`) continue to pass validation.
+  - `docs-ai/` core filenames renamed to English (`DECISIONS.md`, `01-GLOBAL-INVARIANTS.md`, `03-MODULE-QUICK-MAP.md`, `PROJECT-CREATION-GUIDE.md`, `pipeline-flow.mmd`, and `docs-ai/articles/` with legacy PT-BR articles archived under `docs-ai/articles/pt-br/`). `pipeline://invariants` checks `01-GLOBAL-INVARIANTS.md` first with fallback to `01-INVARIANTES-GLOBAIS.md`.
+- **Scaffold Template Parity Fix (`DEL-067`):** Synced all 17 skills (including `pr-resolver`) across `.agents/skills/`, `plugin/skills/`, and `internal/scaffold/templates/agents/skills/`, eliminating prior drift and enforcing parity via `TestTemplatesAgentsSkillsParity`.
 
 ## [0.15.0] - 2026-12-16
 
-### Adicionado
-- **Provider Nativo Kronk (`DEL-061`):** 3º provider nativo `ProviderKronk = "kronk"` em `internal/sensor/semantic` (100% Go stdlib `net/http`) integrando o endpoint local `/v1/decide` (`KRONK_ENDPOINT`, `KRONK_MODEL`, `KRONK_API_KEY`) nos modos `noul`, `choice` e `score`, exposto na CLI (`pipeline-ai eval -provider kronk`), no schema e na tool MCP `pipeline_eval_semantic`.
-- **Batch de Múltiplos Presets (`DEL-062`):** Método `EvalBatchNoul` em `internal/sensor/semantic` (envio consolidado em 1 único request HTTP no `ProviderKronk` e fallback sequencial ordenado para `gemini`/`jev`) e flag `-presets` (ex.: `-presets yagni,minimalism`) em `pipeline-ai eval` e `pipeline-ai schema eval`.
-- **Distribuição Multiplataforma & Compatibilidade `CLAUDE.md` (`DEL-063`):** Configuração GoReleaser v2 (`.goreleaser.yaml`, `CGO_ENABLED=0`, `linux`/`darwin`/`windows` × `amd64`/`arm64`, `checksums.txt`) e suporte nativo a `CLAUDE.md` na raiz do repositório e no scaffold (`pipeline-ai init` via `CLAUDE.md.tmpl`).
-- **Workflow Seguro de Release Automática (`DEL-064`):** Novo workflow `.github/workflows/release.yml` acionado por tags SemVer estáveis (`v[0-9]+.[0-9]+.[0-9]+`), com gates pré-release obrigatórios (`verify`: `gofmt`, `go mod verify`, `go vet`, `go test -race`), publicação via `goreleaser/goreleaser-action@v6`, endurecimento `SEC-CI-01..04` e suíte de testes adversariais/fuzz em `cmd/pipeline-ai/release_workflow_test.go`.
+### Added
+- **Native Kronk Provider (`DEL-061`):** Third native provider `ProviderKronk = "kronk"` in `internal/sensor/semantic` (100% Go stdlib `net/http`) integrating the local `/v1/decide` endpoint (`KRONK_ENDPOINT`, `KRONK_MODEL`, `KRONK_API_KEY`) in `noul`, `choice`, and `score` modes, exposed via CLI (`pipeline-ai eval -provider kronk`), schema, and MCP tool `pipeline_eval_semantic`.
+- **Multi-Preset Batch Evaluation (`DEL-062`):** `EvalBatchNoul` in `internal/sensor/semantic` (single consolidated HTTP request on `ProviderKronk` with ordered sequential fallback on `gemini`/`jev`) and `-presets` flag (e.g., `-presets yagni,minimalism`) in `pipeline-ai eval` and `pipeline-ai schema eval`.
+- **Cross-Platform Distribution & `CLAUDE.md` Compatibility (`DEL-063`):** GoReleaser v2 configuration (`.goreleaser.yaml`, `CGO_ENABLED=0`, `linux`/`darwin`/`windows` × `amd64`/`arm64`, `checksums.txt`) and native `CLAUDE.md` support at repository root and in `pipeline-ai init` via `CLAUDE.md.tmpl`.
+- **Hardened Automated Release Workflow (`DEL-064`):** New `.github/workflows/release.yml` triggered by stable SemVer tags (`v[0-9]+.[0-9]+.[0-9]+`), with mandatory pre-release `verify` gates (`gofmt`, `go mod verify`, `go vet`, `go test -race`), GoReleaser publishing, `SEC-CI-01..04` hardening, and adversarial/fuzz test suite in `cmd/pipeline-ai/release_workflow_test.go`.
 
-### Documentação
-- **Guia Interativo Atualizado (`DEL-065`):** `docs/interactive/index.html` sincronizado com `DEL-061` a `DEL-064` conforme regra D-46, acompanhado de atualização de `README.md`, `SECURITY.md` e bump para `v0.15.0`.
+### Documentation
+- **Interactive Guide Updated (`DEL-065`):** Synchronized `docs/interactive/index.html` with `DEL-061` through `DEL-064` per rule D-46, alongside updates to `README.md`, `SECURITY.md`, and version bump to `v0.15.0`.
 
 ## [0.14.1] - 2026-12-11
 
-### Corrigido
-- **Correção (`DEL-060`):** `defaultCmdRunner` em `internal/pr/pr.go` agora separa `stdout` e `stderr` com `bytes.Buffer` via `cmd.Run()`, evitando que avisos do `gh` CLI no `stderr` (ex.: `hint: ...`) contaminem o JSON retornado em `pipeline-ai pr comments -json`.
+### Fixed
+- **PR Comments stderr Isolation (`DEL-060`):** `defaultCmdRunner` in `internal/pr/pr.go` now separates `stdout` and `stderr` with `bytes.Buffer` via `cmd.Run()`, preventing `gh` CLI stderr hints from corrupting JSON returned by `pipeline-ai pr comments -json`.
 
 ## [0.14.0] - 2026-12-10
 
-### Adicionado
-- **Classificador Híbrido Determinístico (`DEL-053`):** Novo pacote `internal/triage` (zero tokens) e subcomando `pipeline-ai triage classify` (`-text`, `-paths`, `-labels`, `-dir`, `-json`) com classificação de tipo, detecção de superfície de segurança, sugestão de módulos/skills e **Clarity Gate**.
-- **PR Review Resolver (`DEL-054`):** Novo pacote `internal/pr`, subcomando `pipeline-ai pr comments -json` (coleta via `gh` com classificação determinística `blocker`/`suggestion`/`question`/`nitpick` e Bounded Output) e nova skill `pr-resolver`.
-- **Isolamento via `git worktree` (`DEL-055`):** Flags `-worktree` em `pipeline-ai delivery open` e `-remove-worktree` em `delivery close`, persistindo `worktree_path` e `branch` em `ActiveDelivery`.
-- **Fila Leve em JSON (`DEL-056`):** Novo pacote `internal/queue` (`.pipeline-state/queue.json`, zero SQLite) e subcomando `pipeline-ai queue <add|next|done|fail|list>` com priorização fixa (`resolve_pr > finalize > implement`) e circuit breaker automático (`blocked` ao atingir `max_attempts`).
-- **Gemini 4 Neon & Carbon na Thinking Tier Matrix (`DEL-057`):** Campo `routing_profile` (`hydrogen` / `neon` / `carbon`) em `internal/config`, `ModelRoutingForProfile`, mapeamento de `pr-resolver` e exposição em `pipeline://routing`.
+### Added
+- **Deterministic Hybrid Triage Classifier (`DEL-053`):** New `internal/triage` package (zero tokens) and `pipeline-ai triage classify` subcommand (`-text`, `-paths`, `-labels`, `-dir`, `-json`) with type classification, security-surface detection, module/skill recommendations, and **Clarity Gate**.
+- **PR Review Resolver (`DEL-054`):** New `internal/pr` package, `pipeline-ai pr comments -json` subcommand (via `gh` with deterministic `blocker`/`suggestion`/`question`/`nitpick` classification and Bounded Output), and new `pr-resolver` skill.
+- **Git Worktree Isolation (`DEL-055`):** `-worktree` flag on `pipeline-ai delivery open` and `-remove-worktree` on `delivery close`, persisting `worktree_path` and `branch` in `ActiveDelivery`.
+- **Lightweight JSON Queue (`DEL-056`):** New `internal/queue` package (`.pipeline-state/queue.json`, zero SQLite) and `pipeline-ai queue <add|next|done|fail|list>` with fixed priority (`resolve_pr > finalize > implement`) and automatic circuit breaker (`blocked` upon reaching `max_attempts`).
+- **Gemini 4 Neon & Carbon in Thinking Tier Matrix (`DEL-057`):** Added `routing_profile` (`hydrogen` / `neon` / `carbon`) in `internal/config`, `ModelRoutingForProfile`, `pr-resolver` mapping, and exposure via `pipeline://routing`.
 
-### Documentação
-- **Guia Interativo Atualizado (`DEL-058`):** `docs/interactive/index.html` sincronizado com todas as entregas `DEL-050` a `DEL-057` (regra D-46).
+### Documentation
+- **Interactive Guide Updated (`DEL-058`):** Synchronized `docs/interactive/index.html` with all deliveries `DEL-050` through `DEL-057` (rule D-46).
 
 ## [0.13.0] - 2026-12-01
 
-### Adicionado
-- **Ciclo Gemini 4 Hydrogen & Telemetria por Provider/Modelo (`DEL-043`, `DEL-050`):** `RecordSemanticEvalWithProvider`, agregação `ByProvider`/`ByModel`, gate semântico advisory (`-semantic-gate`), resource MCP `pipeline://routing` e cards de breakdown determinístico por Provider e Modelo no Dashboard Generative UI.
-- **Supply Chain Security (`DEL-045`, `DEL-051`):** Sensor nativo `govulncheck` (`-vuln` / `include_vuln`, `StatusSkip` gracioso, `BoundOutput`) e auto-trigger automático no `runner` quando `go.mod` ou `go.sum` mudarem no working tree ou no diff contra `main`.
-- **Modo Read-Only `-dry-run` (`DEL-048`, D-47):** Preview JSON não-destrutivo em `init`, `sync` e `plugin install` (`PlanInit`, `PlanSync`, `PlanInstallToDir`).
-- **Community Standards:** Adicionados `CODE_OF_CONDUCT.md`, `SECURITY.md` e `ACCESSIBILITY.md`.
+### Added
+- **Gemini 4 Hydrogen Cycle & Provider/Model Telemetry (`DEL-043`, `DEL-050`):** `RecordSemanticEvalWithProvider`, `ByProvider`/`ByModel` aggregation, advisory semantic gate (`-semantic-gate`), MCP resource `pipeline://routing`, and deterministic Provider/Model breakdown cards in the Generative UI Dashboard.
+- **Supply Chain Security (`DEL-045`, `DEL-051`):** Native `govulncheck` sensor (`-vuln` / `include_vuln`, graceful `StatusSkip`, `BoundOutput`) and automatic trigger in `runner` whenever `go.mod` or `go.sum` change in the working tree or diff against `main`.
+- **Read-Only `-dry-run` Mode (`DEL-048`, D-47):** Non-destructive JSON preview in `init`, `sync`, and `plugin install` (`PlanInit`, `PlanSync`, `PlanInstallToDir`).
+- **Community Standards:** Added `CODE_OF_CONDUCT.md`, `SECURITY.md`, and `ACCESSIBILITY.md`.
 
-### Documentação
-- **Guia Interativo & Documentação Viva (`DEL-046`, `DEL-047`, `DEL-044`, `DEL-049`):** Guia passo a passo autocontido em `docs/interactive/index.html` publicado em GitHub Pages (`deploy-pages.yml`), regra D-46 em `docs-update`, e artigos técnicos/infográficos (Gemini 4 Hydrogen e Guia Interativo).
+### Documentation
+- **Interactive Guide & Living Documentation (`DEL-046`, `DEL-047`, `DEL-044`, `DEL-049`):** Self-contained step-by-step guide in `docs/interactive/index.html` published via GitHub Pages (`deploy-pages.yml`), rule D-46 in `docs-update`, and technical articles/infographics (Gemini 4 Hydrogen and Interactive Guide).
 
 ## [0.12.0] - 2026-11-26
 
-### Adicionado
-- **Bounded Output, Smart Test Filtering & Partial Results (`DEL-037`, D-39):** Teto padrão de 8 KB por sensor (`-max-output-bytes`, `-verbose-output`), supressão de blocos `--- PASS`/`--- SKIP` em testes aprovados, preservação integral de `--- FAIL` e metadados explícitos (`truncated`, `total_bytes`, `omitted_bytes`, `failed_tests`) na CLI e MCP (`pipeline_run_sensors`, `pipeline_run_pipeline`).
-- **Agent Mode, Detecção de TTY & Cobertura JSON Integral (`DEL-038`, D-40):** Flags globais `-agent` / `-no-agent` e variáveis `PIPELINE_AGENT_MODE` / `AI_AGENT`, detecção de terminal via `isTTY` (`os.ModeCharDevice`), hardening não-interativo no `init` (`-non-interactive`, `-json`) e saída JSON estruturada em 100% dos subcomandos (`version`, `delivery status`, `module list`, `plugin verify`, `plugin install`, `sync`, `init`).
-- **Gemini 4 Hydrogen Routing & Native Semantic Provider (`DEL-039`, D-41):** Matriz `model_routing` em `.pipeline-ai.json` (`DefaultModelRouting` e `ResolveSkillModel`) exposta em `pipeline://catalog`, e provider nativo `"gemini"` em `internal/sensor/semantic`, `pipeline-ai eval` e `pipeline_eval_semantic` usando `generateContent`, `responseSchema`, `thinkingConfig.thinkingLevel` e header `x-goog-api-key` em 100% Go stdlib.
-- **Discovery & Schema Introspection (`DEL-040`, D-42):** Subcomando `pipeline-ai schema [comando]` e flag global `-schema` / `--schema` com catálogo declarativo (`cmd/pipeline-ai/schema.go`) de flags globais, variáveis de ambiente e todos os 17 comandos sem efeitos colaterais.
-- **Helpful Errors & Guided Recovery (`DEL-041`, D-43):** Sugestão automática de comandos por distância de Levenshtein (`suggestCommand`), respostas estruturadas (`cause`, `hint`, `fix_command`) na CLI (`writeCLIError`) e no servidor MCP (`sendToolError`).
+### Added
+- **Bounded Output, Smart Test Filtering & Partial Results (`DEL-037`, D-39):** Default 8 KB ceiling per sensor (`-max-output-bytes`, `-verbose-output`), suppression of `--- PASS`/`--- SKIP` blocks on passing tests, full preservation of `--- FAIL`, and explicit metadata (`truncated`, `total_bytes`, `omitted_bytes`, `failed_tests`) in CLI and MCP (`pipeline_run_sensors`, `pipeline_run_pipeline`).
+- **Agent Mode, TTY Detection & Full JSON Coverage (`DEL-038`, D-40):** Global `-agent` / `-no-agent` flags and `PIPELINE_AGENT_MODE` / `AI_AGENT` env vars, TTY detection via `isTTY` (`os.ModeCharDevice`), non-interactive hardening on `init` (`-non-interactive`, `-json`), and structured JSON output across 100% of subcommands (`version`, `delivery status`, `module list`, `plugin verify`, `plugin install`, `sync`, `init`).
+- **Gemini 4 Hydrogen Routing & Native Semantic Provider (`DEL-039`, D-41):** `model_routing` matrix in `.pipeline-ai.json` (`DefaultModelRouting` and `ResolveSkillModel`) exposed in `pipeline://catalog`, and native `"gemini"` provider in `internal/sensor/semantic`, `pipeline-ai eval`, and `pipeline_eval_semantic` using `generateContent`, `responseSchema`, `thinkingConfig.thinkingLevel`, and `x-goog-api-key` header in 100% Go stdlib.
+- **Discovery & Schema Introspection (`DEL-040`, D-42):** `pipeline-ai schema [command]` subcommand and global `-schema` / `--schema` flag with declarative catalog (`cmd/pipeline-ai/schema.go`) of global flags, environment variables, and all commands without side effects.
+- **Helpful Errors & Guided Recovery (`DEL-041`, D-43):** Automatic Levenshtein command suggestions (`suggestCommand`) and structured error guidance (`cause`, `hint`, `fix_command`) in CLI (`writeCLIError`) and MCP server (`sendToolError`).
 
-### Documentação
-- **Ajustes no 5º Artigo Técnico (`DEL-036`):** Ajustes de formatação e legibilidade no pacote do 5º artigo técnico (`post-feed-linkedin-yagni.txt`).
+### Documentation
+- **5th Technical Article Polish (`DEL-036`):** Formatting and readability improvements for the 5th technical article package.
 
 ## [0.11.0] - 2026-11-09
 
-### Adicionado
-- **Decision Ladder Anti-Overengineering (`DEL-034`):** Escada de decisão de 5 degraus (`1. YAGNI → 2. Reuso no repo → 3. Stdlib → 4. Dependência já instalada → 5. Código novo mínimo`) incorporada nas skills `architecture-guardrails`, `dev-implementation` e `code-reviewer` (em `.agents/skills/`, templates embutidos de `scaffold` e `plugin/skills/`).
-- **Debt Ledger Determinístico (`internal/debt` — `DEL-034`):** Novo pacote em Go 1.24 puro (`ParseComment` e `ScanDir`) para rastrear atalhos deliberados de engenharia anotados com `// shortcut: <limite> | upgrade: <gatilho>`, blindado por `FuzzParseComment`.
-- **Subcomando CLI `pipeline-ai debt` e Tool MCP `pipeline_list_debt` (`DEL-034`):** Listagem determinística do inventário de atalhos deliberados em formato legível ou JSON (`-json`), ignorando arquivos `*_test.go` e diretórios ocultos/`vendor`/`node_modules`.
-- **Preset Semântico YAGNI (`pipeline-ai eval -preset yagni` — `DEL-034`):** Função `semantic.ResolvePreset` (`yagni`, `minimalism`, `ponytail`) integrada à CLI (`-preset`) e à tool MCP `pipeline_eval_semantic` (`preset`).
-- **Seção Debt Ledger e Painel Jev no Dashboard Generative UI (`DEL-032`, `DEL-034`):** Painel de telemetria semântica Jev (`SemanticSummary`) na Aba 1 e seção "Atalhos Deliberados (Debt Ledger)" no HTML e Markdown do `pipeline-ai dashboard`.
-- **Integração Automática de `EventGate`, `delivery close` e MTTR Inferido nas Métricas DORA (`DEL-033`):** Síntese automática de métricas DORA a partir de eventos do `pipeline-ai run`, registro automático em `pipeline-ai delivery close` (`RecordDeliveryClose`) e cálculo automático de `TimeToRestore` (MTTR) em transições `EventGate(fail → pass)`.
-- **5º Artigo Técnico Oficial (`DEL-035`):** Pacote completo em `docs-ai/artigos/artigo-governanca-anti-overengineering-yagni.*` (PT-BR Markdown, LinkedIn HTML sem tabelas, Dev.to EN e post de feed).
+### Added
+- **Anti-Overengineering Decision Ladder (`DEL-034`):** 5-step decision ladder (`1. YAGNI → 2. Reuse in repo → 3. Stdlib → 4. Existing dependency → 5. Minimal new code`) embedded in `architecture-guardrails`, `dev-implementation`, and `code-reviewer` skills (across `.agents/skills/`, embedded scaffold templates, and `plugin/skills/`).
+- **Deterministic Debt Ledger (`internal/debt` — `DEL-034`):** Pure Go 1.24 package (`ParseComment` and `ScanDir`) tracking deliberate engineering shortcuts annotated with `// shortcut: <limit> | upgrade: <trigger>`, hardened with `FuzzParseComment`.
+- **CLI `pipeline-ai debt` & MCP `pipeline_list_debt` (`DEL-034`):** Deterministic inventory listing of deliberate shortcuts in human-readable or JSON (`-json`) format, ignoring `*_test.go` and hidden/`vendor`/`node_modules` directories.
+- **YAGNI Semantic Preset (`pipeline-ai eval -preset yagni` — `DEL-034`):** `semantic.ResolvePreset` (`yagni`, `minimalism`, `ponytail`) integrated into CLI (`-preset`) and MCP tool `pipeline_eval_semantic` (`preset`).
+- **Debt Ledger & Jev Panel in Generative UI Dashboard (`DEL-032`, `DEL-034`):** Jev semantic telemetry panel (`SemanticSummary`) in Tab 1 and "Deliberate Shortcuts (Debt Ledger)" section in `pipeline-ai dashboard` HTML and Markdown output.
+- **Automatic `EventGate`, `delivery close` & Inferred MTTR in DORA Metrics (`DEL-033`):** Automatic DORA synthesis from `pipeline-ai run` events, automatic recording on `pipeline-ai delivery close` (`RecordDeliveryClose`), and automatic `TimeToRestore` (MTTR) calculation on `EventGate(fail → pass)` transitions.
+- **5th Official Technical Article (`DEL-035`):** Full article package for anti-overengineering & YAGNI governance.
 
 ## [0.10.0] - 2026-11-05
 
-### Adicionado
-- Primitivas semânticas calibradas `EvalChoice` (`/v1/choice` com trava anti-alucinação `SEC-01`) e `EvalScore` (`/v1/score` com dupla trava `SEC-02`) em `internal/sensor/semantic` (`DEL-029`).
-- Telemetria semântica (`SemanticEvalEvent` e `SemanticSummary`) acoplada às métricas DORA e 4º artigo técnico oficial (`DEL-029`, `DEL-030`).
+### Added
+- Calibrated semantic primitives `EvalChoice` (`/v1/choice` with anti-hallucination guard `SEC-01`) and `EvalScore` (`/v1/score` with dual guard `SEC-02`) in `internal/sensor/semantic` (`DEL-029`).
+- Semantic telemetry (`SemanticEvalEvent` and `SemanticSummary`) coupled to DORA metrics and 4th official technical article (`DEL-029`, `DEL-030`).
 
-### Corrigido
-- Resolução recursiva de symlinks ancestrais no macOS (`resolveSymlinkAncestors`) em `internal/config` (`DEL-028`).
+### Fixed
+- Recursive ancestor symlink resolution on macOS (`resolveSymlinkAncestors`) in `internal/config` (`DEL-028`).

@@ -87,7 +87,7 @@ func TestEvalNoul_HappyPath(t *testing.T) {
 				t.Errorf("expected Reason=%q, got %q", tt.wantReason, decision.Reason)
 			}
 
-			// Validar envio de Authorization Header
+			// Verify Authorization header is sent
 			authHeader := capturedHeader.Get("Authorization")
 			if !strings.Contains(authHeader, apiKey) {
 				t.Errorf("expected Authorization header to contain API key, got: %q", authHeader)
@@ -241,11 +241,11 @@ func TestEvalNoul_Validation(t *testing.T) {
 }
 
 func TestEvalNoul_Security_TokenRedaction(t *testing.T) {
-	// SEC-01: Erros de requisição NÃO devem vazar o token de autenticação
+	// SEC-01: Request errors MUST NOT leak the authentication token
 	secretKey := "super-secret-jev-api-token-987654321"
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Simula erro de servidor
+		// Simulate server error
 		w.WriteHeader(http.StatusInternalServerError)
 		_, _ = w.Write([]byte(`internal server crash`))
 	}))
@@ -275,13 +275,13 @@ func TestEvalNoul_Security_TokenRedaction(t *testing.T) {
 }
 
 func TestEvalNoul_Security_MaxBodyBytes(t *testing.T) {
-	// SEC-02: Resposta maliciosa com payload gigante deve ser interrompida por MaxBodyBytes
+	// SEC-02: Malicious oversized payload must be rejected by MaxBodyBytes
 	maxAllowed := int64(512)
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		// Envia payload de 100KB, excedendo o limite de 512 bytes
+		// Send 100KB payload, exceeding the 512-byte limit
 		junk := strings.Repeat("A", 100*1024)
 		_, _ = io.WriteString(w, `{"decision": true, "reason": "`+junk+`"}`)
 	}))
@@ -311,7 +311,7 @@ func TestEvalNoul_Security_MaxBodyBytes(t *testing.T) {
 }
 
 func TestEvalNoul_Security_ContextTimeout(t *testing.T) {
-	// SEC-03: Timeout e cancelamento de context
+	// SEC-03: Context timeout and cancellation
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(200 * time.Millisecond)
 		w.WriteHeader(http.StatusOK)
@@ -368,13 +368,13 @@ func TestEvalNoul_HTTPErrors(t *testing.T) {
 			name:       "200 OK with malformed json returns error",
 			statusCode: http.StatusOK,
 			body:       `{"decision": true, confidence: invalid-json`,
-			wantErr:    nil, // Deve retornar erro de parse
+			wantErr:    nil, // Should return a parse error
 		},
 		{
 			name:       "200 OK with empty body returns error",
 			statusCode: http.StatusOK,
 			body:       ``,
-			wantErr:    nil, // Deve retornar erro de parse
+			wantErr:    nil, // Should return a parse error
 		},
 	}
 
@@ -457,7 +457,7 @@ func TestClient_Availability(t *testing.T) {
 	})
 
 	t.Run("CheckAvailable", func(t *testing.T) {
-		// Servidor saudável
+		// Healthy server
 		serverOK := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}))
@@ -472,7 +472,7 @@ func TestClient_Availability(t *testing.T) {
 			t.Errorf("CheckAvailable() = false for healthy server, want true")
 		}
 
-		// Servidor indisponível / 503
+		// Unavailable server / 503
 		serverFail := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusServiceUnavailable)
 		}))
@@ -978,7 +978,7 @@ func TestEvalScore(t *testing.T) {
 func TestGeminiProvider_EvalModesAndSecurity(t *testing.T) {
 	apiKey := "gem-secret-123"
 
-	t.Run("Headers e payload estruturado para REST Gemini generateContent", func(t *testing.T) {
+	t.Run("Headers and structured payload for Gemini REST generateContent", func(t *testing.T) {
 		var capturedReq *http.Request
 		var capturedBody []byte
 
@@ -1008,53 +1008,53 @@ func TestGeminiProvider_EvalModesAndSecurity(t *testing.T) {
 			Threshold: 0.8,
 		})
 		if err != nil {
-			t.Fatalf("EvalNoul retornou erro inesperado: %v", err)
+			t.Fatalf("EvalNoul returned unexpected error: %v", err)
 		}
 
 		if capturedReq.Method != http.MethodPost {
-			t.Errorf("Método HTTP = %q, esperado %q", capturedReq.Method, http.MethodPost)
+			t.Errorf("HTTP method = %q, want %q", capturedReq.Method, http.MethodPost)
 		}
 		if capturedReq.Header.Get("x-goog-api-key") != apiKey {
-			t.Errorf("Header x-goog-api-key = %q, esperado %q", capturedReq.Header.Get("x-goog-api-key"), apiKey)
+			t.Errorf("x-goog-api-key header = %q, want %q", capturedReq.Header.Get("x-goog-api-key"), apiKey)
 		}
 		if authHeader := capturedReq.Header.Get("Authorization"); authHeader != "" {
-			t.Errorf("Header Authorization não deve estar presente no provider Gemini, obteve %q", authHeader)
+			t.Errorf("Authorization header must not be present for Gemini provider, got %q", authHeader)
 		}
 		if strings.Contains(capturedReq.URL.RawQuery, "key=") {
-			t.Errorf("Query params na URL não devem conter 'key=', obteve %q", capturedReq.URL.RawQuery)
+			t.Errorf("URL query params must not contain 'key=', got %q", capturedReq.URL.RawQuery)
 		}
 
 		var payload map[string]any
 		if err := json.Unmarshal(capturedBody, &payload); err != nil {
-			t.Fatalf("Body enviado não é JSON válido: %v", err)
+			t.Fatalf("request body is not valid JSON: %v", err)
 		}
 
 		if _, ok := payload["contents"]; !ok {
-			t.Errorf("Payload enviado não contém campo 'contents': %s", string(capturedBody))
+			t.Errorf("request payload missing 'contents' field: %s", string(capturedBody))
 		}
 
 		genCfg, ok := payload["generationConfig"].(map[string]any)
 		if !ok {
-			t.Fatalf("Payload enviado não contém 'generationConfig': %s", string(capturedBody))
+			t.Fatalf("request payload missing 'generationConfig': %s", string(capturedBody))
 		}
 
 		if genCfg["responseMimeType"] != "application/json" {
-			t.Errorf("generationConfig.responseMimeType = %v, esperado 'application/json'", genCfg["responseMimeType"])
+			t.Errorf("generationConfig.responseMimeType = %v, want 'application/json'", genCfg["responseMimeType"])
 		}
 		if _, ok := genCfg["responseSchema"]; !ok {
-			t.Errorf("generationConfig.responseSchema ausente no payload: %v", genCfg)
+			t.Errorf("generationConfig.responseSchema missing from payload: %v", genCfg)
 		}
 
 		thinkingCfg, ok := genCfg["thinkingConfig"].(map[string]any)
 		if !ok {
-			t.Fatalf("generationConfig.thinkingConfig ausente no payload: %v", genCfg)
+			t.Fatalf("generationConfig.thinkingConfig missing from payload: %v", genCfg)
 		}
 		if thinkingCfg["thinkingLevel"] != "low" {
-			t.Errorf("thinkingConfig.thinkingLevel = %v, esperado 'low'", thinkingCfg["thinkingLevel"])
+			t.Errorf("thinkingConfig.thinkingLevel = %v, want 'low'", thinkingCfg["thinkingLevel"])
 		}
 	})
 
-	t.Run("EvalNoul com decodificação de campos", func(t *testing.T) {
+	t.Run("EvalNoul decodes response fields", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
@@ -1077,20 +1077,20 @@ func TestGeminiProvider_EvalModesAndSecurity(t *testing.T) {
 			Threshold: 0.8,
 		})
 		if err != nil {
-			t.Fatalf("EvalNoul retornou erro: %v", err)
+			t.Fatalf("EvalNoul returned error: %v", err)
 		}
 		if !dec.Decision {
-			t.Errorf("Decision = %v, quer true", dec.Decision)
+			t.Errorf("Decision = %v, want true", dec.Decision)
 		}
 		if dec.Confidence != 0.92 {
-			t.Errorf("Confidence = %v, quer 0.92", dec.Confidence)
+			t.Errorf("Confidence = %v, want 0.92", dec.Confidence)
 		}
 		if dec.Reason != "ok" {
-			t.Errorf("Reason = %q, quer 'ok'", dec.Reason)
+			t.Errorf("Reason = %q, want 'ok'", dec.Reason)
 		}
 	})
 
-	t.Run("EvalChoice com sucesso e rejeição SEC-01 de opção alucinada", func(t *testing.T) {
+	t.Run("EvalChoice succeeds on valid choice and rejects SEC-01 hallucinated option", func(t *testing.T) {
 		var respText string
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
@@ -1108,8 +1108,8 @@ func TestGeminiProvider_EvalModesAndSecurity(t *testing.T) {
 			Timeout:       2 * time.Second,
 		})
 
-		// 1. Sucesso com opção válida
-		respText = `{"selected":"feat","confidence":0.95,"options":{"feat":0.95,"fix":0.05},"reason":"feature detectada"}`
+		// 1. Success with valid option
+		respText = `{"selected":"feat","confidence":0.95,"options":{"feat":0.95,"fix":0.05},"reason":"feature detected"}`
 		dec, err := client.EvalChoice(context.Background(), semantic.EvalRequest{
 			State:     "add new function",
 			Question:  "type?",
@@ -1117,14 +1117,14 @@ func TestGeminiProvider_EvalModesAndSecurity(t *testing.T) {
 			Choices:   []string{"feat", "fix"},
 		})
 		if err != nil {
-			t.Fatalf("EvalChoice retornou erro inesperado: %v", err)
+			t.Fatalf("EvalChoice returned unexpected error: %v", err)
 		}
 		if dec.Selected != "feat" {
-			t.Errorf("Selected = %q, quer 'feat'", dec.Selected)
+			t.Errorf("Selected = %q, want 'feat'", dec.Selected)
 		}
 
-		// 2. Opção alucinada fora de Choices rejeitada com ErrInvalidChoice (SEC-01)
-		respText = `{"selected":"refactor","confidence":0.98,"options":{"refactor":0.98},"reason":"refactor detectado"}`
+		// 2. Hallucinated option outside Choices rejected with ErrInvalidChoice (SEC-01)
+		respText = `{"selected":"refactor","confidence":0.98,"options":{"refactor":0.98},"reason":"refactor detected"}`
 		_, err = client.EvalChoice(context.Background(), semantic.EvalRequest{
 			State:     "add new function",
 			Question:  "type?",
@@ -1132,14 +1132,14 @@ func TestGeminiProvider_EvalModesAndSecurity(t *testing.T) {
 			Choices:   []string{"feat", "fix"},
 		})
 		if err == nil {
-			t.Fatal("esperava erro ao retornar opção alucinada fora de choices, obteve nil")
+			t.Fatal("expected error for hallucinated option outside choices, got nil")
 		}
 		if !errors.Is(err, semantic.ErrInvalidChoice) {
-			t.Errorf("esperava ErrInvalidChoice, obteve: %v", err)
+			t.Errorf("expected ErrInvalidChoice, got: %v", err)
 		}
 	})
 
-	t.Run("EvalScore com sucesso e rejeição SEC-02 de score fora dos limites", func(t *testing.T) {
+	t.Run("EvalScore succeeds and rejects SEC-02 out-of-bounds score", func(t *testing.T) {
 		var respText string
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
@@ -1157,8 +1157,8 @@ func TestGeminiProvider_EvalModesAndSecurity(t *testing.T) {
 			Timeout:       2 * time.Second,
 		})
 
-		// 1. Sucesso com score válido
-		respText = `{"score":8.5,"max_score":10.0,"reason":"boa qualidade"}`
+		// 1. Success with valid score
+		respText = `{"score":8.5,"max_score":10.0,"reason":"good quality"}`
 		dec, err := client.EvalScore(context.Background(), semantic.EvalRequest{
 			State:     "clean code",
 			Question:  "score?",
@@ -1166,14 +1166,14 @@ func TestGeminiProvider_EvalModesAndSecurity(t *testing.T) {
 			MaxScore:  10.0,
 		})
 		if err != nil {
-			t.Fatalf("EvalScore retornou erro: %v", err)
+			t.Fatalf("EvalScore returned error: %v", err)
 		}
 		if dec.Score != 8.5 || dec.MaxScore != 10.0 {
-			t.Errorf("Score/MaxScore = %v/%v, quer 8.5/10.0", dec.Score, dec.MaxScore)
+			t.Errorf("Score/MaxScore = %v/%v, want 8.5/10.0", dec.Score, dec.MaxScore)
 		}
 
-		// 2. Score fora dos limites (maior que MaxScore) rejeitado com ErrInvalidScore (SEC-02)
-		respText = `{"score":15.0,"max_score":10.0,"reason":"score estourado"}`
+		// 2. Out-of-bounds score (greater than MaxScore) rejected with ErrInvalidScore (SEC-02)
+		respText = `{"score":15.0,"max_score":10.0,"reason":"score overflow"}`
 		_, err = client.EvalScore(context.Background(), semantic.EvalRequest{
 			State:     "code",
 			Question:  "score?",
@@ -1181,14 +1181,14 @@ func TestGeminiProvider_EvalModesAndSecurity(t *testing.T) {
 			MaxScore:  10.0,
 		})
 		if err == nil {
-			t.Fatal("esperava erro com score > max_score, obteve nil")
+			t.Fatal("expected error for score > max_score, got nil")
 		}
 		if !errors.Is(err, semantic.ErrInvalidScore) {
-			t.Errorf("esperava ErrInvalidScore, obteve: %v", err)
+			t.Errorf("expected ErrInvalidScore, got: %v", err)
 		}
 
-		// 3. Score negativo rejeitado com ErrInvalidScore (SEC-02)
-		respText = `{"score":-2.0,"max_score":10.0,"reason":"score negativo"}`
+		// 3. Negative score rejected with ErrInvalidScore (SEC-02)
+		respText = `{"score":-2.0,"max_score":10.0,"reason":"negative score"}`
 		_, err = client.EvalScore(context.Background(), semantic.EvalRequest{
 			State:     "code",
 			Question:  "score?",
@@ -1196,15 +1196,15 @@ func TestGeminiProvider_EvalModesAndSecurity(t *testing.T) {
 			MaxScore:  10.0,
 		})
 		if err == nil {
-			t.Fatal("esperava erro com score negativo, obteve nil")
+			t.Fatal("expected error for negative score, got nil")
 		}
 		if !errors.Is(err, semantic.ErrInvalidScore) {
-			t.Errorf("esperava ErrInvalidScore, obteve: %v", err)
+			t.Errorf("expected ErrInvalidScore, got: %v", err)
 		}
 	})
 
-	t.Run("SEC-03: Redação de apiKey em erro e MaxBodyBytes", func(t *testing.T) {
-		// Redação de erro HTTP contendo APIKey
+	t.Run("SEC-03: apiKey redaction on error and MaxBodyBytes", func(t *testing.T) {
+		// Redact HTTP error containing APIKey
 		srvErr := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusInternalServerError)
 			_, _ = w.Write([]byte("internal error leaking " + apiKey))
@@ -1224,13 +1224,13 @@ func TestGeminiProvider_EvalModesAndSecurity(t *testing.T) {
 			Threshold: 0.8,
 		})
 		if err == nil {
-			t.Fatal("esperava erro do servidor com status 500")
+			t.Fatal("expected server error for status 500")
 		}
 		if strings.Contains(err.Error(), apiKey) {
-			t.Fatalf("SEC-03 violação: erro expôs APIKey secreta: %v", err)
+			t.Fatalf("SEC-03 violation: error exposed secret APIKey: %v", err)
 		}
 
-		// MaxBodyBytes excedido retorna ErrResponseTooLarge
+		// Exceeding MaxBodyBytes returns ErrResponseTooLarge
 		srvLarge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
@@ -1252,26 +1252,26 @@ func TestGeminiProvider_EvalModesAndSecurity(t *testing.T) {
 			Threshold: 0.8,
 		})
 		if err == nil {
-			t.Fatal("esperava ErrResponseTooLarge, obteve nil")
+			t.Fatal("expected ErrResponseTooLarge, got nil")
 		}
 		if !errors.Is(err, semantic.ErrResponseTooLarge) {
-			t.Errorf("esperava ErrResponseTooLarge, obteve: %v", err)
+			t.Errorf("expected ErrResponseTooLarge, got: %v", err)
 		}
 	})
 
-	t.Run("ParseGeminiResponse extrai candidates e rejeita payloads invalidos", func(t *testing.T) {
-		t.Run("ParseGeminiResponse válido", func(t *testing.T) {
+	t.Run("ParseGeminiResponse extracts candidates and rejects invalid payloads", func(t *testing.T) {
+		t.Run("valid ParseGeminiResponse", func(t *testing.T) {
 			validJSON := []byte(`{"candidates":[{"content":{"parts":[{"text":"{\"decision\":true}"}]}}]}`)
 			partText, err := semantic.ParseGeminiResponse(validJSON)
 			if err != nil {
-				t.Fatalf("ParseGeminiResponse retornou erro inesperado: %v", err)
+				t.Fatalf("ParseGeminiResponse returned unexpected error: %v", err)
 			}
 			if string(partText) != `{"decision":true}` {
-				t.Errorf("ParseGeminiResponse extraiu %q, quer %q", string(partText), `{"decision":true}`)
+				t.Errorf("ParseGeminiResponse extracted %q, want %q", string(partText), `{"decision":true}`)
 			}
 		})
 
-		t.Run("ParseGeminiResponse com JSON inválido ou candidates vazio", func(t *testing.T) {
+		t.Run("ParseGeminiResponse with invalid JSON or empty candidates", func(t *testing.T) {
 			invalidInputs := [][]byte{
 				[]byte(`invalid json`),
 				[]byte(`{}`),
@@ -1280,7 +1280,7 @@ func TestGeminiProvider_EvalModesAndSecurity(t *testing.T) {
 			}
 			for _, in := range invalidInputs {
 				if _, err := semantic.ParseGeminiResponse(in); err == nil {
-					t.Errorf("ParseGeminiResponse(%q) esperava erro, obteve nil", string(in))
+					t.Errorf("ParseGeminiResponse(%q) expected error, got nil", string(in))
 				}
 			}
 		})
@@ -1288,7 +1288,7 @@ func TestGeminiProvider_EvalModesAndSecurity(t *testing.T) {
 }
 
 func TestKronkProvider_EvalModes(t *testing.T) {
-	t.Run("Modo noul sem APIKey obrigatória", func(t *testing.T) {
+	t.Run("noul mode without required APIKey", func(t *testing.T) {
 		var capturedReq *http.Request
 		var capturedBody []byte
 
@@ -1310,7 +1310,7 @@ func TestKronkProvider_EvalModes(t *testing.T) {
 		})
 
 		if !client.IsConfigured() {
-			t.Fatal("IsConfigured() = false para ProviderKronk sem APIKey, esperado true")
+			t.Fatal("IsConfigured() = false for ProviderKronk without APIKey, want true")
 		}
 
 		dec, err := client.EvalNoul(context.Background(), semantic.EvalRequest{
@@ -1319,47 +1319,47 @@ func TestKronkProvider_EvalModes(t *testing.T) {
 			Threshold: 0.8,
 		})
 		if err != nil {
-			t.Fatalf("EvalNoul retornou erro inesperado: %v", err)
+			t.Fatalf("EvalNoul returned unexpected error: %v", err)
 		}
 
 		if capturedReq.Method != http.MethodPost {
-			t.Errorf("Método HTTP = %q, esperado %q", capturedReq.Method, http.MethodPost)
+			t.Errorf("HTTP method = %q, want %q", capturedReq.Method, http.MethodPost)
 		}
 		if auth := capturedReq.Header.Get("Authorization"); auth != "" {
-			t.Errorf("Header Authorization deveria estar vazio quando APIKey == \"\", obteve %q", auth)
+			t.Errorf("Authorization header should be empty when APIKey == \"\", got %q", auth)
 		}
 
 		var payload map[string]any
 		if err := json.Unmarshal(capturedBody, &payload); err != nil {
-			t.Fatalf("Body enviado não é JSON válido: %v", err)
+			t.Fatalf("request body is not valid JSON: %v", err)
 		}
 		if _, ok := payload["model"]; !ok {
-			t.Errorf("Payload enviado não contém campo 'model': %s", string(capturedBody))
+			t.Errorf("request payload missing 'model' field: %s", string(capturedBody))
 		}
 		if payload["state"] != "func ok() {}" {
-			t.Errorf("Payload 'state' = %v, esperado 'func ok() {}'", payload["state"])
+			t.Errorf("payload 'state' = %v, want 'func ok() {}'", payload["state"])
 		}
 		questions, ok := payload["questions"].(map[string]any)
 		if !ok {
-			t.Fatalf("Payload não contém 'questions': %s", string(capturedBody))
+			t.Fatalf("payload missing 'questions': %s", string(capturedBody))
 		}
 		evalQ, ok := questions["eval"].(map[string]any)
 		if !ok {
-			t.Fatalf("Payload não contém 'questions.eval': %s", string(capturedBody))
+			t.Fatalf("payload missing 'questions.eval': %s", string(capturedBody))
 		}
 		if evalQ["type"] != "noul" {
-			t.Errorf("questions.eval.type = %v, esperado 'noul'", evalQ["type"])
+			t.Errorf("questions.eval.type = %v, want 'noul'", evalQ["type"])
 		}
 
 		if !dec.Decision {
-			t.Errorf("Decision = %v, esperado true", dec.Decision)
+			t.Errorf("Decision = %v, want true", dec.Decision)
 		}
 		if dec.Confidence != 0.91 {
-			t.Errorf("Confidence = %v, esperado 0.91", dec.Confidence)
+			t.Errorf("Confidence = %v, want 0.91", dec.Confidence)
 		}
 	})
 
-	t.Run("Modo choice com criteria e opções", func(t *testing.T) {
+	t.Run("choice mode with criteria and options", func(t *testing.T) {
 		var capturedBody []byte
 
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1384,40 +1384,40 @@ func TestKronkProvider_EvalModes(t *testing.T) {
 			Choices:   []string{"feature", "bugfix", "refactor"},
 		})
 		if err != nil {
-			t.Fatalf("EvalChoice retornou erro inesperado: %v", err)
+			t.Fatalf("EvalChoice returned unexpected error: %v", err)
 		}
 
 		var payload map[string]any
 		if err := json.Unmarshal(capturedBody, &payload); err != nil {
-			t.Fatalf("Body enviado não é JSON válido: %v", err)
+			t.Fatalf("request body is not valid JSON: %v", err)
 		}
 		questions, ok := payload["questions"].(map[string]any)
 		if !ok {
-			t.Fatalf("Payload não contém 'questions': %s", string(capturedBody))
+			t.Fatalf("payload missing 'questions': %s", string(capturedBody))
 		}
 		evalQ, ok := questions["eval"].(map[string]any)
 		if !ok {
-			t.Fatalf("Payload não contém 'questions.eval': %s", string(capturedBody))
+			t.Fatalf("payload missing 'questions.eval': %s", string(capturedBody))
 		}
 		if evalQ["type"] != "choice" {
-			t.Errorf("questions.eval.type = %v, esperado 'choice'", evalQ["type"])
+			t.Errorf("questions.eval.type = %v, want 'choice'", evalQ["type"])
 		}
 		criteria, _ := evalQ["criteria"].(string)
 		for _, opt := range []string{"feature", "bugfix", "refactor"} {
 			if !strings.Contains(criteria, opt) {
-				t.Errorf("questions.eval.criteria = %q, esperava conter opção %q", criteria, opt)
+				t.Errorf("questions.eval.criteria = %q, want to contain option %q", criteria, opt)
 			}
 		}
 
 		if dec.Selected != "refactor" {
-			t.Errorf("Selected = %q, esperado 'refactor'", dec.Selected)
+			t.Errorf("Selected = %q, want 'refactor'", dec.Selected)
 		}
 		if dec.Confidence != 0.88 {
-			t.Errorf("Confidence = %v, esperado 0.88", dec.Confidence)
+			t.Errorf("Confidence = %v, want 0.88", dec.Confidence)
 		}
 	})
 
-	t.Run("Modo score", func(t *testing.T) {
+	t.Run("score mode", func(t *testing.T) {
 		var capturedBody []byte
 
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1442,34 +1442,34 @@ func TestKronkProvider_EvalModes(t *testing.T) {
 			MaxScore:  10.0,
 		})
 		if err != nil {
-			t.Fatalf("EvalScore retornou erro inesperado: %v", err)
+			t.Fatalf("EvalScore returned unexpected error: %v", err)
 		}
 
 		var payload map[string]any
 		if err := json.Unmarshal(capturedBody, &payload); err != nil {
-			t.Fatalf("Body enviado não é JSON válido: %v", err)
+			t.Fatalf("request body is not valid JSON: %v", err)
 		}
 		questions, ok := payload["questions"].(map[string]any)
 		if !ok {
-			t.Fatalf("Payload não contém 'questions': %s", string(capturedBody))
+			t.Fatalf("payload missing 'questions': %s", string(capturedBody))
 		}
 		evalQ, ok := questions["eval"].(map[string]any)
 		if !ok {
-			t.Fatalf("Payload não contém 'questions.eval': %s", string(capturedBody))
+			t.Fatalf("payload missing 'questions.eval': %s", string(capturedBody))
 		}
 		if evalQ["type"] != "score" {
-			t.Errorf("questions.eval.type = %v, esperado 'score'", evalQ["type"])
+			t.Errorf("questions.eval.type = %v, want 'score'", evalQ["type"])
 		}
 
 		if dec.Score != 8.5 {
-			t.Errorf("Score = %v, esperado 8.5", dec.Score)
+			t.Errorf("Score = %v, want 8.5", dec.Score)
 		}
 		if dec.MaxScore != 10.0 {
-			t.Errorf("MaxScore = %v, esperado 10.0", dec.MaxScore)
+			t.Errorf("MaxScore = %v, want 10.0", dec.MaxScore)
 		}
 	})
 
-	t.Run("Header Authorization Bearer enviado apenas quando APIKey != vazio e nunca na URL", func(t *testing.T) {
+	t.Run("Authorization Bearer header sent only when APIKey is non-empty and never in URL", func(t *testing.T) {
 		apiKey := "kronk-secret-token-456"
 		var capturedReq *http.Request
 
@@ -1494,15 +1494,15 @@ func TestKronkProvider_EvalModes(t *testing.T) {
 			Threshold: 0.8,
 		})
 		if err != nil {
-			t.Fatalf("EvalNoul retornou erro inesperado: %v", err)
+			t.Fatalf("EvalNoul returned unexpected error: %v", err)
 		}
 
 		wantAuth := "Bearer " + apiKey
 		if got := capturedReq.Header.Get("Authorization"); got != wantAuth {
-			t.Errorf("Header Authorization = %q, esperado %q", got, wantAuth)
+			t.Errorf("Authorization header = %q, want %q", got, wantAuth)
 		}
 		if strings.Contains(capturedReq.URL.String(), apiKey) {
-			t.Errorf("APIKey não deve aparecer na URL: %q", capturedReq.URL.String())
+			t.Errorf("APIKey must not appear in URL: %q", capturedReq.URL.String())
 		}
 	})
 }
@@ -1528,41 +1528,41 @@ func TestEvalBatchNoul_KronkSingleRequest(t *testing.T) {
 	})
 
 	questions := map[string]string{
-		"yagni":      "O código evita abstrações especulativas?",
-		"minimalism": "O código é simples e direto?",
+		"yagni":      "Does the code avoid speculative abstractions?",
+		"minimalism": "Is the code simple and direct?",
 	}
 
-	res, err := client.EvalBatchNoul(context.Background(), "codigo simples", questions, 0.8)
+	res, err := client.EvalBatchNoul(context.Background(), "simple code", questions, 0.8)
 	if err != nil {
-		t.Fatalf("EvalBatchNoul retornou erro inesperado: %v", err)
+		t.Fatalf("EvalBatchNoul returned unexpected error: %v", err)
 	}
 
 	if requestCount != 1 {
-		t.Errorf("requestCount = %d, esperado 1", requestCount)
+		t.Errorf("requestCount = %d, want 1", requestCount)
 	}
 
 	var payload map[string]any
 	if err := json.Unmarshal(capturedBody, &payload); err != nil {
-		t.Fatalf("Body enviado não é JSON válido: %v", err)
+		t.Fatalf("request body is not valid JSON: %v", err)
 	}
 	qMap, ok := payload["questions"].(map[string]any)
 	if !ok {
-		t.Fatalf("Payload não contém 'questions': %s", string(capturedBody))
+		t.Fatalf("payload missing 'questions': %s", string(capturedBody))
 	}
 	if _, ok := qMap["yagni"]; !ok {
-		t.Errorf("Payload não contém 'questions.yagni': %s", string(capturedBody))
+		t.Errorf("payload missing 'questions.yagni': %s", string(capturedBody))
 	}
 	if _, ok := qMap["minimalism"]; !ok {
-		t.Errorf("Payload não contém 'questions.minimalism': %s", string(capturedBody))
+		t.Errorf("payload missing 'questions.minimalism': %s", string(capturedBody))
 	}
 
 	if len(res) != 2 {
-		t.Fatalf("len(res) = %d, esperado 2", len(res))
+		t.Fatalf("len(res) = %d, want 2", len(res))
 	}
 	if res["yagni"] == nil || !res["yagni"].Decision {
-		t.Errorf("res[\"yagni\"].Decision = %+v, esperado true", res["yagni"])
+		t.Errorf("res[\"yagni\"].Decision = %+v, want true", res["yagni"])
 	}
 	if res["minimalism"] == nil || !res["minimalism"].Decision {
-		t.Errorf("res[\"minimalism\"].Decision = %+v, esperado true", res["minimalism"])
+		t.Errorf("res[\"minimalism\"].Decision = %+v, want true", res["minimalism"])
 	}
 }

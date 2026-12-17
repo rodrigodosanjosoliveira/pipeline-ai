@@ -1,17 +1,17 @@
-# Índice de Deliveries
+# Delivery Index
 
-Toda delivery precisa estar registrada aqui. O `pipeline-validate` procura o
-`delivery_id` neste arquivo e reprova o relatório se não encontrar.
+Every delivery must be registered here. `pipeline-validate` looks up the
+`delivery_id` in this file and rejects the report if it is missing.
 
-Ordem: mais recente primeiro.
+Order: most recent first.
 
-| ID | Task | Título | Tipo | Data | Status |
+| ID | Task | Title | Type | Date | Status |
 |---|---|---|---|---|---|
-| — | — | nenhuma delivery registrada | — | — | — |
+| — | — | no deliveries registered | — | — | — |
 
 <!--
-Formato da linha:
-| DEL-001 | TASK-42 | Valida expiração do token | feat | 2026-09-17 | merged |
+Row format:
+| DEL-001 | TASK-42 | Validate token expiration | feat | 2026-09-17 | merged |
 
-Status: draft, em revisão, merged, revertida
+Status: draft, in review, merged, reverted
 -->

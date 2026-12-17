@@ -2,32 +2,32 @@ version: '3'
 
 tasks:
   setup:
-    desc: Baixa dependências e sincroniza módulos
+    desc: Download dependencies and tidy Go modules
     cmds:
       - go mod download
       - go mod tidy
 
   fmt:
-    desc: Formata o código Go
+    desc: Format Go source code
     cmds:
       - gofmt -w .
 
   vet:
-    desc: Roda análise estática com go vet
+    desc: Run static analysis with go vet
     cmds:
       - go vet ./...
 
   test:
-    desc: Executa os testes unitários
+    desc: Run unit tests
     cmds:
       - go test -v ./...
 
   build:
-    desc: Compila a API
+    desc: Build the API server
     cmds:
       - go build -v ./cmd/api/...
 
   validate:
-    desc: Valida relatório de delivery
+    desc: Validate a delivery report
     cmds:
       - go tool pipeline-validate docs-ai/deliveries/{{.DELIVERY}}/report.md

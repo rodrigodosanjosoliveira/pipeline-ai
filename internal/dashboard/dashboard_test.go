@@ -16,7 +16,7 @@ func setupTestWorkspace(t *testing.T) string {
 	t.Helper()
 	tmpDir := t.TempDir()
 
-	// Cria .pipeline-ai.json
+	// Create .pipeline-ai.json
 	cfgJSON := `{
 		"version": 1,
 		"project_type": "api",
@@ -25,13 +25,13 @@ func setupTestWorkspace(t *testing.T) string {
 		"enabled_modules": ["release-ops"]
 	}`
 	if err := os.WriteFile(filepath.Join(tmpDir, ".pipeline-ai.json"), []byte(cfgJSON), 0644); err != nil {
-		t.Fatalf("falha ao criar .pipeline-ai.json: %v", err)
+		t.Fatalf("failed to create .pipeline-ai.json: %v", err)
 	}
 
-	// Cria diretório de métricas e metrics.json
+	// Create metrics directory and metrics.json
 	stateDir := filepath.Join(tmpDir, ".pipeline-state")
 	if err := os.MkdirAll(stateDir, 0755); err != nil {
-		t.Fatalf("falha ao criar .pipeline-state: %v", err)
+		t.Fatalf("failed to create .pipeline-state: %v", err)
 	}
 	now := time.Now()
 	mStore := metrics.NewStore(tmpDir)
@@ -58,34 +58,34 @@ func setupTestWorkspace(t *testing.T) string {
 	_ = metrics.RecordSemanticEval(tmpDir, "DEL-002", "choice", 45*time.Millisecond, true, 0.88)
 	_ = metrics.RecordSemanticEval(tmpDir, "DEL-002", "score", 55*time.Millisecond, false, 0.60)
 
-	// Cria docs-ai/deliveries/INDEX.md
+	// Create docs-ai/deliveries/INDEX.md
 	delivDir := filepath.Join(tmpDir, "docs-ai", "deliveries")
 	if err := os.MkdirAll(delivDir, 0755); err != nil {
-		t.Fatalf("falha ao criar docs-ai/deliveries: %v", err)
+		t.Fatalf("failed to create docs-ai/deliveries: %v", err)
 	}
-	indexContent := `# Índice de Deliveries
+	indexContent := `# Deliveries Index
 
-| ID | Task | Título | Tipo | Data | Status |
+| ID | Task | Title | Type | Date | Status |
 |---|---|---|---|---|---|
-| DEL-002 | TASK-002 | Correção crítica no sensor | bugfix | 2026-10-28 | merged |
-| DEL-001 | TASK-001 | Implementação de telemetria DORA | feat | 2026-10-27 | merged |
+| DEL-002 | TASK-002 | Critical fix in semantic sensor | bugfix | 2026-10-28 | merged |
+| DEL-001 | TASK-001 | DORA telemetry implementation | feat | 2026-10-27 | merged |
 `
 	if err := os.WriteFile(filepath.Join(delivDir, "INDEX.md"), []byte(indexContent), 0644); err != nil {
-		t.Fatalf("falha ao criar INDEX.md: %v", err)
+		t.Fatalf("failed to create INDEX.md: %v", err)
 	}
 
-	// Cria arquivo Go com atalho deliberado rastreável (shortcut)
+	// Create Go file with a tracked deliberate shortcut
 	srcDir := filepath.Join(tmpDir, "internal", "store")
 	if err := os.MkdirAll(srcDir, 0755); err != nil {
-		t.Fatalf("falha ao criar internal/store: %v", err)
+		t.Fatalf("failed to create internal/store: %v", err)
 	}
 	goFile := `package store
 
-// shortcut: armazenamento JSON local | upgrade: migrar para SQLite quando > 50MB
+// shortcut: local JSON storage | upgrade: migrate to SQLite when > 50MB
 type Store struct{}
 `
 	if err := os.WriteFile(filepath.Join(srcDir, "store.go"), []byte(goFile), 0644); err != nil {
-		t.Fatalf("falha ao criar store.go: %v", err)
+		t.Fatalf("failed to create store.go: %v", err)
 	}
 
 	return tmpDir
@@ -99,71 +99,71 @@ func TestCollectDashboardData(t *testing.T) {
 		checkData func(t *testing.T, data *dashboard.DashboardData)
 	}{
 		{
-			name:    "workspace completo com métricas e INDEX.md",
+			name:    "complete workspace with metrics and INDEX.md",
 			setupFn: setupTestWorkspace,
 			wantErr: false,
 			checkData: func(t *testing.T, data *dashboard.DashboardData) {
 				if data == nil {
-					t.Fatalf("esperava DashboardData não nil")
+					t.Fatalf("expected non-nil DashboardData")
 				}
 				if len(data.Deliveries) != 2 {
-					t.Errorf("len(Deliveries) = %d, esperado 2", len(data.Deliveries))
+					t.Errorf("len(Deliveries) = %d, want 2", len(data.Deliveries))
 				}
 				if data.Deliveries[0].ID != "DEL-002" {
-					t.Errorf("Deliveries[0].ID = %q, esperado DEL-002", data.Deliveries[0].ID)
+					t.Errorf("Deliveries[0].ID = %q, want DEL-002", data.Deliveries[0].ID)
 				}
 				if len(data.Pillars) < 4 {
-					t.Errorf("len(Pillars) = %d, esperado ao menos 4", len(data.Pillars))
+					t.Errorf("len(Pillars) = %d, want at least 4", len(data.Pillars))
 				}
 				if len(data.Skills) == 0 {
-					t.Errorf("esperava esteira de skills populada")
+					t.Errorf("expected populated skills pipeline")
 				}
 				if data.DORA.DeploymentsTotal != 2 {
-					t.Errorf("DORA.DeploymentsTotal = %d, esperado 2", data.DORA.DeploymentsTotal)
+					t.Errorf("DORA.DeploymentsTotal = %d, want 2", data.DORA.DeploymentsTotal)
 				}
 				if data.DORA.Semantic.TotalEvaluations != 3 {
-					t.Errorf("DORA.Semantic.TotalEvaluations = %d, esperado 3", data.DORA.Semantic.TotalEvaluations)
+					t.Errorf("DORA.Semantic.TotalEvaluations = %d, want 3", data.DORA.Semantic.TotalEvaluations)
 				}
 				if data.DORA.Semantic.ApprovedTotal != 2 || data.DORA.Semantic.RejectedTotal != 1 {
-					t.Errorf("DORA.Semantic Approved/Rejected = %d/%d, esperado 2/1", data.DORA.Semantic.ApprovedTotal, data.DORA.Semantic.RejectedTotal)
+					t.Errorf("DORA.Semantic Approved/Rejected = %d/%d, want 2/1", data.DORA.Semantic.ApprovedTotal, data.DORA.Semantic.RejectedTotal)
 				}
 				if data.DORA.Semantic.ByMode["noul"] != 1 || data.DORA.Semantic.ByMode["choice"] != 1 || data.DORA.Semantic.ByMode["score"] != 1 {
-					t.Errorf("DORA.Semantic.ByMode inesperado: %v", data.DORA.Semantic.ByMode)
+					t.Errorf("unexpected DORA.Semantic.ByMode: %v", data.DORA.Semantic.ByMode)
 				}
 				if data.Shortcuts.Total != 1 || len(data.Shortcuts.Items) != 1 {
-					t.Errorf("Shortcuts.Total = %d, len(Items) = %d, esperado 1/1", data.Shortcuts.Total, len(data.Shortcuts.Items))
+					t.Errorf("Shortcuts.Total = %d, len(Items) = %d, want 1/1", data.Shortcuts.Total, len(data.Shortcuts.Items))
 				} else {
 					item := data.Shortcuts.Items[0]
-					if item.Limit != "armazenamento JSON local" || item.UpgradeTrigger != "migrar para SQLite quando > 50MB" {
-						t.Errorf("Shortcuts.Items[0] inesperado: %+v", item)
+					if item.Limit != "local JSON storage" || item.UpgradeTrigger != "migrate to SQLite when > 50MB" {
+						t.Errorf("unexpected Shortcuts.Items[0]: %+v", item)
 					}
 				}
 			},
 		},
 		{
-			name: "workspace sem metrics.json",
+			name: "workspace without metrics.json",
 			setupFn: func(t *testing.T) string {
 				dir := t.TempDir()
 				delivDir := filepath.Join(dir, "docs-ai", "deliveries")
 				_ = os.MkdirAll(delivDir, 0755)
-				_ = os.WriteFile(filepath.Join(delivDir, "INDEX.md"), []byte("| ID | Task | Título | Tipo | Data | Status |\n|---|---|---|---|---|---|\n| DEL-001 | TASK-001 | Demo | feat | 2026-10-28 | draft |\n"), 0644)
+				_ = os.WriteFile(filepath.Join(delivDir, "INDEX.md"), []byte("| ID | Task | Title | Type | Date | Status |\n|---|---|---|---|---|---|\n| DEL-001 | TASK-001 | Demo | feat | 2026-10-28 | draft |\n"), 0644)
 				return dir
 			},
 			wantErr: false,
 			checkData: func(t *testing.T, data *dashboard.DashboardData) {
 				if data == nil {
-					t.Fatalf("esperava DashboardData não nil")
+					t.Fatalf("expected non-nil DashboardData")
 				}
 				if len(data.Deliveries) != 1 {
-					t.Errorf("len(Deliveries) = %d, esperado 1", len(data.Deliveries))
+					t.Errorf("len(Deliveries) = %d, want 1", len(data.Deliveries))
 				}
 				if data.DORA.DeploymentsTotal != 0 {
-					t.Errorf("DORA.DeploymentsTotal = %d, esperado 0", data.DORA.DeploymentsTotal)
+					t.Errorf("DORA.DeploymentsTotal = %d, want 0", data.DORA.DeploymentsTotal)
 				}
 			},
 		},
 		{
-			name: "workspace sem INDEX.md",
+			name: "workspace without INDEX.md",
 			setupFn: func(t *testing.T) string {
 				dir := t.TempDir()
 				stateDir := filepath.Join(dir, ".pipeline-state")
@@ -173,28 +173,28 @@ func TestCollectDashboardData(t *testing.T) {
 			wantErr: false,
 			checkData: func(t *testing.T, data *dashboard.DashboardData) {
 				if data == nil {
-					t.Fatalf("esperava DashboardData não nil")
+					t.Fatalf("expected non-nil DashboardData")
 				}
 				if len(data.Deliveries) != 0 {
-					t.Errorf("len(Deliveries) = %d, esperado 0", len(data.Deliveries))
+					t.Errorf("len(Deliveries) = %d, want 0", len(data.Deliveries))
 				}
 			},
 		},
 		{
-			name: "workspace vazio e limpo (diretório temporário vazio)",
+			name: "empty clean workspace (empty temporary directory)",
 			setupFn: func(t *testing.T) string {
 				return t.TempDir()
 			},
 			wantErr: false,
 			checkData: func(t *testing.T, data *dashboard.DashboardData) {
 				if data == nil {
-					t.Fatalf("esperava DashboardData não nil mesmo em diretório vazio")
+					t.Fatalf("expected non-nil DashboardData even in an empty directory")
 				}
 				if len(data.Deliveries) != 0 {
-					t.Errorf("len(Deliveries) = %d, esperado 0", len(data.Deliveries))
+					t.Errorf("len(Deliveries) = %d, want 0", len(data.Deliveries))
 				}
 				if len(data.Pillars) < 4 {
-					t.Errorf("len(Pillars) = %d, esperado 4 pilares padrão", len(data.Pillars))
+					t.Errorf("len(Pillars) = %d, want 4 default pillars", len(data.Pillars))
 				}
 			},
 		},
@@ -205,7 +205,7 @@ func TestCollectDashboardData(t *testing.T) {
 			dir := tt.setupFn(t)
 			data, err := dashboard.CollectDashboardData(dir)
 			if (err != nil) != tt.wantErr {
-				t.Fatalf("CollectDashboardData() erro = %v, wantErr = %v", err, tt.wantErr)
+				t.Fatalf("CollectDashboardData() error = %v, wantErr = %v", err, tt.wantErr)
 			}
 			if !tt.wantErr && tt.checkData != nil {
 				tt.checkData(t, data)
@@ -222,7 +222,7 @@ func TestRenderHTML(t *testing.T) {
 		wantContains []string
 	}{
 		{
-			name: "renderização de dashboard completo com métricas e entregas",
+			name: "render complete dashboard with metrics and deliveries",
 			data: &dashboard.DashboardData{
 				ProjectName: "pipeline-ai",
 				ProjectType: "api",
@@ -250,22 +250,22 @@ func TestRenderHTML(t *testing.T) {
 					},
 				},
 				Pillars: []dashboard.PillarInfo{
-					{Name: "PreToolUse Fail-Closed", Description: "Bloqueio determinístico de edição direta", Status: "Ativo"},
-					{Name: "Invariantes Globais", Description: "Go 1.24+, stdlib testing, zero CGO desktop", Status: "Ativo"},
-					{Name: "Gates Determinísticos", Description: "Suíte integrada de validação doctor/sensor", Status: "Ativo"},
-					{Name: "Rastreabilidade e Segurança", Description: "Contratos de handoff e shift-left security", Status: "Ativo"},
+					{Name: "PreToolUse Fail-Closed", Description: "Deterministic blocking of direct edits", Status: "Active"},
+					{Name: "Global Invariants", Description: "Go 1.24+, stdlib testing, zero CGO desktop", Status: "Active"},
+					{Name: "Deterministic Gates", Description: "Integrated doctor/sensor validation suite", Status: "Active"},
+					{Name: "Traceability and Security", Description: "Handoff contracts and shift-left security", Status: "Active"},
 				},
 				Skills: []dashboard.SkillInfo{
-					{Name: "pm-triage", Description: "Entrada e classificação"},
-					{Name: "architecture-guardrails", Description: "Limites de arquitetura"},
-					{Name: "test-writer", Description: "Testes Red phase"},
-					{Name: "dev-implementation", Description: "Implementação Green phase"},
+					{Name: "pm-triage", Description: "Entry point and classification"},
+					{Name: "architecture-guardrails", Description: "Architecture boundaries"},
+					{Name: "test-writer", Description: "Red-phase tests"},
+					{Name: "dev-implementation", Description: "Green-phase implementation"},
 				},
 				Deliveries: []dashboard.DeliverySummary{
 					{
 						ID:     "DEL-022",
 						Task:   "TASK-022",
-						Title:  "Dashboard HTML interativo de engenharia",
+						Title:  "Interactive HTML engineering dashboard",
 						Type:   "feat",
 						Date:   "2026-10-28",
 						Status: "draft",
@@ -277,8 +277,8 @@ func TestRenderHTML(t *testing.T) {
 						{
 							File:           "internal/store/store.go",
 							Line:           3,
-							Limit:          "armazenamento JSON local",
-							UpgradeTrigger: "migrar para SQLite quando > 50MB",
+							Limit:          "local JSON storage",
+							UpgradeTrigger: "migrate to SQLite when > 50MB",
 						},
 					},
 				},
@@ -287,7 +287,7 @@ func TestRenderHTML(t *testing.T) {
 			wantErr: false,
 			wantContains: []string{
 				"<!DOCTYPE html>",
-				"<html",
+				`<html lang="en" class="dark">`,
 				"tailwindcss",
 				"pipeline-ai",
 				"Deployment Frequency",
@@ -295,44 +295,44 @@ func TestRenderHTML(t *testing.T) {
 				"Change Failure Rate",
 				"Time to Restore",
 				"PreToolUse Fail-Closed",
-				"Invariantes Globais",
-				"Gates Determinísticos",
-				"Rastreabilidade e Segurança",
+				"Global Invariants",
+				"Deterministic Gates",
+				"Traceability and Security",
 				"pm-triage",
 				"test-writer",
 				"dev-implementation",
 				"DEL-022",
 				"TASK-022",
-				"Dashboard HTML interativo de engenharia",
+				"Interactive HTML engineering dashboard",
 				"draft",
-				"Sensor Semântico",
+				"Calibrated Semantic Sensor",
 				"83.3%",
 				"91.5%",
 				"noul",
 				"choice",
 				"score",
 				"internal/store/store.go",
-				"armazenamento JSON local",
-				"migrar para SQLite quando &gt; 50MB",
+				"local JSON storage",
+				"migrate to SQLite when &gt; 50MB",
 			},
 		},
 		{
-			name: "renderização tolerante com dados vazios (placeholders limpos)",
+			name: "graceful rendering with empty data (clean placeholders)",
 			data: &dashboard.DashboardData{
-				ProjectName: "projeto-novo",
+				ProjectName: "new-project",
 				ProjectType: "desktop",
 				Deliveries:  []dashboard.DeliverySummary{},
 			},
 			wantErr: false,
 			wantContains: []string{
 				"<!DOCTYPE html>",
-				"<html",
+				`<html lang="en" class="dark">`,
 				"tailwindcss",
-				"projeto-novo",
+				"new-project",
 			},
 		},
 		{
-			name:    "erro quando dados são nil",
+			name:    "error when data is nil",
 			data:    nil,
 			wantErr: true,
 		},
@@ -342,12 +342,12 @@ func TestRenderHTML(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			html, err := dashboard.RenderHTML(tt.data)
 			if (err != nil) != tt.wantErr {
-				t.Fatalf("RenderHTML() erro = %v, wantErr %v", err, tt.wantErr)
+				t.Fatalf("RenderHTML() error = %v, wantErr %v", err, tt.wantErr)
 			}
 			if !tt.wantErr {
 				for _, expected := range tt.wantContains {
 					if !strings.Contains(html, expected) {
-						t.Errorf("HTML renderizado não contém %q", expected)
+						t.Errorf("rendered HTML does not contain %q", expected)
 					}
 				}
 			}
@@ -364,7 +364,7 @@ func TestRenderHTMLSemanticBreakdown(t *testing.T) {
 		wantOrder       [][2]string
 	}{
 		{
-			name: "breakdown por provider e modelo ordenado por contagem decrescente",
+			name: "provider and model breakdown sorted by descending count",
 			semantic: metrics.SemanticSummary{
 				TotalEvaluations: 10,
 				ApprovedTotal:    9,
@@ -379,8 +379,8 @@ func TestRenderHTMLSemanticBreakdown(t *testing.T) {
 				},
 			},
 			wantContains: []string{
-				"Distribuição por Provider",
-				"Distribuição por Modelo",
+				"Distribution by Provider",
+				"Distribution by Model",
 				"gemini",
 				"ollama",
 				"gemini-4-hydrogen",
@@ -394,7 +394,7 @@ func TestRenderHTMLSemanticBreakdown(t *testing.T) {
 			},
 		},
 		{
-			name: "desempate alfabético determinístico quando contagens são iguais",
+			name: "deterministic alphabetical tie-breaker when counts are equal",
 			semantic: metrics.SemanticSummary{
 				TotalEvaluations: 4,
 				ByProvider: map[string]int{
@@ -407,8 +407,8 @@ func TestRenderHTMLSemanticBreakdown(t *testing.T) {
 				},
 			},
 			wantContains: []string{
-				"Distribuição por Provider",
-				"Distribuição por Modelo",
+				"Distribution by Provider",
+				"Distribution by Model",
 			},
 			wantOrder: [][2]string{
 				{"gemini", "ollama"},
@@ -416,21 +416,21 @@ func TestRenderHTMLSemanticBreakdown(t *testing.T) {
 			},
 		},
 		{
-			name: "fallback limpo quando ByProvider e ByModel são vazios ou nil",
+			name: "clean fallback when ByProvider and ByModel are empty or nil",
 			semantic: metrics.SemanticSummary{
 				TotalEvaluations: 0,
 				ByProvider:       nil,
 				ByModel:          map[string]int{},
 			},
 			wantContains: []string{
-				"Distribuição por Provider",
-				"Distribuição por Modelo",
-				"Nenhum provider registrado",
-				"Nenhum modelo registrado",
+				"Distribution by Provider",
+				"Distribution by Model",
+				"No providers recorded",
+				"No models recorded",
 			},
 		},
 		{
-			name: "escape HTML seguro para nomes de provider e modelo com payload XSS",
+			name: "safe HTML escaping for provider and model names with XSS payload",
 			semantic: metrics.SemanticSummary{
 				TotalEvaluations: 2,
 				ByProvider: map[string]int{
@@ -464,18 +464,18 @@ func TestRenderHTMLSemanticBreakdown(t *testing.T) {
 
 			html, err := dashboard.RenderHTML(data)
 			if err != nil {
-				t.Fatalf("RenderHTML() retornou erro inesperado: %v", err)
+				t.Fatalf("RenderHTML() returned unexpected error: %v", err)
 			}
 
 			for _, expected := range tt.wantContains {
 				if !strings.Contains(html, expected) {
-					t.Errorf("HTML renderizado não contém %q", expected)
+					t.Errorf("rendered HTML does not contain %q", expected)
 				}
 			}
 
 			for _, forbidden := range tt.wantNotContains {
 				if strings.Contains(html, forbidden) {
-					t.Errorf("HTML renderizado contém payload não escapado %q", forbidden)
+					t.Errorf("rendered HTML contains unescaped payload %q", forbidden)
 				}
 			}
 
@@ -483,11 +483,11 @@ func TestRenderHTMLSemanticBreakdown(t *testing.T) {
 				idxFirst := strings.Index(html, pair[0])
 				idxSecond := strings.Index(html, pair[1])
 				if idxFirst == -1 || idxSecond == -1 {
-					t.Errorf("não foi possível verificar ordem entre %q (idx=%d) e %q (idx=%d)", pair[0], idxFirst, pair[1], idxSecond)
+					t.Errorf("could not verify order between %q (idx=%d) and %q (idx=%d)", pair[0], idxFirst, pair[1], idxSecond)
 					continue
 				}
 				if idxFirst >= idxSecond {
-					t.Errorf("esperava %q (idx=%d) antes de %q (idx=%d) no HTML", pair[0], idxFirst, pair[1], idxSecond)
+					t.Errorf("expected %q (idx=%d) before %q (idx=%d) in HTML", pair[0], idxFirst, pair[1], idxSecond)
 				}
 			}
 		})

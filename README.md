@@ -4,79 +4,79 @@
 [![Go Version](https://img.shields.io/badge/Go-1.24+-00ADD8?logo=go)](go.mod)
 [![CI](https://github.com/rodrigodosanjosoliveira/pipeline-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/rodrigodosanjosoliveira/pipeline-ai/actions/workflows/ci.yml)
 
-Toolkit e padrão reutilizável para projetos de desenvolvimento assistido por agentes de IA, integrando nativamente Go no backend e o ecossistema **Antigravity**.
+Reusable toolkit and engineering pattern for AI-agent-assisted software development, natively integrating Go on the backend and the **Antigravity** ecosystem.
 
-> **Guia Interativo Step-by-Step:** Explore os 5 pilares do `pipeline-ai` (Governança Determinística, Bounded Output, Dual-Audience CLI, Gemini 4 Hydrogen Tiers e Supply Chain + DORA) com diagramas animados e navegação passo a passo em [GitHub Pages](https://rodrigodosanjosoliveira.github.io/pipeline-ai/) ou localmente em [`docs/interactive/index.html`](docs/interactive/index.html).
+> **Step-by-Step Interactive Guide:** Explore the 5 pillars of `pipeline-ai` (Deterministic Governance, Bounded Output, Dual-Audience CLI, Gemini 4 Hydrogen Tiers, and Supply Chain + DORA) with animated diagrams and step-by-step walkthroughs on [GitHub Pages](https://rodrigodosanjosoliveira.github.io/pipeline-ai/) or locally at [`docs/interactive/index.html`](docs/interactive/index.html).
 
-A ferramenta central é a CLI unificada **`pipeline-ai`**, compilada estaticamente em Go puro sem dependências externas:
+The core tool is the unified **`pipeline-ai`** CLI, statically compiled in pure Go with zero external dependencies:
 
-| Comando | Função |
+| Command | Purpose |
 |---|---|
-| `pipeline-ai init` | Utilitário de *scaffolding* que inicializa novos projetos completos em 1 comando com templates embutidos, suporte a `-non-interactive`, `-dry-run` e `-json` (D-40, D-47). |
-| `pipeline-ai run` | Pipeline Runner determinístico que executa em lote `doctor` → `sensor` → `validate` com auto-detecção de delivery, *Bounded Output* (`-max-output-bytes`, `-verbose-output`) e telemetria (D-27, D-39). |
-| `pipeline-ai plugin` | Validador e instalador oficial do plugin do Antigravity (`verify`, `install`, `-dry-run`, `-json`) (DEL-023, D-40, D-47). |
-| `pipeline-ai dashboard` | Gera dashboard HTML interativo e responsivo (Generative UI) com métricas DORA, esteira e entregas (DEL-022). |
-| `pipeline-ai metrics` | Motor de telemetria e observabilidade com cálculo determinístico das quatro métricas DORA (`summary`, `list`, `-json`) (DEL-020). |
-| `pipeline-ai handoff` | Parser e validador automatizado de contratos de transição entre skills (`validate`) com salvaguarda de Fuzzing (C12). |
-| `pipeline-ai hook` | Hook `PreToolUse` que impede edição direta em caminhos protegidos fora dos agents/skills autorizados (D-11). |
-| `pipeline-ai validate` | Valida o relatório de delivery antes do commit e abertura de PR, garantindo salvaguarda estrita de Git (D-14). Suporta flag `-json`. |
-| `pipeline-ai sync` | Sincroniza e atualiza skills (`.agents/skills`), regras e hooks em projetos existentes sem tocar em código de negócio (`-dry-run`, `-json`) (D-40, D-47). |
-| `pipeline-ai delivery` | Gerencia o ciclo da delivery ativa (`open`, `close`, `status`, `-json`), com suporte a TTL e governança temporal (D-21, D-40). |
-| `pipeline-ai sensor` | Executa sensores de qualidade (`fmt`, `vet`, `test`) com saída estruturada, *Bounded Output*, *Smart Test Filtering*, marcação de resultados parciais (`truncated`, `omitted_bytes`, `failed_tests`) e salvaguarda contra falsos positivos (`-json`, `-max-output-bytes`, `-verbose-output`) (D-24, D-39). |
-| `pipeline-ai module` | Gerencia módulos opcionais (`list`, `enable`, `disable`, `-json`) dinamicamente no `.pipeline-ai.json` (D-25, D-40). |
-| `pipeline-ai doctor` | Diagnostica a integridade do ambiente local (Go 1.24+, git, gh, pre-push hook e `.pipeline-ai.json`). Suporta `--json` para automações e CI. |
-| `pipeline-ai debt` | Lista e audita o inventário determinístico de atalhos deliberados (`// shortcut: <limite> \| upgrade: <gatilho>`) no código Go (`-dir`, `-json`) (D-38). |
-| `pipeline-ai eval` | Submete avaliação semântica calibrada (provedores `Jev`, `Gemini` e `Kronk`) nos modos `noul`, `choice` e `score`, via `-preset` ou em lote com `-presets` (D-34, D-35, D-38, D-41). |
-| `pipeline-ai version` | Exibe a versão instalada da CLI em formato texto ou estruturado (`-json`) (D-40). |
-| `pipeline-ai mcp` | Servidor MCP nativo (JSON-RPC 2.0 sobre stdio) expondo ferramentas de governança para Antigravity e IDEs. |
+| `pipeline-ai init` | Scaffolding utility that initializes complete new projects in 1 command using embedded templates, with `-non-interactive`, `-dry-run`, and `-json` support (D-40, D-47). |
+| `pipeline-ai run` | Deterministic Pipeline Runner that executes `doctor` → `sensor` → `validate` in batch with active delivery auto-detection, *Bounded Output* (`-max-output-bytes`, `-verbose-output`), and telemetry (D-27, D-39). |
+| `pipeline-ai plugin` | Official Antigravity plugin validator and installer (`verify`, `install`, `-dry-run`, `-json`) (DEL-023, D-40, D-47). |
+| `pipeline-ai dashboard` | Generates an interactive, responsive HTML dashboard (Generative UI) with DORA metrics, pipeline state, and deliveries (DEL-022). |
+| `pipeline-ai metrics` | Telemetry and observability engine with deterministic calculation of the four DORA metrics (`summary`, `list`, `-json`) (DEL-020). |
+| `pipeline-ai handoff` | Automated parser and validator for inter-skill handoff contracts (`validate`) hardened with fuzz testing (C12). |
+| `pipeline-ai hook` | `PreToolUse` hook that blocks direct edits to protected paths outside authorized agents/skills (D-11). |
+| `pipeline-ai validate` | Validates the delivery report before committing and opening a PR, enforcing strict Git safeguards (D-14). Supports `-json`. |
+| `pipeline-ai sync` | Synchronizes and updates skills (`.agents/skills`), rules, and hooks in existing projects without touching business code (`-dry-run`, `-json`) (D-40, D-47). |
+| `pipeline-ai delivery` | Manages the active delivery lifecycle (`open`, `close`, `status`, `-json`), with TTL support and temporal governance (D-21, D-40). |
+| `pipeline-ai sensor` | Runs quality sensors (`fmt`, `vet`, `test`) with structured output, *Bounded Output*, *Smart Test Filtering*, partial-result metadata (`truncated`, `omitted_bytes`, `failed_tests`), and false-positive safeguards (`-json`, `-max-output-bytes`, `-verbose-output`) (D-24, D-39). |
+| `pipeline-ai module` | Dynamically manages optional modules (`list`, `enable`, `disable`, `-json`) in `.pipeline-ai.json` (D-25, D-40). |
+| `pipeline-ai doctor` | Diagnoses local environment integrity (Go 1.24+, git, gh, pre-push hook, and `.pipeline-ai.json`). Supports `--json` for automation and CI. |
+| `pipeline-ai debt` | Lists and audits the deterministic inventory of deliberate shortcuts (`// shortcut: <limit> \| upgrade: <trigger>`) in Go code (`-dir`, `-json`) (D-38). |
+| `pipeline-ai eval` | Runs calibrated semantic evaluation (`Jev`, `Gemini`, and `Kronk` providers) in `noul`, `choice`, and `score` modes, via `-preset` or in batch via `-presets` (D-34, D-35, D-38, D-41). |
+| `pipeline-ai version` | Displays the installed CLI version in plain text or structured JSON (`-json`) (D-40). |
+| `pipeline-ai mcp` | Native MCP server (JSON-RPC 2.0 over stdio) exposing governance tools to Antigravity and IDEs. |
 
 > [!TIP]
-> **Dual-Audience CLI & Agent Mode (D-40):** A CLI opera nativamente para humanos e agentes de IA. Ao passar a flag `-agent` ou definir `PIPELINE_AGENT_MODE=1` (ou `AI_AGENT=1`), a CLI ativa automaticamente o modo estritamente não-interativo e saída estruturada JSON em 100% dos subcomandos (`version`, `delivery status`, `module list`, `plugin verify/install`, `sync`, `init`, `run`, `sensor`, `doctor`, `validate`, `handoff`, `debt`, `eval`, `metrics`). Comportamentos bloqueantes em `stdin` são prevenidos via detecção de terminal (`isTTY`).
+> **Dual-Audience CLI & Agent Mode (D-40):** The CLI operates natively for both humans and AI agents. Passing `-agent` or setting `PIPELINE_AGENT_MODE=1` (or `AI_AGENT=1`) automatically enables strict non-interactive mode and structured JSON output across 100% of subcommands (`version`, `delivery status`, `module list`, `plugin verify/install`, `sync`, `init`, `run`, `sensor`, `doctor`, `validate`, `handoff`, `debt`, `eval`, `metrics`). Blocking `stdin` reads are prevented via terminal detection (`isTTY`).
 
-*(Os binários individuais `pipeline-hook`, `pipeline-validate` e `pipeline-init` permanecem disponíveis para retrocompatibilidade com diretivas `tool` existentes).*
+*(The standalone binaries `pipeline-hook`, `pipeline-validate`, and `pipeline-init` remain available for backward compatibility with existing `tool` directives).*
 
 ---
 
-## Fluxo de Execução
+## Execution Flow
 
 ```mermaid
 flowchart LR
-    subgraph S1["📐 1. Escopo & Design (PRE)"]
+    subgraph S1["📐 1. Scope & Design (PRE)"]
         direction TB
-        T["pm-triage<br/>(Escopo, Sinais & DEL-ID)"]
-        AG["architecture-guardrails<br/>(Invariantes & REQUISITOS_SEGURANCA)"]
+        T["pm-triage<br/>(Scope, Signals & DEL-ID)"]
+        AG["architecture-guardrails<br/>(Invariants & SECURITY_REQUIREMENTS)"]
         DM["[data-model]<br/>(PostgreSQL / Mongo / Dynamo)"]
         T --> AG
-        AG -. "persistência" .-> DM
+        AG -. "persistence" .-> DM
     end
 
-    subgraph S2["🧪 2. TDD & Implementação"]
+    subgraph S2["🧪 2. TDD & Implementation"]
         direction TB
-        TW["test-writer<br/>(TDD, Testes Adversariais & Fuzzing)"]
-        HOOK{{"🛡️ PreToolUse Hook<br/>(Delivery Ativa TTL +<br/>editor_agents + immutable_paths)"}}
-        DEV["dev-implementation<br/>(Código estrito aos testes +<br/>gofmt PostToolUse)"]
+        TW["test-writer<br/>(TDD, Adversarial Tests & Fuzzing)"]
+        HOOK{{"🛡️ PreToolUse Hook<br/>(Active Delivery TTL +<br/>editor_agents + immutable_paths)"}}
+        DEV["dev-implementation<br/>(Code strictly scoped to tests +<br/>gofmt PostToolUse)"]
         TW --> HOOK --> DEV
     end
 
-    subgraph S3["🔍 3. Revisão & Segurança (POST)"]
+    subgraph S3["🔍 3. Review & Security (POST)"]
         direction TB
-        CR["code-reviewer<br/>(Bloqueios vs Sugestões — Sem escrita)"]
+        CR["code-reviewer<br/>(Blockers vs Suggestions — Read-only)"]
         MQ["[migration-reviewer] &<br/>[query-performance]"]
-        SR["security-review<br/>(Auditoria Diff vs PRE)"]
-        SC["supply-chain-review<br/>(govulncheck em go.mod/go.sum)"]
+        SR["security-review<br/>(Diff Audit vs PRE)"]
+        SC["supply-chain-review<br/>(govulncheck on go.mod/go.sum)"]
         CR --> MQ --> SR --> SC
     end
 
-    subgraph S4["🚀 4. Validação, Observabilidade & Entrega"]
+    subgraph S4["🚀 4. Validation, Observability & Delivery"]
         direction TB
-        QA["qa-validation<br/>(Suíte completa -race)"]
+        QA["qa-validation<br/>(Full -race test suite)"]
         RO["[release-ops]<br/>(SemVer & Manifests)"]
-        DU["docs-update<br/>(Relatório report.md & INDEX.md)"]
+        DU["docs-update<br/>(report.md & INDEX.md)"]
         RUN{{"⚡ pipeline-ai run<br/>(doctor → sensor → validate)<br/>+ Jev Semantic Eval (noul/choice/score)"}}
-        DORA[("📊 Telemetria Passiva<br/>Métricas DORA & Dashboard")]
+        DORA[("📊 Passive Telemetry<br/>DORA Metrics & Dashboard")]
         GD["git-delivery<br/>(Branch task/*, Commit & PR)"]
         QA --> RO --> DU --> RUN --> GD
-        RUN -. "grava eventos" .-> DORA
+        RUN -. "records events" .-> DORA
     end
 
     S1 -- "handoff validate" --> S2
@@ -86,90 +86,90 @@ flowchart LR
 
 ---
 
-## Estado
+## Status
 
-- Compilado e testado com **100% de sucesso em Go 1.24+** (stdlib pura, compatível com detector de concorrência `-race`).
-- Integrado nativamente ao ecossistema **Antigravity** via `.agents/hooks.json`, regras e **16 skills modulares**.
-- Automação via **`Taskfile.yml`**, distribuição multiplataforma via **GoReleaser v2** (`.goreleaser.yaml`) e workflows no **GitHub Actions** (`.github/workflows/ci.yml` e `.github/workflows/release.yml`).
-- Versão estável atual: **`v0.15.0`**.
+- Built and tested with **100% pass rate on Go 1.24+** (pure stdlib, compatible with the `-race` detector).
+- Natively integrated with the **Antigravity** ecosystem via `.agents/hooks.json`, rules, and **16 modular skills**.
+- Automated with **`Taskfile.yml`**, multi-platform distribution via **GoReleaser v2** (`.goreleaser.yaml`), and **GitHub Actions** workflows (`.github/workflows/ci.yml` and `.github/workflows/release.yml`).
+- Current stable version: **`v0.15.0`**.
 
 ---
 
-## Como Criar um Novo Projeto (1 Comando)
+## Creating a New Project (1 Command)
 
-Crie o diretório do novo projeto e execute o `pipeline-ai init` (ou `pipeline-init`) via `go run`:
+Create the project directory and run `pipeline-ai init` (or `pipeline-init`) via `go run`:
 
 ```bash
-mkdir ~/workspace/meu-novo-app && cd ~/workspace/meu-novo-app
+mkdir ~/workspace/my-new-app && cd ~/workspace/my-new-app
 
 go run github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-ai@latest init
 ```
 
-O utilitário guia você de forma interativa (ou via flags `-name`, `-type`, `-db`, `-module`, `-dir`, `-non-interactive`, `-json`) e entrega o projeto pronto:
-- `git init` e hook `.githooks/pre-push` instalados (bloqueando pushes diretos na `main`).
-- `go.mod` inicializado com diretivas `tool` apontando para a versão estável do `pipeline-ai`.
-- `.agents/` configurado com `hooks.json`, regras e as 16 skills do padrão.
-- `AGENTS.md`, `GEMINI.md` e `CLAUDE.md` com placeholders substituídos.
-- Estrutura completa de documentação e relatórios em `docs-ai/`.
+The utility walks you through setup interactively (or via `-name`, `-type`, `-db`, `-module`, `-dir`, `-non-interactive`, `-json`) and delivers a ready-to-use project:
+- `git init` and `.githooks/pre-push` hook installed (blocking direct pushes to `main`).
+- `go.mod` initialized with `tool` directives pointing to the stable version of `pipeline-ai`.
+- `.agents/` configured with `hooks.json`, rules, and all 16 standard skills.
+- `AGENTS.md`, `GEMINI.md`, and `CLAUDE.md` with placeholders interpolated.
+- Full documentation and delivery reporting layout under `docs-ai/`.
 
-Para esteiras de CI e agentes de IA autônomos, utilize o modo não-interativo com saída JSON estruturada (e `-dry-run` para pré-visualizar arquivos `create`/`overwrite` sem gravar em disco, D-47):
+For CI pipelines and autonomous AI agents, use non-interactive mode with structured JSON output (and `-dry-run` to preview `create`/`overwrite` actions without writing to disk, D-47):
 
 ```bash
-pipeline-ai init -name meu-novo-app -type desktop -db postgres -non-interactive -json
-pipeline-ai init -name meu-novo-app -type desktop -db postgres -non-interactive -dry-run -json
+pipeline-ai init -name my-new-app -type desktop -db postgres -non-interactive -json
+pipeline-ai init -name my-new-app -type desktop -db postgres -non-interactive -dry-run -json
 ```
 
-Consulte o [Guia de Criação de Projetos](docs-ai/GUIA-CRIACAO-PROJETOS.md) para detalhes.
+See the [Project Creation Guide](docs-ai/PROJECT-CREATION-GUIDE.md) for details.
 
 ---
 
-## Instalação em Projeto Existente
+## Installing in an Existing Project
 
-Requer Go 1.24 ou superior (a diretiva `tool` no `go.mod` é obrigatória):
+Requires Go 1.24 or later (the `tool` directive in `go.mod` is required):
 
 ```bash
 go get -tool github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-ai@v0.15.0
 ```
 
-*(Os comandos legados `cmd/pipeline-hook@v0.15.0` e `cmd/pipeline-validate@v0.15.0` também permanecem disponíveis).*
+*(The legacy commands `cmd/pipeline-hook@v0.15.0` and `cmd/pipeline-validate@v0.15.0` also remain available).*
 
-*(Se o repositório for privado, configure `go env -w GOPRIVATE="github.com/rodrigodosanjosoliveira/*"` e autentique o Git via SSH)*.
-
----
-
-## Catálogo de Skills Nativas (16 Skills)
-
-O fluxo do Antigravity é orquestrado por skills especializadas em `.agents/skills/`:
-
-### Núcleo Obrigatório (10)
-| Skill | Responsabilidade | Roteamento |
-|---|---|---|
-| `pm-triage` | Ponto de entrada de toda demanda. Classifica escopo, atribui `DEL-NNN` e roteia. | `architecture-guardrails` |
-| `architecture-guardrails` | Define a abordagem técnica, limites de implementação, bloqueia violação de invariantes e emite `REQUISITOS_SEGURANCA` no PRE quando `SECURITY: sim` (D-22). | `data-model` ou `test-writer` |
-| `test-writer` | Escreve os testes antes da implementação (TDD), testes adversariais de segurança e alvos de fuzzing determinísticos. | `dev-implementation` |
-| `dev-implementation` | Implementa o código estritamente dentro do escopo até os 4 gates passarem. | `code-reviewer` |
-| `code-reviewer` | Revisa o diff contra os invariantes e escopo. Não possui permissão de edição direta (D-04). | `migration-reviewer` / `query-performance` / `security-review` / `qa-validation` |
-| `security-review` | Audita o diff pós-implementação contra os `REQUISITOS_SEGURANCA` definidos no PRE (D-22) e superfícies sensíveis. | `supply-chain-review` ou `qa-validation` |
-| `supply-chain-review` | Audita alterações em `go.mod` e `go.sum` com `govulncheck` e `go mod verify`. | `qa-validation` |
-| `qa-validation` | Valida o comportamento entregue contra o escopo inicial com suíte completa de testes (`-race`). | `release-ops` ou `docs-update` |
-| `docs-update` | Atualiza documentação afetada e monta o relatório em `docs-ai/deliveries/`. | `git-delivery` |
-| `git-delivery` | Cria a branch `task/*`, o commit padronizado e abre o Pull Request (`gh pr create`). | Encerramento |
-
-### Módulos Opcionais (6)
-| Skill | Ativação | Responsabilidade |
-|---|---|---|
-| `release-ops` | `"release-ops"` | Versionamento SemVer, checklist de manifests e notas de release. |
-| `data-model` | `"data-model"` | Modelagem de dados para PostgreSQL (SQL), MongoDB (BSON) ou DynamoDB (PK/SK). |
-| `migration-reviewer` | `"migration-reviewer"` | Auditoria de scripts DDL em `migrations/` (idempotência, rollback, zero-downtime). |
-| `query-performance` | `"query-performance"` | Análise de planos de execução (`EXPLAIN`), índices adequados e eliminação de N+1. |
-| `context-loader` | `"context-loader"` | Carregamento seletivo de documentações externas e contratos de API sob demanda. |
-| `agent-auditor` | `"agent-auditor"` | Auditoria de integridade contra alucinação, drift e scope creep. |
+*(If the repository is private, configure `go env -w GOPRIVATE="github.com/rodrigodosanjosoliveira/*"` and authenticate Git via SSH)*.
 
 ---
 
-## Configuração (`.pipeline-ai.json`)
+## Native Skills Catalog (16 Skills)
 
-Exemplo de configuração para projeto desktop (`examples/desktop/.pipeline-ai.json`):
+The Antigravity workflow is orchestrated by specialized skills in `.agents/skills/`:
+
+### Mandatory Core (10)
+| Skill | Responsibility | Routing |
+|---|---|---|
+| `pm-triage` | Entry point for every request. Classifies scope, assigns `DEL-NNN`, and routes work. | `architecture-guardrails` |
+| `architecture-guardrails` | Defines technical approach and implementation boundaries, blocks invariant violations, and emits `SECURITY_REQUIREMENTS` in PRE when `SECURITY: yes` (D-22). | `data-model` or `test-writer` |
+| `test-writer` | Writes tests before implementation (TDD), adversarial security tests, and deterministic fuzz targets. | `dev-implementation` |
+| `dev-implementation` | Implements code strictly within the approved scope until all 4 gates pass. | `code-reviewer` |
+| `code-reviewer` | Reviews the diff against invariants and scope. Has no direct edit permissions (D-04). | `migration-reviewer` / `query-performance` / `security-review` / `qa-validation` |
+| `security-review` | Audits the post-implementation diff against the `SECURITY_REQUIREMENTS` defined in PRE (D-22) and sensitive surfaces. | `supply-chain-review` or `qa-validation` |
+| `supply-chain-review` | Audits changes in `go.mod` and `go.sum` using `govulncheck` and `go mod verify`. | `qa-validation` |
+| `qa-validation` | Validates delivered behavior against the initial scope with the full test suite (`-race`). | `release-ops` or `docs-update` |
+| `docs-update` | Updates affected documentation and assembles the report under `docs-ai/deliveries/`. | `git-delivery` |
+| `git-delivery` | Creates the `task/*` branch, standardized commit, and opens the Pull Request (`gh pr create`). | Completion |
+
+### Optional Modules (6)
+| Skill | Activation | Responsibility |
+|---|---|---|
+| `release-ops` | `"release-ops"` | SemVer versioning, manifest checklists, and release notes. |
+| `data-model` | `"data-model"` | Data modeling for PostgreSQL (SQL), MongoDB (BSON), or DynamoDB (PK/SK). |
+| `migration-reviewer` | `"migration-reviewer"` | DDL script auditing under `migrations/` (idempotency, rollback, zero-downtime). |
+| `query-performance` | `"query-performance"` | Execution plan analysis (`EXPLAIN`), index validation, and N+1 elimination. |
+| `context-loader` | `"context-loader"` | On-demand selective loading of external documentation and API contracts. |
+| `agent-auditor` | `"agent-auditor"` | Integrity audit against hallucinations, drift, and scope creep. |
+
+---
+
+## Configuration (`.pipeline-ai.json`)
+
+Example configuration for a desktop project (`examples/desktop/.pipeline-ai.json`):
 
 ```json
 {
@@ -209,259 +209,259 @@ Exemplo de configuração para projeto desktop (`examples/desktop/.pipeline-ai.j
 
 ---
 
-## Automação e Gates (`Taskfile.yml`)
+## Automation and Gates (`Taskfile.yml`)
 
-O repositório inclui rotinas determinísticas:
+The repository includes deterministic task shortcuts:
 
 ```bash
-task check      # Roda format check, go vet e suíte completa de testes
-task test:race  # Executa testes com detector de concorrência ativo
-task vuln       # Executa auditoria de vulnerabilidades com govulncheck
-task build      # Compila todos os pacotes e binários
+task check      # Run format check, go vet, and the full test suite
+task test:race  # Run tests with the race detector enabled
+task vuln       # Run vulnerability audit with govulncheck
+task build      # Build all packages and binaries
 ```
 
 ---
 
-## Validação de Entregas (`pipeline-validate`)
+## Delivery Validation (`pipeline-validate`)
 
-Antes de abrir o Pull Request, toda entrega é validada pelo binário em Go:
+Before opening a Pull Request, every delivery is validated by the Go binary:
 
 ```bash
 go tool pipeline-validate docs-ai/deliveries/DEL-001/report.md
 ```
 
-Ou com saída estruturada JSON para automações, bots e esteiras de CI:
+Or with structured JSON output for automation, bots, and CI pipelines:
 
 ```bash
 go tool pipeline-validate -json docs-ai/deliveries/DEL-001/report.md
 ```
 
-- **Exit code 0:** Aprovado.
-- **Exit code 1:** Reprovado (bloqueia o commit/PR caso haja marcadores `TODO`, checklist incompleto ou salvaguarda de segurança violada).
+- **Exit code 0:** Passed.
+- **Exit code 1:** Failed (blocks the commit/PR if `TODO` markers remain, checklist items are incomplete, or a security safeguard is violated).
 
 ---
 
-## Gestão de Entregas, Sensores e Módulos (v0.6.0 – v0.15.0)
+## Delivery Management, Sensors, and Modules (v0.6.0 – v0.15.0)
 
-A CLI unificada expande os recursos de governança autônoma e determinística:
+The unified CLI expands autonomous, deterministic governance capabilities:
 
-### Ciclo de Delivery (`pipeline-ai delivery`)
-Controla o estado e ciclo temporal das entregas (D-21, D-40):
+### Delivery Lifecycle (`pipeline-ai delivery`)
+Manages the active state and temporal lifecycle of deliveries (D-21, D-40):
 ```bash
-pipeline-ai delivery open DEL-035 TASK-035 "Release v0.11.0" 168h # Abre delivery com TTL de 7 dias
-pipeline-ai delivery status                                       # Exibe status e tempo restante
-pipeline-ai delivery status -json                                 # Saída estruturada em JSON para automações
-pipeline-ai delivery close                                        # Fecha a delivery ativa e registra DORA
+pipeline-ai delivery open DEL-035 TASK-035 "Release v0.11.0" 168h # Open delivery with a 7-day TTL
+pipeline-ai delivery status                                       # Show status and remaining time
+pipeline-ai delivery status -json                                 # Structured JSON output for automation
+pipeline-ai delivery close                                        # Close active delivery and record DORA metrics
 ```
 
-### Inventário de Atalhos Deliberados (`pipeline-ai debt`)
-Rastreia simplificações conscientes anotadas com `// shortcut: <limite> | upgrade: <gatilho>` no código Go, sem depender de comentários vagos (D-38):
+### Deliberate Shortcut Inventory (`pipeline-ai debt`)
+Tracks conscious simplifications annotated with `// shortcut: <limit> | upgrade: <trigger>` in Go code, without relying on vague comments (D-38):
 ```bash
-pipeline-ai debt                # Lista atalhos deliberados com arquivo:linha, limite e gatilho
-pipeline-ai debt -dir . -json   # Emite o inventário estruturado em JSON
+pipeline-ai debt                # List deliberate shortcuts with file:line, limit, and trigger
+pipeline-ai debt -dir . -json   # Emit structured JSON inventory
 ```
 
-### Sensores de Qualidade (`pipeline-ai sensor`)
-Executa a validação de formato, vet, testes e (opcionalmente) auditoria de supply chain (`govulncheck ./...`) com proteção contra falsos positivos, *Smart Test Filtering* (suprimindo blocos `--- PASS` / `--- SKIP` por padrão), *Bounded Output* com truncamento seguro UTF-8 (padrão 8 KB) e metadados explícitos de resultados parciais (`truncated`, `total_bytes`, `omitted_bytes`, `failed_tests`) (D-24, D-39, D-45):
+### Quality Sensors (`pipeline-ai sensor`)
+Runs format, vet, tests, and (optionally) supply-chain auditing (`govulncheck ./...`) with false-positive protection, *Smart Test Filtering* (suppressing `--- PASS` / `--- SKIP` blocks by default), *Bounded Output* with UTF-8-safe truncation (8 KB default), and explicit partial-result metadata (`truncated`, `total_bytes`, `omitted_bytes`, `failed_tests`) (D-24, D-39, D-45):
 ```bash
-pipeline-ai sensor                              # Execução padrão com Smart Test Filtering e teto de 8 KB
-pipeline-ai sensor -json                        # Saída estruturada em JSON com failed_tests e metadados de truncamento
-pipeline-ai sensor -vuln                        # Inclui auditoria de supply chain govulncheck ./... com Bounded Output (StatusSkip se ausente)
-pipeline-ai sensor -max-output-bytes 16384      # Customiza teto máximo de bytes por saída (0 = ilimitado)
-pipeline-ai sensor -verbose-output              # Preserva logs completos de testes aprovados (--- PASS)
+pipeline-ai sensor                              # Default run with Smart Test Filtering and 8 KB cap
+pipeline-ai sensor -json                        # Structured JSON output with failed_tests and truncation metadata
+pipeline-ai sensor -vuln                        # Include govulncheck ./... supply-chain audit with Bounded Output (StatusSkip if absent)
+pipeline-ai sensor -max-output-bytes 16384      # Customize max output bytes per sensor (0 = unlimited)
+pipeline-ai sensor -verbose-output              # Preserve full logs of passing tests (--- PASS)
 ```
 
-### Gestão Dinâmica de Módulos (`pipeline-ai module`)
-Permite inspecionar e alterar módulos opcionais em `.pipeline-ai.json` de forma segura (D-25, D-40):
+### Dynamic Module Management (`pipeline-ai module`)
+Safely inspects and toggles optional modules in `.pipeline-ai.json` (D-25, D-40):
 ```bash
-pipeline-ai module list                # Lista módulos opcionais e status de ativação
-pipeline-ai module list -json          # Lista módulos em formato JSON estruturado
-pipeline-ai module enable release-ops  # Ativa módulo opcional com validação de esquema
-pipeline-ai module disable release-ops # Desativa módulo opcional
+pipeline-ai module list                # List optional modules and activation status
+pipeline-ai module list -json          # List modules in structured JSON format
+pipeline-ai module enable release-ops  # Enable an optional module with schema validation
+pipeline-ai module disable release-ops # Disable an optional module
 ```
 
-### Sincronização de Skills e Hooks (`pipeline-ai sync`)
-Sincroniza e atualiza `.agents/skills`, regras e hooks do Antigravity a partir dos templates embutidos sem tocar em código de negócio (D-40, D-47):
+### Skill and Hook Synchronization (`pipeline-ai sync`)
+Synchronizes and updates Antigravity `.agents/skills`, rules, and hooks from embedded templates without touching business code (D-40, D-47):
 ```bash
-pipeline-ai sync               # Atualiza skills e hooks exibindo resumo legível
-pipeline-ai sync -json         # Emite resultado da sincronização em JSON estruturado
-pipeline-ai sync -dry-run -json # Pré-visualiza arquivos (create/overwrite) sem gravar em disco
+pipeline-ai sync                # Update skills and hooks with a human-readable summary
+pipeline-ai sync -json          # Emit synchronization result as structured JSON
+pipeline-ai sync -dry-run -json # Preview files (create/overwrite) without writing to disk
 ```
 
-### Agent Mode & Detecção de TTY (`-agent` / `PIPELINE_AGENT_MODE=1`)
-A CLI unificada detecta automaticamente terminais interativos (`isTTY`) e padroniza a operação não-interativa estruturada para agentes de IA e esteiras de CI (D-40):
+### Agent Mode & TTY Detection (`-agent` / `PIPELINE_AGENT_MODE=1`)
+The unified CLI automatically detects interactive terminals (`isTTY`) and standardizes structured non-interactive operation for AI agents and CI pipelines (D-40):
 ```bash
-# Execução sob Agent Mode explícito (ativa JSON estruturado e modo não-interativo):
+# Explicit Agent Mode execution (enables structured JSON and non-interactive mode):
 pipeline-ai -agent version
 pipeline-ai -agent delivery status
 pipeline-ai -agent module list
 pipeline-ai -agent plugin verify -dir plugin
 pipeline-ai -agent sync
 
-# Alternativa via variável de ambiente (ideal para subagentes e orquestradores):
-export PIPELINE_AGENT_MODE=1   # ou AI_AGENT=1
-pipeline-ai version            # Retorna {"name":"pipeline-ai","version":"..."}
+# Environment variable alternative (ideal for subagents and orchestrators):
+export PIPELINE_AGENT_MODE=1   # or AI_AGENT=1
+pipeline-ai version            # Returns {"name":"pipeline-ai","version":"..."}
 
-# Forçar modo legível humano mesmo em ambiente de agente:
+# Force human-readable output even inside an agent environment:
 pipeline-ai module list -no-agent
 ```
 
-### Introspecção e Discovery (`pipeline-ai schema` / `--schema`)
-A CLI expõe um catálogo declarativo de introspecção em JSON (`global_flags`, `env_vars`, `commands`, `flags` com tipo, default, required, enum e `output_schema`) sem efeitos colaterais (D-42):
+### Introspection and Discovery (`pipeline-ai schema` / `--schema`)
+The CLI exposes a declarative JSON introspection catalog (`global_flags`, `env_vars`, `commands`, `flags` with type, default, required, enum, and `output_schema`) with zero side effects (D-42):
 ```bash
-# Retorna o schema completo da CLI (todos os comandos, flags globais e variáveis de ambiente):
+# Return the complete CLI schema (all commands, global flags, and environment variables):
 pipeline-ai schema
 pipeline-ai --schema
 pipeline-ai -schema
 
-# Retorna o schema específico de um subcomando (ex.: eval, init, run):
+# Return the schema for a specific subcommand (e.g., eval, init, run):
 pipeline-ai schema eval
 pipeline-ai eval --schema
 ```
 
 ### Helpful Errors & Guided Recovery
-A CLI e o servidor MCP emitem erros estruturados com diagnóstico (`cause`), dica acionável (`hint`) e comando exato de recuperação (`fix_command`), além de sugestão automática de subcomandos via distância de Levenshtein (D-43):
+Both the CLI and MCP server emit structured errors with root-cause diagnostics (`cause`), actionable guidance (`hint`), and the exact recovery command (`fix_command`), plus automatic subcommand suggestions via Levenshtein distance (D-43):
 ```bash
-# Comando digitado incorretamente sugere o comando correto:
+# Mistyped command suggests the closest valid command:
 pipeline-ai sensro
-# → Você quis dizer: pipeline-ai sensor?
+# → Did you mean: pipeline-ai sensor?
 
-# Em modo JSON / -agent, erros retornam cause, hint e fix_command estruturados:
+# In JSON / -agent mode, errors return structured cause, hint, and fix_command fields:
 pipeline-ai -agent validate
 ```
 
-### Avaliação Semântica Calibrada (`pipeline-ai eval`)
-Submete uma avaliação semântica calibrada (System One / Jev, nativo Gemini ou provider local nativo Kronk via `/v1/decide`) nos modos binário (`noul`), múltipla escolha (`choice`) ou pontuação contínua (`score`), além de avaliação em lote via `-presets` (D-34, D-35, D-41):
+### Calibrated Semantic Evaluation (`pipeline-ai eval`)
+Submits calibrated semantic evaluations (System One / Jev, native Gemini, or local native Kronk provider via `/v1/decide`) in binary (`noul`), multiple-choice (`choice`), or continuous scoring (`score`) modes, as well as batch evaluation via `-presets` (D-34, D-35, D-41):
 ```bash
-# Avaliação binária (default -mode noul) com provider nativo Gemini Hydrogen (Thinking Tier low):
+# Binary evaluation (default -mode noul) with native Gemini Hydrogen provider (low Thinking Tier):
 export GEMINI_API_KEY="AIzaSy..."
-pipeline-ai eval -provider gemini -model gemini-4-hydrogen-low -thinking-level low -state "func foo() {}" -question "o código está completo?" -threshold 0.8
+pipeline-ai eval -provider gemini -model gemini-4-hydrogen-low -thinking-level low -state "func foo() {}" -question "is the code complete?" -threshold 0.8
 
-# Avaliação binária a partir de string direta (provider default jev):
-pipeline-ai eval -state "func foo() {}" -question "o código está completo?" -threshold 0.8
+# Binary evaluation from an inline string (default jev provider):
+pipeline-ai eval -state "func foo() {}" -question "is the code complete?" -threshold 0.8
 
-# Avaliação de múltipla escolha (-mode choice) com Gemini para roteamento ou classificação:
-pipeline-ai eval -provider gemini -mode choice -state "erro SQL syntax" -question "qual skill acionar?" -choices "data-model,migration-reviewer,dev-implementation"
+# Multiple-choice evaluation (-mode choice) with Gemini for routing or classification:
+pipeline-ai eval -provider gemini -mode choice -state "SQL syntax error" -question "which skill should handle this?" -choices "data-model,migration-reviewer,dev-implementation"
 
-# Avaliação de pontuação contínua (-mode score) com escala customizada:
-pipeline-ai eval -mode score -state main.go -question "qualidade do tratamento de erros" -max-score 10 -threshold 0.7
+# Continuous score evaluation (-mode score) with a custom scale:
+pipeline-ai eval -mode score -state main.go -question "error handling quality" -max-score 10 -threshold 0.7
 
-# Avaliação lendo do stdin com saída estruturada em JSON via provider Gemini:
-cat main.go | pipeline-ai eval -provider gemini -question "o pacote é main?" -json
+# Evaluate from stdin with structured JSON output using the Gemini provider:
+cat main.go | pipeline-ai eval -provider gemini -question "is the package main?" -json
 
-# Auditoria anti-overengineering usando o preset semântico calibrado YAGNI:
+# Anti-overengineering audit using the calibrated YAGNI semantic preset:
 git diff | pipeline-ai eval -preset yagni -threshold 0.8
 
-# Avaliação em lote de múltiplos presets com o provider local nativo Kronk (/v1/decide):
+# Batch evaluation of multiple presets with the local native Kronk provider (/v1/decide):
 git diff | pipeline-ai eval -provider kronk -presets yagni,minimalism -threshold 0.8
 ```
-Protegido por salvaguardas mandatórias: autenticação segura via header `x-goog-api-key` (SEC-01), anti-hallucination em escolhas (SEC-01), bounds e calibração normalizada em scores (SEC-02), redação de tokens (`[REDACTED]`), limite de 512KB no estado e timeout estrito (SEC-03).
+Protected by mandatory safeguards: secure authentication via the `x-goog-api-key` header (SEC-01), anti-hallucination validation on choices (SEC-01), bounds and normalized calibration on scores (SEC-02), token redaction (`[REDACTED]`), a 512 KB state payload limit, and strict timeouts (SEC-03).
 
 ---
 
-## Pipeline Runner Determinístico (`pipeline-ai run`)
+## Deterministic Pipeline Runner (`pipeline-ai run`)
 
-Consolida a execução em lote da esteira de validação em um único comando de alta performance:
+Consolidates batch execution of the validation pipeline into a single high-performance command:
 
 ```bash
 pipeline-ai run
 ```
 
-O Runner executa automaticamente a cascata em 3 estágios (mais um 4º estágio opcional):
-1. **`Doctor`:** Valida runtime (Go 1.24+), integridade de hooks, imutabilidade (`immutable_paths`) e configuração.
-2. **`Sensor`:** Executa a toolchain (`gofmt`, `go vet`, `go test ./...`, injeção automática de ambiente sem CGO para projetos desktop).
-3. **`Validate`:** Localiza a delivery ativa (ou via flag `-delivery` / `-report`) e audita o `report.md` contra o `git diff` real.
-4. **`Semantic Gate` (opcional via `-semantic-gate`):** 4º estágio *advisory* usando o preset `yagni` com Gemini Hydrogen / Jev (`StatusSkip` sem credenciais, `StatusPass`/`StatusWarn` com redação de segredos em erros) (D-44).
+The Runner automatically executes a 3-stage cascade (plus an optional 4th stage):
+1. **`Doctor`:** Validates the runtime (Go 1.24+), hook integrity, immutability (`immutable_paths`), and configuration.
+2. **`Sensor`:** Runs the toolchain (`gofmt`, `go vet`, `go test ./...`, with automatic `CGO_ENABLED=0` injection for desktop projects).
+3. **`Validate`:** Locates the active delivery (or uses `-delivery` / `-report`) and audits `report.md` against the real `git diff`.
+4. **`Semantic Gate` (optional via `-semantic-gate`):** Advisory 4th stage using the `yagni` preset with Gemini Hydrogen / Jev (`StatusSkip` without credentials, `StatusPass`/`StatusWarn` with secret redaction on errors) (D-44).
 
-Suporta a flag `-json` para emissão do payload estruturado com duração e status de cada estágio, `-vuln` para incluir auditoria de supply chain (`govulncheck ./...`) com *Bounded Output* e `StatusSkip` gracioso no estágio `Sensor` (D-45), `-max-output-bytes` e `-verbose-output` para controle de *Bounded Output* e *Smart Test Filtering* nos sensores (D-39) e `-semantic-gate` para ativar o gate semântico advisory (D-44).
+Supports `-json` for emitting a structured payload with duration and status per stage, `-vuln` to include supply-chain auditing (`govulncheck ./...`) with *Bounded Output* and graceful `StatusSkip` in the `Sensor` stage (D-45), `-max-output-bytes` and `-verbose-output` to control *Bounded Output* and *Smart Test Filtering* in sensors (D-39), and `-semantic-gate` to enable the advisory semantic gate (D-44).
 
 ---
 
-## Plugin Oficial do Google Antigravity (`pipeline-ai plugin`)
+## Official Google Antigravity Plugin (`pipeline-ai plugin`)
 
-O `pipeline-ai` é distribuído oficialmente como um plugin nativo do Antigravity (`plugin/`), agrupando em um único bundle: as 16 skills especializadas, as regras de orquestração (`rules/AGENTS.md`), os hooks de ciclo de vida (`hooks.json`) e o servidor MCP:
+`pipeline-ai` is officially distributed as a native Antigravity plugin (`plugin/`), bundling the 16 specialized skills, orchestration rules (`rules/AGENTS.md`), lifecycle hooks (`hooks.json`), and MCP server into a single package:
 
-### Instalação em 1 Comando no Antigravity:
+### 1-Command Installation in Antigravity:
 ```bash
-# Instala o plugin oficial na configuração do usuário (~/.gemini/config/plugins/pipeline-ai):
+# Install the official plugin into user configuration (~/.gemini/config/plugins/pipeline-ai):
 pipeline-ai plugin install
 
-# Ou especificando origem e destino customizados (com suporte a -dry-run e -json):
+# Or specify custom source and target paths (with -dry-run and -json support):
 pipeline-ai plugin install -src plugin -target ~/.gemini/config/plugins/pipeline-ai
 pipeline-ai plugin install -target ~/.gemini/config/plugins/pipeline-ai -dry-run -json
 pipeline-ai plugin install -target ~/.gemini/config/plugins/pipeline-ai -json
 ```
 
-### Validação do Bundle:
+### Bundle Validation:
 ```bash
-# Valida a integridade do manifesto plugin.json e a presença de todas as skills e configs:
+# Verify plugin.json manifest integrity and the presence of all skills and configs:
 pipeline-ai plugin verify -dir plugin
 
-# Saída estruturada em JSON para automações:
+# Structured JSON output for automation:
 pipeline-ai plugin verify -dir plugin -json
 ```
 
 ---
 
-## Métricas DORA & Telemetria de Agentes (`pipeline-ai metrics`)
+## DORA Metrics & Agent Telemetry (`pipeline-ai metrics`)
 
-Para medir com precisão a performance e estabilidade de múltiplos agentes de IA sem depender de SaaS externo ou bibliotecas de terceiros, o `pipeline-ai` integra um motor de telemetria determinístico em Go puro (DEL-020).
+To accurately measure the performance and stability of multiple AI agents without external SaaS or third-party libraries, `pipeline-ai` includes a deterministic telemetry engine in pure Go (DEL-020).
 
-As quatro métricas DORA são calculadas e adaptadas para velocidade de máquina:
+The four DORA metrics are computed and adapted for machine-speed delivery:
 
-| Métrica DORA | Significado para Agentes de IA |
+| DORA Metric | Meaning for AI Agents |
 |---|---|
-| **Deployment Frequency (DF)** | Taxa de micro-entregas diárias concluídas com sucesso. |
-| **Lead Time for Changes (LT)** | Tempo médio e mediana decorrido da abertura da issue no `pm-triage` ao PR validado no `git-delivery` (medido em minutos). |
-| **Change Failure Rate (CFR)** | Percentual de falhas e bloqueios nos gates determinísticos da IA (*doctor*, *sensor*, *validate*). |
-| **Time to Restore Service (MTTR)** | Tempo médio para a esteira se autorrecuperar de um bloqueio técnico (`STATUS: bloqueado`). |
+| **Deployment Frequency (DF)** | Rate of daily micro-deliveries completed successfully. |
+| **Lead Time for Changes (LT)** | Mean and median elapsed time from opening an issue in `pm-triage` to a validated PR in `git-delivery` (measured in minutes). |
+| **Change Failure Rate (CFR)** | Percentage of failures and blocks across deterministic AI gates (*doctor*, *sensor*, *validate*). |
+| **Time to Restore Service (MTTR)** | Average time for the pipeline to self-recover from a technical block (`STATUS: blocked`). |
 
-### Uso na CLI:
+### CLI Usage:
 
 ```bash
-# Resumo legível das 4 métricas DORA:
+# Human-readable summary of the 4 DORA metrics:
 pipeline-ai metrics summary
 
-# Emissão em JSON estruturado para integrações ou dashboards:
+# Structured JSON output for integrations or dashboards:
 pipeline-ai metrics summary -json
 
-# Lista detalhada de entregas e durações por estágio:
+# Detailed list of deliveries and per-stage durations:
 pipeline-ai metrics list
 ```
 
-Persistência atômica e fail-safe em `.pipeline-state/metrics.json` (incluindo agregação `SemanticSummary` para avaliações Jev por modo `noul`, `choice` e `score`), com parser blindado por **Fuzz Testing contínuo** (mais de 1.1M de iterações sem panics).
+Atomic, fail-safe persistence in `.pipeline-state/metrics.json` (including `SemanticSummary` aggregation for Jev evaluations across `noul`, `choice`, and `score` modes), backed by a parser hardened with **continuous Fuzz Testing** (over 1.1M iterations without panics).
 
 ---
 
-## Série de Artigos Técnicos (`docs-ai/artigos/`)
+## Technical Article Series (`docs-ai/articles/`)
 
-1. **Governança Determinística em Go:** [artigo-governanca-ia-go.md](docs-ai/artigos/artigo-governanca-ia-go.md) | [Dev.to (EN)](docs-ai/artigos/article-ai-governance-go-devto.md)
-2. **Orquestração Autônoma Contínua e Pipeline Runner:** [artigo-orquestracao-autonoma-runner.md](docs-ai/artigos/artigo-orquestracao-autonoma-runner.md) | [Dev.to (EN)](docs-ai/artigos/article-autonomous-orchestration-runner-devto.md)
-3. **Métricas DORA e Telemetria Passiva para Agentes de IA:** [artigo-dora-metrics-telemetria-ia.md](docs-ai/artigos/artigo-dora-metrics-telemetria-ia.md) | [Dev.to (EN)](docs-ai/artigos/article-dora-metrics-ai-agents-devto.md)
-4. **System 1 vs. System 2: Sensoriamento Semântico Calibrado com Jev:** [artigo-sensoriamento-semantico-jev.md](docs-ai/artigos/artigo-sensoriamento-semantico-jev.md) | [Dev.to (EN)](docs-ai/artigos/article-semantic-sensing-jev-go-devto.md)
-5. **Governança Anti-Overengineering: Decision Ladder, Debt Ledger e Sensores YAGNI:** [artigo-governanca-anti-overengineering-yagni.md](docs-ai/artigos/artigo-governanca-anti-overengineering-yagni.md) | [Dev.to (EN)](docs-ai/artigos/article-anti-overengineering-yagni-go-devto.md)
-6. **Gemini 4 Hydrogen na Prática (Thinking Tiers & Sensor Semântico em Go):** [artigo-gemini-4-hydrogen-pipeline-ai.md](docs-ai/artigos/artigo-gemini-4-hydrogen-pipeline-ai.md) | [Dev.to (EN)](docs-ai/artigos/article-gemini-4-hydrogen-pipeline-ai-devto.md)
-7. **Guia Interativo Step-by-Step no GitHub Pages (Documentação Viva sem Build):** [Dev.to (EN)](docs-ai/artigos/article-interactive-guide-pipeline-ai-devto.md)
+1. **Deterministic AI Governance in Go:** [article-ai-governance-go-devto.md](docs-ai/articles/article-ai-governance-go-devto.md)
+2. **Autonomous Continuous Orchestration & Pipeline Runner:** [article-autonomous-orchestration-runner-devto.md](docs-ai/articles/article-autonomous-orchestration-runner-devto.md)
+3. **DORA Metrics & Passive Telemetry for AI Agents:** [article-dora-metrics-ai-agents-devto.md](docs-ai/articles/article-dora-metrics-ai-agents-devto.md)
+4. **System 1 vs. System 2: Calibrated Semantic Sensing with Jev:** [article-semantic-sensing-jev-go-devto.md](docs-ai/articles/article-semantic-sensing-jev-go-devto.md)
+5. **Anti-Overengineering Governance: Decision Ladder, Debt Ledger & YAGNI Sensors:** [article-anti-overengineering-yagni-go-devto.md](docs-ai/articles/article-anti-overengineering-yagni-go-devto.md)
+6. **Gemini 4 Hydrogen in Practice (Thinking Tiers & Semantic Sensor in Go):** [article-gemini-4-hydrogen-pipeline-ai-devto.md](docs-ai/articles/article-gemini-4-hydrogen-pipeline-ai-devto.md)
+7. **Step-by-Step Interactive Guide on GitHub Pages (Buildless Living Docs):** [article-interactive-guide-pipeline-ai-devto.md](docs-ai/articles/article-interactive-guide-pipeline-ai-devto.md)
 
 ---
 
-## Validação de Contratos de Handoff (`pipeline-ai handoff`)
+## Handoff Contract Validation (`pipeline-ai handoff`)
 
-Garante a integridade das passagens de bastão entre skills no modelo autônomo (Princípio da Não-Interrupção), evitando alucinações e perda de contexto:
+Ensures the integrity of skill-to-skill handoffs under the autonomous model (Non-Interruption Principle), preventing hallucinations and context loss:
 
 ```bash
-# Valida um arquivo de handoff contract:
+# Validate a handoff contract file:
 pipeline-ai handoff validate handoff.txt
 
-# Validação com saída estruturada JSON:
+# Validate with structured JSON output:
 pipeline-ai handoff validate -json handoff.txt
 ```
 
 ---
 
-## Servidor MCP Nativo (`pipeline-ai mcp`)
+## Native MCP Server (`pipeline-ai mcp`)
 
-O `pipeline-ai` inclui um servidor compatível com a especificação **Model Context Protocol (MCP)** sobre transporte `stdio` (JSON-RPC 2.0). Ele permite que IDEs e assistentes (como o **Antigravity**) invoquem ferramentas de governança diretamente:
+`pipeline-ai` includes a **Model Context Protocol (MCP)** compliant server over `stdio` transport (JSON-RPC 2.0), enabling IDEs and assistants (such as **Antigravity**) to invoke governance tools directly:
 
 ```json
 {
@@ -474,40 +474,40 @@ O `pipeline-ai` inclui um servidor compatível com a especificação **Model Con
 }
 ```
 
-### Recursos MCP (Resources)
-- **`pipeline://invariants`**: Fornece os invariantes de arquitetura e governança do projeto.
-- **`pipeline://active-delivery`**: Retorna o status da entrega ativa e tabela do `INDEX.md`.
-- **`pipeline://catalog`**: Lista de skills nativas, módulos disponíveis e mapeamento de roteamento de modelos por skill (`model_routing`) (D-41).
-- **`pipeline://routing`**: Retorna a Thinking Tier Matrix (`model_routing`) resolvida em JSON (D-44).
-- **`pipeline://delivery/active`**: Metadados, status e expiração da delivery atualmente ativa em JSON (D-21).
+### MCP Resources
+- **`pipeline://invariants`**: Provides project architectural and governance invariants.
+- **`pipeline://active-delivery`**: Returns the active delivery status and the `INDEX.md` table.
+- **`pipeline://catalog`**: Lists native skills, available modules, and per-skill model routing mappings (`model_routing`) (D-41).
+- **`pipeline://routing`**: Returns the resolved Thinking Tier Matrix (`model_routing`) as JSON (D-44).
+- **`pipeline://delivery/active`**: Metadata, status, and expiration of the currently active delivery as JSON (D-21).
 
-### Ferramentas MCP (Tools)
-- **`pipeline_doctor`**: Executa diagnóstico completo de ambiente e configuração (`dir`).
-- **`pipeline_validate`**: Valida relatórios de entrega (`report_path`, `no_git`, `base_ref`) e salvaguardas de Git.
-- **`pipeline_run_pipeline`**: Executa a esteira determinística completa em lote (`doctor` → `sensor` → `validate`, e opcionalmente `semantic_gate`) com telemetria automática e suporte a *Bounded Output* e auditoria `govulncheck` (`delivery_id`, `report_path`, `dir`, `max_output_bytes`, `verbose_output`, `include_vuln`, `semantic_gate`).
-- **`pipeline_get_dashboard_html`**: Gera o dashboard HTML interativo, autocontido e responsivo com métricas DORA, esteira e histórico (`dir`).
-- **`pipeline_get_metrics`**: Retorna as métricas DORA e o histórico de telemetria dos agentes em formato JSON (`dir`, `window_days`).
-- **`pipeline_validate_handoff`**: Valida sintaxe e completude de blocos de Handoff Contract (`contract`, `file`).
-- **`pipeline_scaffold_delivery`**: Cria o esqueleto da próxima entrega (`title`, `type`, `task_code`), gera `report.md` com seções obrigatórias e registra no `INDEX.md`.
-- **`pipeline_sync_skills`**: Sincroniza e atualiza `.agents/skills` e regras a partir dos templates embutidos (`dir`).
-- **`pipeline_close_delivery`**: Encerra a delivery ativa no repositório.
-- **`pipeline_run_sensors`**: Executa sensores de qualidade (`fmt`, `vet`, `test` e opcionalmente `vuln` via `govulncheck ./...`) com saída estruturada, *Smart Test Filtering*, *Bounded Output* (`truncated`, `omitted_bytes`, `failed_tests`) e salvaguarda contra falsos positivos (`dir`, `max_output_bytes`, `verbose_output`, `include_vuln`).
-- **`pipeline_list_debt`**: Varre o diretório e retorna o inventário JSON de atalhos deliberados (`// shortcut: <limite> | upgrade: <gatilho>`) (`dir`).
-- **`pipeline_eval_semantic`**: Submete uma avaliação semântica calibrada (Jev, Gemini ou Kronk) nos modos `noul`, `choice` ou `score`, ou via `preset` (`yagni`, `minimalism`, `ponytail`) (`state`, `question`, `preset`, `mode`, `choices`, `max_score`, `threshold`, `provider`, `model`, `thinking_level`, `endpoint`, `api_key`, `timeout_seconds`) (D-34, D-35, D-41).
-- **`pipeline_manage_modules`**: Gerencia módulos opcionais (`action`: list, enable, disable; `module`, `dir`).
-
----
-
-## Como Contribuir
-
-Contribuições são muito bem-vindas! Se você deseja contribuir com novas funcionalidades, melhorias nas skills ou correções de bugs:
-
-1. Consulte o [Guia de Contribuição](CONTRIBUTING.md) para detalhes sobre invariantes de arquitetura, fluxo de branch e estilo de código.
-2. Abra uma [Issue](https://github.com/rodrigodosanjosoliveira/pipeline-ai/issues) para discutir propostas antes de submeter grandes alterações.
-3. Certifique-se de que `task check` passa com sucesso antes de abrir o seu Pull Request.
+### MCP Tools
+- **`pipeline_doctor`**: Runs full environment and configuration diagnostics (`dir`).
+- **`pipeline_validate`**: Validates delivery reports (`report_path`, `no_git`, `base_ref`) and Git safeguards.
+- **`pipeline_run_pipeline`**: Runs the complete deterministic pipeline in batch (`doctor` → `sensor` → `validate`, and optionally `semantic_gate`) with automatic telemetry, *Bounded Output*, and `govulncheck` auditing (`delivery_id`, `report_path`, `dir`, `max_output_bytes`, `verbose_output`, `include_vuln`, `semantic_gate`).
+- **`pipeline_get_dashboard_html`**: Generates the self-contained, responsive interactive HTML dashboard with DORA metrics, pipeline status, and history (`dir`).
+- **`pipeline_get_metrics`**: Returns DORA metrics and agent telemetry history as JSON (`dir`, `window_days`).
+- **`pipeline_validate_handoff`**: Validates syntax and completeness of Handoff Contract blocks (`contract`, `file`).
+- **`pipeline_scaffold_delivery`**: Scaffolds the next delivery (`title`, `type`, `task_code`), generates `report.md` with required sections, and registers it in `INDEX.md`.
+- **`pipeline_sync_skills`**: Synchronizes and updates `.agents/skills` and rules from embedded templates (`dir`).
+- **`pipeline_close_delivery`**: Closes the active delivery in the repository.
+- **`pipeline_run_sensors`**: Runs quality sensors (`fmt`, `vet`, `test`, and optionally `vuln` via `govulncheck ./...`) with structured output, *Smart Test Filtering*, *Bounded Output* (`truncated`, `omitted_bytes`, `failed_tests`), and false-positive safeguards (`dir`, `max_output_bytes`, `verbose_output`, `include_vuln`).
+- **`pipeline_list_debt`**: Scans the directory and returns the JSON inventory of deliberate shortcuts (`// shortcut: <limit> | upgrade: <trigger>`) (`dir`).
+- **`pipeline_eval_semantic`**: Submits a calibrated semantic evaluation (Jev, Gemini, or Kronk) in `noul`, `choice`, or `score` mode, or via `preset` (`yagni`, `minimalism`, `ponytail`) (`state`, `question`, `preset`, `mode`, `choices`, `max_score`, `threshold`, `provider`, `model`, `thinking_level`, `endpoint`, `api_key`, `timeout_seconds`) (D-34, D-35, D-41).
+- **`pipeline_manage_modules`**: Manages optional modules (`action`: list, enable, disable; `module`, `dir`).
 
 ---
 
-## Licença
+## How to Contribute
 
-Este projeto é distribuído sob os termos da licença **MIT**. Consulte o arquivo [LICENSE](LICENSE) para mais detalhes.
+Contributions are very welcome! If you would like to contribute new features, skill improvements, or bug fixes:
+
+1. Check the [Contributing Guide](CONTRIBUTING.md) for architectural invariants, branching workflow, and code style guidelines.
+2. Open an [Issue](https://github.com/rodrigodosanjosoliveira/pipeline-ai/issues) to discuss proposals before submitting large changes.
+3. Make sure `task check` passes cleanly before opening your Pull Request.
+
+---
+
+## License
+
+This project is distributed under the **MIT** license. See [LICENSE](LICENSE) for details.

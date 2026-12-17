@@ -22,28 +22,28 @@ func TestCLIRouting(t *testing.T) {
 		wantStderr string
 	}{
 		{
-			name:       "ajuda sem argumentos",
+			name:       "help with no arguments",
 			args:       []string{},
 			wantExit:   0,
-			wantStdout: "Uso: pipeline-ai <comando> [argumentos]",
+			wantStdout: "Usage: pipeline-ai <command> [arguments]",
 		},
 		{
-			name:       "comando help",
+			name:       "help command",
 			args:       []string{"help"},
 			wantExit:   0,
-			wantStdout: "Comandos disponíveis:",
+			wantStdout: "Available commands:",
 		},
 		{
-			name:       "comando version",
+			name:       "version command",
 			args:       []string{"version"},
 			wantExit:   0,
 			wantStdout: "pipeline-ai v0.15.0",
 		},
 		{
-			name:       "comando desconhecido",
-			args:       []string{"comando-inexistente"},
+			name:       "unknown command",
+			args:       []string{"nonexistent-command"},
 			wantExit:   1,
-			wantStderr: "comando desconhecido: \"comando-inexistente\"",
+			wantStderr: "unknown command: \"nonexistent-command\"",
 		},
 	}
 
@@ -53,13 +53,13 @@ func TestCLIRouting(t *testing.T) {
 			exitCode := run(tt.args, &stdout, &stderr)
 
 			if exitCode != tt.wantExit {
-				t.Errorf("run(%v) exitCode = %d, esperado %d", tt.args, exitCode, tt.wantExit)
+				t.Errorf("run(%v) exitCode = %d, want %d", tt.args, exitCode, tt.wantExit)
 			}
 			if tt.wantStdout != "" && !strings.Contains(stdout.String(), tt.wantStdout) {
-				t.Errorf("stdout não contém %q; saída:\n%s", tt.wantStdout, stdout.String())
+				t.Errorf("stdout does not contain %q; output:\n%s", tt.wantStdout, stdout.String())
 			}
 			if tt.wantStderr != "" && !strings.Contains(stderr.String(), tt.wantStderr) {
-				t.Errorf("stderr não contém %q; saída:\n%s", tt.wantStderr, stderr.String())
+				t.Errorf("stderr does not contain %q; output:\n%s", tt.wantStderr, stderr.String())
 			}
 		})
 	}
@@ -68,22 +68,22 @@ func TestCLIRouting(t *testing.T) {
 func TestCLISyncAndDoctor(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	// 1. Doctor em diretório vazio
+	// 1. Doctor in an empty directory
 	var stdout, stderr bytes.Buffer
 	exitCode := run([]string{"doctor", "-dir", tmpDir}, &stdout, &stderr)
 	if exitCode == 0 {
-		t.Errorf("doctor deveria retornar código diferente de 0 em diretório vazio sem config")
+		t.Errorf("doctor should return non-zero exit code in an empty directory without config")
 	}
 	if !strings.Contains(stdout.String(), "pipeline-ai doctor") {
-		t.Errorf("saída do doctor inesperada:\n%s", stdout.String())
+		t.Errorf("unexpected doctor output:\n%s", stdout.String())
 	}
 
-	// 2. Init com flags não-interativas
+	// 2. Init with non-interactive flags
 	stdout.Reset()
 	stderr.Reset()
 	initArgs := []string{
 		"init",
-		"-name", "meu-app-teste",
+		"-name", "my-test-app",
 		"-type", "desktop",
 		"-db", "postgres",
 		"-dir", tmpDir,
@@ -91,106 +91,106 @@ func TestCLISyncAndDoctor(t *testing.T) {
 	}
 	exitCode = run(initArgs, &stdout, &stderr)
 	if exitCode != 0 {
-		t.Fatalf("run(init) falhou: exitCode=%d, stderr:\n%s", exitCode, stderr.String())
+		t.Fatalf("run(init) failed: exitCode=%d, stderr:\n%s", exitCode, stderr.String())
 	}
 
-	// 3. Sync no projeto recém-criado
+	// 3. Sync in the newly created project
 	stdout.Reset()
 	stderr.Reset()
 	exitCode = run([]string{"sync", "-dir", tmpDir}, &stdout, &stderr)
 	if exitCode != 0 {
-		t.Fatalf("run(sync) falhou: exitCode=%d, stderr:\n%s", exitCode, stderr.String())
+		t.Fatalf("run(sync) failed: exitCode=%d, stderr:\n%s", exitCode, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "Sincronização concluída com sucesso") {
-		t.Errorf("saída do sync inesperada:\n%s", stdout.String())
+	if !strings.Contains(stdout.String(), "Sync completed successfully") {
+		t.Errorf("unexpected sync output:\n%s", stdout.String())
 	}
 
-	// 4. Doctor no projeto inicializado
+	// 4. Doctor in the initialized project
 	stdout.Reset()
 	stderr.Reset()
 	_ = run([]string{"doctor", "-dir", tmpDir}, &stdout, &stderr)
-	// Deve reportar Go Runtime e Configuração (.pipeline-ai.json) com PASS
-	if !strings.Contains(stdout.String(), "Configuração (.pipeline-ai.json)") {
-		t.Errorf("doctor não encontrou configuração:\n%s", stdout.String())
+	// Should report Go Runtime and Configuration (.pipeline-ai.json) with PASS
+	if !strings.Contains(stdout.String(), "Configuration (.pipeline-ai.json)") {
+		t.Errorf("doctor did not find configuration:\n%s", stdout.String())
 	}
 
-	// 5. Doctor com flag -json
+	// 5. Doctor with -json flag
 	stdout.Reset()
 	stderr.Reset()
 	_ = run([]string{"doctor", "-dir", tmpDir, "-json"}, &stdout, &stderr)
 	if !strings.Contains(stdout.String(), `"ok":`) || !strings.Contains(stdout.String(), `"results":`) {
-		t.Errorf("doctor -json não retornou campos esperados:\n%s", stdout.String())
+		t.Errorf("doctor -json did not return expected fields:\n%s", stdout.String())
 	}
 }
 
 func TestCLIValidate(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
-	// validate sem argumento de relatório
+	// validate without report argument
 	exitCode := run([]string{"validate"}, &stdout, &stderr)
 	if exitCode == 0 {
-		t.Errorf("validate sem argumentos deveria falhar com erro de uso")
+		t.Errorf("validate without arguments should fail with usage error")
 	}
 
-	// validate com arquivo inexistente
+	// validate with nonexistent file
 	stdout.Reset()
 	stderr.Reset()
-	exitCode = run([]string{"validate", "arquivo-inexistente.md"}, &stdout, &stderr)
+	exitCode = run([]string{"validate", "nonexistent-file.md"}, &stdout, &stderr)
 	if exitCode == 0 {
-		t.Errorf("validate com arquivo inexistente deveria falhar")
+		t.Errorf("validate with nonexistent file should fail")
 	}
 
-	// validate com relatório válido e no-git
+	// validate with valid report and -no-git
 	tmpDir := t.TempDir()
 	validReport := `---
 delivery_id: DEL-999
 task_code: TASK-1
-title: Teste CLI
+title: CLI Test
 type: feat
 status: draft
 require_security: false
 date: 2026-10-21
 ---
 
-## Contexto
+## Context
 
-Texto de contexto explicativo sobre a entrega técnica realizada.
+Explanatory context text describing the completed technical delivery.
 
-## Escopo
+## Scope
 
-- Módulo testado
+- Tested module
 
-## Implementação
+## Implementation
 
-Implementação realizada de acordo com o escopo aprovado.
+Implementation completed according to the approved scope.
 
-## Testes
+## Tests
 
-Testes de unidade executados.
+Unit tests executed.
 
 ## Code Review
 
-Revisão técnica executada.
+Technical review completed.
 
 ## Final Checklist
 
-- [x] Testes passando
-- [x] Invariantes respeitados
-- [x] Sem warnings
+- [x] Tests passing
+- [x] Invariants respected
+- [x] No warnings
 `
 	reportPath := filepath.Join(tmpDir, "report.md")
 	if err := os.WriteFile(reportPath, []byte(validReport), 0644); err != nil {
 		t.Fatal(err)
 	}
 
-	// Cria config fake e index fake
+	// Create fake config and fake index
 	cfg := `{"version": 1, "project_type": "desktop", "protected_paths": ["internal/"], "editor_agents": ["dev-implementation"]}`
 	if err := os.WriteFile(filepath.Join(tmpDir, ".pipeline-ai.json"), []byte(cfg), 0644); err != nil {
 		t.Fatal(err)
 	}
 	delivDir := filepath.Join(tmpDir, "docs-ai", "deliveries")
 	_ = os.MkdirAll(delivDir, 0755)
-	indexContent := "| DEL-999 | TASK-1 | Teste CLI | feat | 2026-10-21 | draft |\n"
+	indexContent := "| DEL-999 | TASK-1 | CLI Test | feat | 2026-10-21 | draft |\n"
 	if err := os.WriteFile(filepath.Join(delivDir, "INDEX.md"), []byte(indexContent), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -199,20 +199,20 @@ Revisão técnica executada.
 	stderr.Reset()
 	exitCode = run([]string{"validate", "-no-git", reportPath}, &stdout, &stderr)
 	if exitCode != 0 {
-		t.Errorf("validate falhou em relatório válido: exitCode=%d, stdout:\n%s\nstderr:\n%s", exitCode, stdout.String(), stderr.String())
+		t.Errorf("validate failed on valid report: exitCode=%d, stdout:\n%s\nstderr:\n%s", exitCode, stdout.String(), stderr.String())
 	}
 }
 
 func TestCLIMCP(t *testing.T) {
-	// Testa inicialização e encerramento limpo do MCP via CLI
+	// Test clean MCP startup and shutdown via CLI
 	var stdout, stderr bytes.Buffer
 	stdin := strings.NewReader("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}\n")
 	exitCode := runWithStdin([]string{"mcp"}, stdin, &stdout, &stderr)
 	if exitCode != 0 {
-		t.Errorf("runWithStdin(mcp) esperava exit code 0, obteve %d. Stderr: %s", exitCode, stderr.String())
+		t.Errorf("runWithStdin(mcp) want exit code 0, got %d. Stderr: %s", exitCode, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), `"protocolVersion":"2024-11-05"`) {
-		t.Errorf("resposta do initialize não encontrada no stdout:\n%s", stdout.String())
+		t.Errorf("initialize response not found in stdout:\n%s", stdout.String())
 	}
 }
 
@@ -222,7 +222,7 @@ func TestCLIInitCLI(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	initArgs := []string{
 		"init",
-		"-name", "ferramenta-cli",
+		"-name", "cli-tool",
 		"-type", "cli",
 		"-db", "postgres",
 		"-dir", tmpDir,
@@ -230,19 +230,19 @@ func TestCLIInitCLI(t *testing.T) {
 	}
 	exitCode := run(initArgs, &stdout, &stderr)
 	if exitCode != 0 {
-		t.Fatalf("run(init -type cli) falhou: exitCode=%d, stderr:\n%s", exitCode, stderr.String())
+		t.Fatalf("run(init -type cli) failed: exitCode=%d, stderr:\n%s", exitCode, stderr.String())
 	}
 
-	mainFile := filepath.Join(tmpDir, "cmd", "ferramenta-cli", "main.go")
+	mainFile := filepath.Join(tmpDir, "cmd", "cli-tool", "main.go")
 	if _, err := os.Stat(mainFile); err != nil {
-		t.Errorf("arquivo principal do CLI %s não foi criado: %v", mainFile, err)
+		t.Errorf("CLI main file %s was not created: %v", mainFile, err)
 	}
 }
 
 func TestCLIDeliveryCommands(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	// Cria arquivo .pipeline-ai.json para simular projeto válido
+	// Create .pipeline-ai.json to simulate a valid project
 	cfg := `{"version": 1, "project_type": "api", "protected_paths": ["internal/"]}`
 	if err := os.WriteFile(filepath.Join(tmpDir, ".pipeline-ai.json"), []byte(cfg), 0644); err != nil {
 		t.Fatal(err)
@@ -257,13 +257,13 @@ func TestCLIDeliveryCommands(t *testing.T) {
 		checkState func(t *testing.T, dir string)
 	}{
 		{
-			name:       "delivery open sem argumento falha com erro de uso",
+			name:       "delivery open without argument fails with usage error",
 			args:       []string{"delivery", "open", "-dir", tmpDir},
 			wantExit:   1,
-			wantStderr: "delivery_id é obrigatório",
+			wantStderr: "delivery_id is required",
 		},
 		{
-			name:       "delivery open DEL-001 abre com sucesso",
+			name:       "delivery open DEL-001 opens successfully",
 			args:       []string{"delivery", "open", "DEL-001", "-dir", tmpDir, "-ttl", "1h"},
 			wantExit:   0,
 			wantStdout: "DEL-001",
@@ -271,38 +271,38 @@ func TestCLIDeliveryCommands(t *testing.T) {
 				stateFile := filepath.Join(dir, ".pipeline-state", "active-delivery.json")
 				data, err := os.ReadFile(stateFile)
 				if err != nil {
-					t.Fatalf("arquivo %s não foi criado: %v", stateFile, err)
+					t.Fatalf("file %s was not created: %v", stateFile, err)
 				}
 				if !strings.Contains(string(data), "DEL-001") {
-					t.Errorf("conteúdo de active-delivery.json não contém DEL-001: %s", string(data))
+					t.Errorf("active-delivery.json content does not contain DEL-001: %s", string(data))
 				}
 			},
 		},
 		{
-			name:       "delivery status com delivery ativa exibe detalhes",
+			name:       "delivery status with active delivery displays details",
 			args:       []string{"delivery", "status", "-dir", tmpDir},
 			wantExit:   0,
 			wantStdout: "DEL-001",
 		},
 		{
-			name:       "delivery close fecha a delivery ativa",
+			name:       "delivery close closes the active delivery",
 			args:       []string{"delivery", "close", "-dir", tmpDir},
 			wantExit:   0,
-			wantStdout: "fechada",
+			wantStdout: "closed",
 			checkState: func(t *testing.T, dir string) {
 				stateFile := filepath.Join(dir, ".pipeline-state", "active-delivery.json")
 				if data, err := os.ReadFile(stateFile); err == nil && len(strings.TrimSpace(string(data))) > 0 {
 					if strings.Contains(string(data), "DEL-001") {
-						t.Errorf("active-delivery.json ainda contém DEL-001 após close: %s", string(data))
+						t.Errorf("active-delivery.json still contains DEL-001 after close: %s", string(data))
 					}
 				}
 			},
 		},
 		{
-			name:       "delivery status apos close indica nenhuma delivery ativa",
+			name:       "delivery status after close reports no active delivery",
 			args:       []string{"delivery", "status", "-dir", tmpDir},
 			wantExit:   0,
-			wantStdout: "nenhuma delivery ativa",
+			wantStdout: "no active delivery",
 		},
 	}
 
@@ -312,20 +312,20 @@ func TestCLIDeliveryCommands(t *testing.T) {
 			exitCode := run(tt.args, &stdout, &stderr)
 
 			if exitCode != tt.wantExit {
-				t.Errorf("run(%v) exitCode = %d, quer %d (stdout: %s, stderr: %s)", tt.args, exitCode, tt.wantExit, stdout.String(), stderr.String())
+				t.Errorf("run(%v) exitCode = %d, want %d (stdout: %s, stderr: %s)", tt.args, exitCode, tt.wantExit, stdout.String(), stderr.String())
 			}
 
 			if tt.wantStdout != "" {
 				combined := strings.ToLower(stdout.String())
 				if !strings.Contains(combined, strings.ToLower(tt.wantStdout)) {
-					t.Errorf("stdout não contém %q; saída:\n%s", tt.wantStdout, stdout.String())
+					t.Errorf("stdout does not contain %q; output:\n%s", tt.wantStdout, stdout.String())
 				}
 			}
 
 			if tt.wantStderr != "" {
 				combined := strings.ToLower(stderr.String() + stdout.String())
 				if !strings.Contains(combined, strings.ToLower(tt.wantStderr)) {
-					t.Errorf("stderr não contém %q; saída:\n%s", tt.wantStderr, stderr.String())
+					t.Errorf("stderr does not contain %q; output:\n%s", tt.wantStderr, stderr.String())
 				}
 			}
 
@@ -335,34 +335,34 @@ func TestCLIDeliveryCommands(t *testing.T) {
 		})
 	}
 
-	t.Run("delivery close registra metricas DORA automaticamente", func(t *testing.T) {
+	t.Run("delivery close automatically records DORA metrics", func(t *testing.T) {
 		delivDir := t.TempDir()
 		var stdout, stderr bytes.Buffer
 
 		if code := run([]string{"delivery", "open", "DEL-050", "-task", "TASK-050", "-dir", delivDir}, &stdout, &stderr); code != 0 {
-			t.Fatalf("delivery open falhou: code=%d, stderr=%s", code, stderr.String())
+			t.Fatalf("delivery open failed: code=%d, stderr=%s", code, stderr.String())
 		}
 
 		stdout.Reset()
 		stderr.Reset()
 		if code := run([]string{"delivery", "close", "-dir", delivDir}, &stdout, &stderr); code != 0 {
-			t.Fatalf("delivery close falhou: code=%d, stderr=%s", code, stderr.String())
+			t.Fatalf("delivery close failed: code=%d, stderr=%s", code, stderr.String())
 		}
 
 		stdout.Reset()
 		stderr.Reset()
 		if code := run([]string{"metrics", "summary", "-dir", delivDir, "-json"}, &stdout, &stderr); code != 0 {
-			t.Fatalf("metrics summary -json falhou: code=%d, stderr=%s", code, stderr.String())
+			t.Fatalf("metrics summary -json failed: code=%d, stderr=%s", code, stderr.String())
 		}
 
 		var dora struct {
 			DeploymentsTotal int `json:"deployments_total"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &dora); err != nil {
-			t.Fatalf("JSON inválido em metrics summary: %v; raw:\n%s", err, stdout.String())
+			t.Fatalf("invalid JSON in metrics summary: %v; raw:\n%s", err, stdout.String())
 		}
 		if dora.DeploymentsTotal != 1 {
-			t.Errorf("DeploymentsTotal após delivery close = %d, esperado 1", dora.DeploymentsTotal)
+			t.Errorf("DeploymentsTotal after delivery close = %d, want 1", dora.DeploymentsTotal)
 		}
 	})
 }
@@ -372,26 +372,26 @@ func TestCLIValidateJSON(t *testing.T) {
 	validReport := `---
 delivery_id: DEL-999
 task_code: TASK-1
-title: Teste CLI JSON
+title: CLI JSON Test
 type: feat
 status: draft
 require_security: false
 date: 2026-10-21
 ---
 
-## Contexto
+## Context
 
-Texto de contexto explicativo sobre a entrega técnica realizada.
+Explanatory context text describing the completed technical delivery.
 
-## Escopo
+## Scope
 
-- Módulo testado
+- Tested module
 
-## Implementação
+## Implementation
 
-Implementação realizada de acordo com o escopo aprovado.
+Implementation completed according to the approved scope.
 
-## Testes
+## Tests
 
 $ go test ./...
 ok   testmod 0.1s
@@ -399,13 +399,13 @@ PASS
 
 ## Code Review
 
-Revisão técnica executada.
+Technical review completed.
 
 ## Final Checklist
 
-- [x] Testes passando
-- [x] Invariantes respeitados
-- [x] Sem warnings
+- [x] Tests passing
+- [x] Invariants respected
+- [x] No warnings
 `
 	reportPath := filepath.Join(tmpDir, "report.md")
 	if err := os.WriteFile(reportPath, []byte(validReport), 0644); err != nil {
@@ -418,7 +418,7 @@ Revisão técnica executada.
 	}
 	delivDir := filepath.Join(tmpDir, "docs-ai", "deliveries")
 	_ = os.MkdirAll(delivDir, 0755)
-	indexContent := "| DEL-999 | TASK-1 | Teste CLI JSON | feat | 2026-10-21 | draft |\n"
+	indexContent := "| DEL-999 | TASK-1 | CLI JSON Test | feat | 2026-10-21 | draft |\n"
 	if err := os.WriteFile(filepath.Join(delivDir, "INDEX.md"), []byte(indexContent), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -426,26 +426,26 @@ Revisão técnica executada.
 	var stdout, stderr bytes.Buffer
 	exitCode := run([]string{"validate", "-json", "-no-git", reportPath}, &stdout, &stderr)
 	if exitCode != 0 {
-		t.Errorf("validate -json falhou com exitCode = %d, stderr: %s", exitCode, stderr.String())
+		t.Errorf("validate -json failed with exitCode = %d, stderr: %s", exitCode, stderr.String())
 	}
 
 	var res map[string]any
 	if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-		t.Fatalf("stdout de validate -json não é JSON válido: %v (raw: %s)", err, stdout.String())
+		t.Fatalf("stdout of validate -json is not valid JSON: %v (raw: %s)", err, stdout.String())
 	}
 
 	if res["status"] != "PASS" {
-		t.Errorf("res[\"status\"] = %v, quer PASS", res["status"])
+		t.Errorf("res[\"status\"] = %v, want PASS", res["status"])
 	}
 	if res["ok"] != true {
-		t.Errorf("res[\"ok\"] = %v, quer true", res["ok"])
+		t.Errorf("res[\"ok\"] = %v, want true", res["ok"])
 	}
 }
 
 func TestCLISensorJSON(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	// Cria estrutura Go mínima válida no tmpDir
+	// Create minimal valid Go structure in tmpDir
 	goMod := "module testcli\n\ngo 1.24\n"
 	_ = os.WriteFile(filepath.Join(tmpDir, "go.mod"), []byte(goMod), 0644)
 	goCode := "package main\n\nfunc Hello() string { return \"world\" }\n"
@@ -456,26 +456,26 @@ func TestCLISensorJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	exitCode := run([]string{"sensor", "-dir", tmpDir, "-json"}, &stdout, &stderr)
 	if exitCode != 0 {
-		t.Errorf("sensor -json falhou com exitCode = %d, stderr: %s", exitCode, stderr.String())
+		t.Errorf("sensor -json failed with exitCode = %d, stderr: %s", exitCode, stderr.String())
 	}
 
 	var res map[string]any
 	if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-		t.Fatalf("stdout de sensor -json não é JSON válido: %v (raw: %s)", err, stdout.String())
+		t.Fatalf("stdout of sensor -json is not valid JSON: %v (raw: %s)", err, stdout.String())
 	}
 
 	if res["overall"] != "PASS" {
-		t.Errorf("res[\"overall\"] = %v, quer PASS", res["overall"])
+		t.Errorf("res[\"overall\"] = %v, want PASS", res["overall"])
 	}
 	if res["ok"] != true {
-		t.Errorf("res[\"ok\"] = %v, quer true", res["ok"])
+		t.Errorf("res[\"ok\"] = %v, want true", res["ok"])
 	}
 
-	t.Run("flags -max-output-bytes e -verbose-output", func(t *testing.T) {
+	t.Run("-max-output-bytes and -verbose-output flags", func(t *testing.T) {
 		var out, errOut bytes.Buffer
 		code := run([]string{"sensor", "-dir", tmpDir, "-max-output-bytes", "32", "-verbose-output", "-json"}, &out, &errOut)
 		if code != 0 {
-			t.Fatalf("sensor com -max-output-bytes e -verbose-output falhou com exitCode = %d, stderr: %s", code, errOut.String())
+			t.Fatalf("sensor with -max-output-bytes and -verbose-output failed with exitCode = %d, stderr: %s", code, errOut.String())
 		}
 
 		var parsed struct {
@@ -489,10 +489,10 @@ func TestCLISensorJSON(t *testing.T) {
 			} `json:"sensors"`
 		}
 		if err := json.Unmarshal(out.Bytes(), &parsed); err != nil {
-			t.Fatalf("stdout não é JSON válido: %v (raw: %s)", err, out.String())
+			t.Fatalf("stdout is not valid JSON: %v (raw: %s)", err, out.String())
 		}
 		if !parsed.OK || parsed.Overall != "PASS" {
-			t.Errorf("parsed.Overall = %q, parsed.OK = %v, quer PASS/true", parsed.Overall, parsed.OK)
+			t.Errorf("parsed.Overall = %q, parsed.OK = %v, want PASS/true", parsed.Overall, parsed.OK)
 		}
 
 		foundTruncated := false
@@ -503,7 +503,7 @@ func TestCLISensorJSON(t *testing.T) {
 			}
 		}
 		if !foundTruncated {
-			t.Errorf("esperava sensor 'test' truncado com -max-output-bytes 32; obtido: %+v", parsed.Sensors)
+			t.Errorf("expected 'test' sensor truncated with -max-output-bytes 32; got: %+v", parsed.Sensors)
 		}
 	})
 }
@@ -526,24 +526,24 @@ func TestCLIModuleCommands(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"module", "list", "-dir", tmpDir}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Errorf("module list falhou com exitCode = %d, stderr: %s", exitCode, stderr.String())
+			t.Errorf("module list failed with exitCode = %d, stderr: %s", exitCode, stderr.String())
 		}
 		out := stdout.String()
 		if !strings.Contains(out, "release-ops") || !strings.Contains(out, "data-model") {
-			t.Errorf("module list não listou módulos esperados. Saída:\n%s", out)
+			t.Errorf("module list did not list expected modules. Output:\n%s", out)
 		}
-		// Deve indicar que release-ops está ativo
-		if !strings.Contains(strings.ToLower(out), "ativo") && !strings.Contains(strings.ToLower(out), "enabled") {
-			t.Errorf("module list não indicou status de ativação. Saída:\n%s", out)
+		// Should indicate that release-ops is enabled
+		if !strings.Contains(strings.ToLower(out), "active") && !strings.Contains(strings.ToLower(out), "enabled") {
+			t.Errorf("module list did not indicate active status. Output:\n%s", out)
 		}
 	})
 
-	// 2. pipeline-ai module enable <modulo>
-	t.Run("module enable valido", func(t *testing.T) {
+	// 2. pipeline-ai module enable <module>
+	t.Run("module enable valid", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"module", "enable", "data-model", "-dir", tmpDir}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("module enable falhou com exitCode = %d, stderr: %s", exitCode, stderr.String())
+			t.Fatalf("module enable failed with exitCode = %d, stderr: %s", exitCode, stderr.String())
 		}
 
 		data, err := os.ReadFile(filepath.Join(tmpDir, ".pipeline-ai.json"))
@@ -554,7 +554,7 @@ func TestCLIModuleCommands(t *testing.T) {
 			EnabledModules []string `json:"enabled_modules"`
 		}
 		if err := json.Unmarshal(data, &parsed); err != nil {
-			t.Fatalf("JSON corrompido após enable: %v", err)
+			t.Fatalf("corrupted JSON after enable: %v", err)
 		}
 		found := false
 		for _, m := range parsed.EnabledModules {
@@ -564,16 +564,16 @@ func TestCLIModuleCommands(t *testing.T) {
 			}
 		}
 		if !found {
-			t.Errorf("módulo data-model não foi persistido em enabled_modules: %v", parsed.EnabledModules)
+			t.Errorf("module data-model was not persisted in enabled_modules: %v", parsed.EnabledModules)
 		}
 	})
 
-	// 3. pipeline-ai module disable <modulo>
-	t.Run("module disable valido", func(t *testing.T) {
+	// 3. pipeline-ai module disable <module>
+	t.Run("module disable valid", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"module", "disable", "release-ops", "-dir", tmpDir}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("module disable falhou com exitCode = %d, stderr: %s", exitCode, stderr.String())
+			t.Fatalf("module disable failed with exitCode = %d, stderr: %s", exitCode, stderr.String())
 		}
 
 		data, err := os.ReadFile(filepath.Join(tmpDir, ".pipeline-ai.json"))
@@ -584,48 +584,48 @@ func TestCLIModuleCommands(t *testing.T) {
 			EnabledModules []string `json:"enabled_modules"`
 		}
 		if err := json.Unmarshal(data, &parsed); err != nil {
-			t.Fatalf("JSON corrompido após disable: %v", err)
+			t.Fatalf("corrupted JSON after disable: %v", err)
 		}
 		for _, m := range parsed.EnabledModules {
 			if m == "release-ops" {
-				t.Errorf("módulo release-ops ainda consta em enabled_modules após disable")
+				t.Errorf("module release-ops still present in enabled_modules after disable")
 			}
 		}
 	})
 
-	// 4. pipeline-ai module enable <modulo-invalido>
-	t.Run("module enable invalido", func(t *testing.T) {
+	// 4. pipeline-ai module enable <invalid-module>
+	t.Run("module enable invalid", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
-		exitCode := run([]string{"module", "enable", "modulo-inexistente", "-dir", tmpDir}, &stdout, &stderr)
+		exitCode := run([]string{"module", "enable", "nonexistent-module", "-dir", tmpDir}, &stdout, &stderr)
 		if exitCode == 0 {
-			t.Errorf("module enable com módulo inválido deveria falhar, obteve exitCode 0")
+			t.Errorf("module enable with invalid module should fail, got exitCode 0")
 		}
 		errStr := strings.ToLower(stderr.String())
-		if !strings.Contains(errStr, "inválido") && !strings.Contains(errStr, "invalido") && !strings.Contains(errStr, "desconhecido") {
-			t.Errorf("stderr esperava mensagem sobre módulo inválido, obteve: %s", stderr.String())
+		if !strings.Contains(errStr, "invalid") && !strings.Contains(errStr, "unknown") {
+			t.Errorf("stderr expected message about invalid module, got: %s", stderr.String())
 		}
 	})
 
-	// 5. subcomandos inválidos ou argumentos ausentes
-	t.Run("subcomandos invalidos", func(t *testing.T) {
+	// 5. invalid subcommands or missing arguments
+	t.Run("invalid subcommands", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"module"}, &stdout, &stderr)
 		if exitCode == 0 {
-			t.Errorf("pipeline-ai module sem argumentos deveria falhar")
+			t.Errorf("pipeline-ai module without arguments should fail")
 		}
 
 		stdout.Reset()
 		stderr.Reset()
 		exitCode = run([]string{"module", "enable", "-dir", tmpDir}, &stdout, &stderr)
 		if exitCode == 0 {
-			t.Errorf("module enable sem nome do módulo deveria falhar")
+			t.Errorf("module enable without module name should fail")
 		}
 
 		stdout.Reset()
 		stderr.Reset()
-		exitCode = run([]string{"module", "comando-invalido"}, &stdout, &stderr)
+		exitCode = run([]string{"module", "invalid-command"}, &stdout, &stderr)
 		if exitCode == 0 {
-			t.Errorf("module com comando inválido deveria falhar")
+			t.Errorf("module with invalid command should fail")
 		}
 	})
 }
@@ -636,10 +636,10 @@ func TestCLIRunCommand(t *testing.T) {
 	writeMainFile := func(path, content string) {
 		t.Helper()
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatalf("mkdir falhou: %v", err)
+			t.Fatalf("mkdir failed: %v", err)
 		}
 		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-			t.Fatalf("write falhou: %v", err)
+			t.Fatalf("write failed: %v", err)
 		}
 	}
 
@@ -658,11 +658,11 @@ func TestCLIRunCommand(t *testing.T) {
 	writeMainFile(filepath.Join(tmpDir, ".agents", "hooks.json"), "{}")
 	writeMainFile(filepath.Join(tmpDir, ".agents", "skills", "test-writer", "SKILL.md"), "# Test Writer")
 
-	// Abre delivery e cria report válido
+	// Open delivery and create valid report
 	var stdout, stderr bytes.Buffer
 	exitCode := run([]string{"delivery", "open", "DEL-017", "-task", "TASK-017", "-dir", tmpDir}, &stdout, &stderr)
 	if exitCode != 0 {
-		t.Fatalf("run(delivery open) falhou: exitCode=%d, stderr:\n%s", exitCode, stderr.String())
+		t.Fatalf("run(delivery open) failed: exitCode=%d, stderr:\n%s", exitCode, stderr.String())
 	}
 
 	reportContent := `---
@@ -675,19 +675,19 @@ require_migration: false
 require_performance: false
 ---
 
-# Contexto
+# Context
 
-Contexto.
+Context.
 
-# Escopo
+# Scope
 
-Escopo.
+Scope.
 
-# Implementação
+# Implementation
 
-Implementação.
+Implementation.
 
-# Testes
+# Tests
 
 === RUN   TestAdd
 --- PASS: TestAdd (0.00s)
@@ -696,7 +696,7 @@ ok  	cli_run_test	0.001s
 
 # Code Review
 
-Aprovado sem ressalvas.
+Approved with no issues.
 
 # Final Checklist
 
@@ -705,23 +705,23 @@ Aprovado sem ressalvas.
 	writeMainFile(filepath.Join(tmpDir, "docs-ai", "deliveries", "DEL-017", "report.md"), reportContent)
 	writeMainFile(filepath.Join(tmpDir, "docs-ai", "deliveries", "INDEX.md"), "| DEL-017 | TASK-017 | Pipeline Runner | ready |\n")
 
-	t.Run("modo textual padrao", func(t *testing.T) {
+	t.Run("default text mode", func(t *testing.T) {
 		var out, errOut bytes.Buffer
 		code := run([]string{"run", "-dir", tmpDir, "-no-git"}, &out, &errOut)
 		if code != 0 {
-			t.Errorf("run textual retornou exitCode = %d, esperado 0. stderr: %s", code, errOut.String())
+			t.Errorf("text run returned exitCode = %d, want 0. stderr: %s", code, errOut.String())
 		}
 		outStr := out.String()
 		if !strings.Contains(strings.ToLower(outStr), "doctor") || !strings.Contains(strings.ToLower(outStr), "sensor") {
-			t.Errorf("saída textual não contém steps esperados:\n%s", outStr)
+			t.Errorf("text output does not contain expected steps:\n%s", outStr)
 		}
 	})
 
-	t.Run("modo json estruturado", func(t *testing.T) {
+	t.Run("structured json mode", func(t *testing.T) {
 		var out, errOut bytes.Buffer
 		code := run([]string{"run", "-dir", tmpDir, "-no-git", "-json"}, &out, &errOut)
 		if code != 0 {
-			t.Errorf("run -json retornou exitCode = %d, esperado 0. stderr: %s", code, errOut.String())
+			t.Errorf("run -json returned exitCode = %d, want 0. stderr: %s", code, errOut.String())
 		}
 
 		var parsed struct {
@@ -734,21 +734,21 @@ Aprovado sem ressalvas.
 			} `json:"steps"`
 		}
 		if err := json.Unmarshal(out.Bytes(), &parsed); err != nil {
-			t.Fatalf("saída não é JSON válido: %v; saída:\n%s", err, out.String())
+			t.Fatalf("output is not valid JSON: %v; output:\n%s", err, out.String())
 		}
 		if parsed.Overall != "PASS" || !parsed.OK {
-			t.Errorf("overall = %q, ok = %v, esperado PASS/true", parsed.Overall, parsed.OK)
+			t.Errorf("overall = %q, ok = %v, want PASS/true", parsed.Overall, parsed.OK)
 		}
 		if len(parsed.Steps) == 0 {
-			t.Errorf("steps vazio no JSON de saída")
+			t.Errorf("empty steps in JSON output")
 		}
 	})
 
-	t.Run("flags -dir, -no-git e -delivery explicita", func(t *testing.T) {
+	t.Run("explicit -dir, -no-git, and -delivery flags", func(t *testing.T) {
 		var out, errOut bytes.Buffer
 		code := run([]string{"run", "-dir", tmpDir, "-delivery", "DEL-017", "-no-git", "-json"}, &out, &errOut)
 		if code != 0 {
-			t.Errorf("run com flag -delivery retornou exitCode = %d, esperado 0. stderr: %s", code, errOut.String())
+			t.Errorf("run with -delivery flag returned exitCode = %d, want 0. stderr: %s", code, errOut.String())
 		}
 		var parsed struct {
 			DeliveryID string `json:"delivery_id"`
@@ -756,18 +756,18 @@ Aprovado sem ressalvas.
 			OK         bool   `json:"ok"`
 		}
 		if err := json.Unmarshal(out.Bytes(), &parsed); err != nil {
-			t.Fatalf("JSON inválido: %v", err)
+			t.Fatalf("invalid JSON: %v", err)
 		}
 		if parsed.DeliveryID != "DEL-017" {
-			t.Errorf("DeliveryID = %q, esperado %q", parsed.DeliveryID, "DEL-017")
+			t.Errorf("DeliveryID = %q, want %q", parsed.DeliveryID, "DEL-017")
 		}
 	})
 
-	t.Run("flag -max-output-bytes no run", func(t *testing.T) {
+	t.Run("-max-output-bytes flag in run", func(t *testing.T) {
 		var out, errOut bytes.Buffer
 		code := run([]string{"run", "-dir", tmpDir, "-delivery", "DEL-017", "-no-git", "-max-output-bytes", "256", "-json"}, &out, &errOut)
 		if code != 0 {
-			t.Fatalf("run com -max-output-bytes retornou exitCode = %d, esperado 0. stderr: %s", code, errOut.String())
+			t.Fatalf("run with -max-output-bytes returned exitCode = %d, want 0. stderr: %s", code, errOut.String())
 		}
 	})
 }
@@ -775,58 +775,58 @@ Aprovado sem ressalvas.
 func TestCLIHandOffValidate(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	validHandoff := `DE: architecture-guardrails
-PARA: test-writer
+	validHandoff := `FROM: architecture-guardrails
+TO: test-writer
 DELIVERY_ID: DEL-018
 TASK_CODE: TASK-018
 STATUS: ok
-ESCOPO: internal/handoff, cmd/pipeline-ai, internal/mcp
-ARQUIVOS: internal/handoff/handoff.go, internal/handoff/handoff_test.go
-CONFIRMADO: go test ./... executado com sucesso e 100% dos testes passando
-ASSUNCOES: nenhuma
-RISCOS: nenhum
-SINAIS:
-  SECURITY: nao
-  SUPPLY_CHAIN: nao
-  MIGRATION: nao
-  PERFORMANCE: nao
-PROXIMO: test-writer
-MOTIVO: implementacao TDD
+SCOPE: internal/handoff, cmd/pipeline-ai, internal/mcp
+FILES: internal/handoff/handoff.go, internal/handoff/handoff_test.go
+CONFIRMED: go test ./... executed successfully with 100% of tests passing
+ASSUMPTIONS: none
+RISKS: none
+SIGNALS:
+  SECURITY: no
+  SUPPLY_CHAIN: no
+  MIGRATION: no
+  PERFORMANCE: no
+NEXT: test-writer
+REASON: TDD implementation
 `
 	validFile := filepath.Join(tmpDir, "valid_handoff.txt")
 	if err := os.WriteFile(validFile, []byte(validHandoff), 0o644); err != nil {
-		t.Fatalf("falha ao criar arquivo de handoff valido: %v", err)
+		t.Fatalf("failed to create valid handoff file: %v", err)
 	}
 
-	invalidHandoff := `DE: dev-implementation
-PARA: qa-validation
+	invalidHandoff := `FROM: dev-implementation
+TO: qa-validation
 DELIVERY_ID: DEL-018
-STATUS: status-invalido
-CONFIRMADO: Verifiquei e está ok
-PROXIMO: qa-validation
-MOTIVO: teste
+STATUS: invalid-status
+CONFIRMED: verified and ok
+NEXT: qa-validation
+REASON: test
 `
 	invalidFile := filepath.Join(tmpDir, "invalid_handoff.txt")
 	if err := os.WriteFile(invalidFile, []byte(invalidHandoff), 0o644); err != nil {
-		t.Fatalf("falha ao criar arquivo de handoff invalido: %v", err)
+		t.Fatalf("failed to create invalid handoff file: %v", err)
 	}
 
-	t.Run("handoff valido via arquivo", func(t *testing.T) {
+	t.Run("valid handoff via file", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := run([]string{"handoff", "validate", validFile}, &stdout, &stderr)
 		if code != 0 {
-			t.Errorf("handoff validate retornou exitCode = %d, esperado 0; stderr:\n%s", code, stderr.String())
+			t.Errorf("handoff validate returned exitCode = %d, want 0; stderr:\n%s", code, stderr.String())
 		}
-		if !strings.Contains(stdout.String(), "Válido") && !strings.Contains(strings.ToLower(stdout.String()), "ok") {
-			t.Errorf("saida de handoff validate nao contem confirmacao de validade:\n%s", stdout.String())
+		if !strings.Contains(stdout.String(), "Valid") && !strings.Contains(strings.ToLower(stdout.String()), "ok") {
+			t.Errorf("handoff validate output does not confirm validity:\n%s", stdout.String())
 		}
 	})
 
-	t.Run("handoff valido com saida json", func(t *testing.T) {
+	t.Run("valid handoff with json output", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := run([]string{"handoff", "validate", "-json", validFile}, &stdout, &stderr)
 		if code != 0 {
-			t.Errorf("handoff validate -json retornou exitCode = %d, esperado 0; stderr:\n%s", code, stderr.String())
+			t.Errorf("handoff validate -json returned exitCode = %d, want 0; stderr:\n%s", code, stderr.String())
 		}
 
 		var res struct {
@@ -836,37 +836,37 @@ MOTIVO: teste
 			Handoff  map[string]any `json:"handoff"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-			t.Fatalf("saida nao e JSON de ValidationResult valido: %v; raw:\n%s", err, stdout.String())
+			t.Fatalf("output is not valid ValidationResult JSON: %v; raw:\n%s", err, stdout.String())
 		}
 		if !res.Valid {
-			t.Errorf("res.Valid = false no json para handoff valido, erros: %v", res.Errors)
+			t.Errorf("res.Valid = false in json for valid handoff, errors: %v", res.Errors)
 		}
 	})
 
-	t.Run("handoff invalido gera exit code 1", func(t *testing.T) {
+	t.Run("invalid handoff returns exit code 1", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := run([]string{"handoff", "validate", invalidFile}, &stdout, &stderr)
 		if code != 1 {
-			t.Errorf("handoff validate com handoff invalido retornou exitCode = %d, esperado 1", code)
+			t.Errorf("handoff validate with invalid handoff returned exitCode = %d, want 1", code)
 		}
 	})
 
-	t.Run("arquivo inexistente gera erro", func(t *testing.T) {
+	t.Run("nonexistent file returns error", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
-		code := run([]string{"handoff", "validate", filepath.Join(tmpDir, "inexistente.txt")}, &stdout, &stderr)
+		code := run([]string{"handoff", "validate", filepath.Join(tmpDir, "nonexistent.txt")}, &stdout, &stderr)
 		if code == 0 {
-			t.Errorf("esperava erro para arquivo inexistente, obteve 0")
+			t.Errorf("expected error for nonexistent file, got 0")
 		}
 	})
 
-	t.Run("handoff inline com barra no escopo valida com sucesso", func(t *testing.T) {
+	t.Run("inline handoff with slashes in scope validates successfully", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := run([]string{"handoff", "validate", validHandoff}, &stdout, &stderr)
 		if code != 0 {
-			t.Errorf("handoff validate inline retornou exitCode = %d, esperado 0; stderr:\n%s", code, stderr.String())
+			t.Errorf("inline handoff validate returned exitCode = %d, want 0; stderr:\n%s", code, stderr.String())
 		}
-		if !strings.Contains(stdout.String(), "Válido") && !strings.Contains(strings.ToLower(stdout.String()), "ok") {
-			t.Errorf("saida de handoff validate inline nao contem confirmacao de validade:\n%s", stdout.String())
+		if !strings.Contains(stdout.String(), "Valid") && !strings.Contains(strings.ToLower(stdout.String()), "ok") {
+			t.Errorf("inline handoff validate output does not confirm validity:\n%s", stdout.String())
 		}
 	})
 }
@@ -874,44 +874,44 @@ MOTIVO: teste
 func TestCLIMetricsCommand(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	t.Run("metrics summary em workspace vazio", func(t *testing.T) {
+	t.Run("metrics summary in empty workspace", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := run([]string{"metrics", "summary", "-dir", tmpDir}, &stdout, &stderr)
 		if code != 0 {
-			t.Fatalf("metrics summary falhou: code=%d, stderr:\n%s", code, stderr.String())
+			t.Fatalf("metrics summary failed: code=%d, stderr:\n%s", code, stderr.String())
 		}
 		out := stdout.String()
 		if !strings.Contains(out, "Deployment Frequency") {
-			t.Errorf("saída esperada contendo 'Deployment Frequency', obteve:\n%s", out)
+			t.Errorf("expected output containing 'Deployment Frequency', got:\n%s", out)
 		}
 		for _, expected := range []string{
-			"Sensor Semântico (Jev):",
-			"Total de Avaliações",
-			"Taxa de Aprovação",
-			"Confiança Média",
-			"Por Modo:",
+			"Semantic Sensor (Jev):",
+			"Total Evaluations",
+			"Approval Rate",
+			"Average Confidence",
+			"By Mode:",
 		} {
 			if !strings.Contains(out, expected) {
-				t.Errorf("metrics summary não contém %q; saída:\n%s", expected, out)
+				t.Errorf("metrics summary does not contain %q; output:\n%s", expected, out)
 			}
 		}
 	})
 
-	t.Run("metrics summary com flag -json", func(t *testing.T) {
+	t.Run("metrics summary with -json flag", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := run([]string{"metrics", "summary", "-dir", tmpDir, "-json"}, &stdout, &stderr)
 		if code != 0 {
-			t.Fatalf("metrics summary -json falhou: code=%d, stderr:\n%s", code, stderr.String())
+			t.Fatalf("metrics summary -json failed: code=%d, stderr:\n%s", code, stderr.String())
 		}
 		var dora map[string]any
 		if err := json.Unmarshal(stdout.Bytes(), &dora); err != nil {
-			t.Fatalf("saída não é JSON válido: %v; raw:\n%s", err, stdout.String())
+			t.Fatalf("output is not valid JSON: %v; raw:\n%s", err, stdout.String())
 		}
 		if _, ok := dora["deployment_frequency"]; !ok {
-			t.Errorf("campo deployment_frequency ausente no JSON: %v", dora)
+			t.Errorf("deployment_frequency field missing from JSON: %v", dora)
 		}
 		if _, ok := dora["semantic"]; !ok {
-			t.Errorf("campo semantic ausente no JSON de metrics summary: %v", dora)
+			t.Errorf("semantic field missing from metrics summary JSON: %v", dora)
 		}
 	})
 
@@ -919,25 +919,25 @@ func TestCLIMetricsCommand(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := run([]string{"metrics", "list", "-dir", tmpDir}, &stdout, &stderr)
 		if code != 0 {
-			t.Fatalf("metrics list falhou: code=%d, stderr:\n%s", code, stderr.String())
+			t.Fatalf("metrics list failed: code=%d, stderr:\n%s", code, stderr.String())
 		}
-		if !strings.Contains(stdout.String(), "Entregas registradas") {
-			t.Errorf("saída esperada contendo 'Entregas registradas', obteve:\n%s", stdout.String())
+		if !strings.Contains(stdout.String(), "Recorded deliveries") {
+			t.Errorf("expected output containing 'Recorded deliveries', got:\n%s", stdout.String())
 		}
 	})
 
-	t.Run("metrics list com flag -json", func(t *testing.T) {
+	t.Run("metrics list with -json flag", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := run([]string{"metrics", "list", "-dir", tmpDir, "-json"}, &stdout, &stderr)
 		if code != 0 {
-			t.Fatalf("metrics list -json falhou: code=%d, stderr:\n%s", code, stderr.String())
+			t.Fatalf("metrics list -json failed: code=%d, stderr:\n%s", code, stderr.String())
 		}
 		var data map[string]any
 		if err := json.Unmarshal(stdout.Bytes(), &data); err != nil {
-			t.Fatalf("saída não é JSON válido: %v; raw:\n%s", err, stdout.String())
+			t.Fatalf("output is not valid JSON: %v; raw:\n%s", err, stdout.String())
 		}
 		if _, ok := data["version"]; !ok {
-			t.Errorf("campo version ausente no JSON: %v", data)
+			t.Errorf("version field missing from JSON: %v", data)
 		}
 	})
 }
@@ -945,188 +945,188 @@ func TestCLIMetricsCommand(t *testing.T) {
 func TestCLIDashboard(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	// Configura ambiente mínimo com INDEX.md
+	// Set up minimal environment with INDEX.md
 	delivDir := filepath.Join(tmpDir, "docs-ai", "deliveries")
 	if err := os.MkdirAll(delivDir, 0755); err != nil {
-		t.Fatalf("falha ao criar docs-ai/deliveries: %v", err)
+		t.Fatalf("failed to create docs-ai/deliveries: %v", err)
 	}
-	indexContent := "| ID | Task | Título | Tipo | Data | Status |\n|---|---|---|---|---|---|\n| DEL-001 | TASK-001 | Teste Dashboard | feat | 2026-10-28 | merged |\n"
+	indexContent := "| ID | Task | Title | Type | Date | Status |\n|---|---|---|---|---|---|\n| DEL-001 | TASK-001 | Dashboard Test | feat | 2026-10-28 | merged |\n"
 	if err := os.WriteFile(filepath.Join(delivDir, "INDEX.md"), []byte(indexContent), 0644); err != nil {
-		t.Fatalf("falha ao criar INDEX.md: %v", err)
+		t.Fatalf("failed to create INDEX.md: %v", err)
 	}
 
-	t.Run("dashboard saída padrão stdout", func(t *testing.T) {
+	t.Run("dashboard default stdout output", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := run([]string{"dashboard", "-dir", tmpDir}, &stdout, &stderr)
 		if code != 0 {
-			t.Fatalf("dashboard falhou: code=%d, stderr:\n%s", code, stderr.String())
+			t.Fatalf("dashboard failed: code=%d, stderr:\n%s", code, stderr.String())
 		}
 		out := stdout.String()
 		if !strings.Contains(out, "<!DOCTYPE html>") && !strings.Contains(out, "<html") {
-			t.Errorf("saída esperada contendo HTML, obteve:\n%s", out)
+			t.Errorf("expected HTML output, got:\n%s", out)
 		}
 	})
 
-	t.Run("dashboard com flag -output", func(t *testing.T) {
-		outFile := filepath.Join(tmpDir, "relatorio-dashboard.html")
+	t.Run("dashboard with -output flag", func(t *testing.T) {
+		outFile := filepath.Join(tmpDir, "dashboard-report.html")
 		var stdout, stderr bytes.Buffer
 		code := run([]string{"dashboard", "-dir", tmpDir, "-output", outFile}, &stdout, &stderr)
 		if code != 0 {
-			t.Fatalf("dashboard -output falhou: code=%d, stderr:\n%s", code, stderr.String())
+			t.Fatalf("dashboard -output failed: code=%d, stderr:\n%s", code, stderr.String())
 		}
 		content, err := os.ReadFile(outFile)
 		if err != nil {
-			t.Fatalf("falha ao ler arquivo gerado %s: %v", outFile, err)
+			t.Fatalf("failed to read generated file %s: %v", outFile, err)
 		}
 		if !strings.Contains(string(content), "<html") {
-			t.Errorf("arquivo gerado não contém tags html: %s", string(content))
+			t.Errorf("generated file does not contain html tags: %s", string(content))
 		}
 	})
 
-	t.Run("dashboard com diretório inválido para -output", func(t *testing.T) {
-		invalidOutput := filepath.Join(tmpDir, "inexistente", "sub", "dashboard.html")
+	t.Run("dashboard with invalid -output directory", func(t *testing.T) {
+		invalidOutput := filepath.Join(tmpDir, "nonexistent", "sub", "dashboard.html")
 		var stdout, stderr bytes.Buffer
 		code := run([]string{"dashboard", "-dir", tmpDir, "-output", invalidOutput}, &stdout, &stderr)
 		if code == 0 {
-			t.Errorf("esperava código de erro para caminho inválido de saída, obteve 0")
+			t.Errorf("expected error exit code for invalid output path, got 0")
 		}
 	})
 }
 
 func TestCLIPluginCommand(t *testing.T) {
-	// Configura mock de bundle válido completo em tempDir
+	// Set up complete valid mock bundle in tempDir
 	bundleDir := t.TempDir()
 	manifestJSON := `{
 		"name": "pipeline-ai",
-		"description": "Governança determinística de esteiras com múltiplos agentes em IA",
+		"description": "Deterministic governance for multi-agent AI pipelines",
 		"displayName": "Pipeline AI",
 		"version": "0.9.0",
 		"suggestedPrompts": ["Triage", "Delivery"],
 		"repository": "https://github.com/rodrigodosanjosoliveira/pipeline-ai"
 	}`
 	if err := os.WriteFile(filepath.Join(bundleDir, "plugin.json"), []byte(manifestJSON), 0644); err != nil {
-		t.Fatalf("falha ao criar plugin.json: %v", err)
+		t.Fatalf("failed to create plugin.json: %v", err)
 	}
 	if err := os.MkdirAll(filepath.Join(bundleDir, "rules"), 0755); err != nil {
-		t.Fatalf("falha ao criar pasta rules: %v", err)
+		t.Fatalf("failed to create rules directory: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(bundleDir, "rules", "AGENTS.md"), []byte("# Regras\n"), 0644); err != nil {
-		t.Fatalf("falha ao criar rules/AGENTS.md: %v", err)
+	if err := os.WriteFile(filepath.Join(bundleDir, "rules", "AGENTS.md"), []byte("# Rules\n"), 0644); err != nil {
+		t.Fatalf("failed to create rules/AGENTS.md: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(bundleDir, "mcp_config.json"), []byte(`{"mcpServers":{}}`), 0644); err != nil {
-		t.Fatalf("falha ao criar mcp_config.json: %v", err)
+		t.Fatalf("failed to create mcp_config.json: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(bundleDir, "hooks.json"), []byte(`{"hooks":{}}`), 0644); err != nil {
-		t.Fatalf("falha ao criar hooks.json: %v", err)
+		t.Fatalf("failed to create hooks.json: %v", err)
 	}
 	skillDir := filepath.Join(bundleDir, "skills", "pm-triage")
 	if err := os.MkdirAll(skillDir, 0755); err != nil {
-		t.Fatalf("falha ao criar pasta skill: %v", err)
+		t.Fatalf("failed to create skill directory: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("---\nname: pm-triage\n---\n"), 0644); err != nil {
-		t.Fatalf("falha ao criar SKILL.md: %v", err)
+		t.Fatalf("failed to create SKILL.md: %v", err)
 	}
 
-	t.Run("plugin verify em bundle válido", func(t *testing.T) {
+	t.Run("plugin verify on valid bundle", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := run([]string{"plugin", "verify", "-dir", bundleDir}, &stdout, &stderr)
 		if code != 0 {
-			t.Fatalf("plugin verify falhou: code=%d, stderr:\n%s", code, stderr.String())
+			t.Fatalf("plugin verify failed: code=%d, stderr:\n%s", code, stderr.String())
 		}
-		if !strings.Contains(strings.ToLower(stdout.String()), "válido") && !strings.Contains(strings.ToLower(stdout.String()), "ok") {
-			t.Errorf("saída esperada confirmando bundle válido, obteve:\n%s", stdout.String())
+		if !strings.Contains(strings.ToLower(stdout.String()), "valid") && !strings.Contains(strings.ToLower(stdout.String()), "ok") {
+			t.Errorf("expected output confirming valid bundle, got:\n%s", stdout.String())
 		}
 	})
 
-	t.Run("plugin verify em bundle com arquivo faltando", func(t *testing.T) {
+	t.Run("plugin verify on bundle with missing files", func(t *testing.T) {
 		invalidBundle := t.TempDir()
 		var stdout, stderr bytes.Buffer
 		code := run([]string{"plugin", "verify", "-dir", invalidBundle}, &stdout, &stderr)
 		if code == 0 {
-			t.Errorf("plugin verify deveria falhar em diretório vazio sem arquivos de bundle")
+			t.Errorf("plugin verify should fail in an empty directory without bundle files")
 		}
 	})
 
-	t.Run("plugin install com target válido", func(t *testing.T) {
+	t.Run("plugin install with valid target", func(t *testing.T) {
 		targetDir := filepath.Join(t.TempDir(), "installed")
 		var stdout, stderr bytes.Buffer
 		code := run([]string{"plugin", "install", "-dir", bundleDir, "-target", targetDir}, &stdout, &stderr)
 		if code != 0 {
-			t.Fatalf("plugin install falhou: code=%d, stderr:\n%s", code, stderr.String())
+			t.Fatalf("plugin install failed: code=%d, stderr:\n%s", code, stderr.String())
 		}
 		if _, err := os.Stat(filepath.Join(targetDir, "plugin.json")); err != nil {
-			t.Fatalf("plugin.json não encontrado no diretório de destino: %v", err)
+			t.Fatalf("plugin.json not found in target directory: %v", err)
 		}
 	})
 
-	t.Run("plugin install sem flag -target", func(t *testing.T) {
+	t.Run("plugin install without -target flag", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := run([]string{"plugin", "install", "-dir", bundleDir}, &stdout, &stderr)
 		if code == 0 {
-			t.Errorf("plugin install sem -target deveria retornar erro, obteve code=0")
+			t.Errorf("plugin install without -target should return an error, got code=0")
 		}
 	})
 
-	t.Run("plugin subcomando desconhecido", func(t *testing.T) {
+	t.Run("plugin unknown subcommand", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
-		code := run([]string{"plugin", "inexistente"}, &stdout, &stderr)
+		code := run([]string{"plugin", "nonexistent"}, &stdout, &stderr)
 		if code == 0 {
-			t.Errorf("subcomando desconhecido de plugin deveria retornar erro")
+			t.Errorf("unknown plugin subcommand should return an error")
 		}
 	})
 }
 
 func TestCLIEval(t *testing.T) {
-	t.Run("eval sem argumentos", func(t *testing.T) {
+	t.Run("eval without arguments", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := run([]string{"eval"}, &stdout, &stderr)
 		if code == 0 {
-			t.Errorf("eval sem argumentos deveria falhar com código != 0")
+			t.Errorf("eval without arguments should fail with non-zero exit code")
 		}
 		out := stdout.String() + stderr.String()
-		if !strings.Contains(strings.ToLower(out), "state") && !strings.Contains(strings.ToLower(out), "uso") && !strings.Contains(strings.ToLower(out), "obrigatório") {
-			t.Errorf("esperada mensagem de erro de parâmetros, obteve: %s", out)
+		if !strings.Contains(strings.ToLower(out), "state") && !strings.Contains(strings.ToLower(out), "usage") && !strings.Contains(strings.ToLower(out), "required") {
+			t.Errorf("expected parameter error message, got: %s", out)
 		}
 	})
 
-	t.Run("eval com state ou question vazios", func(t *testing.T) {
+	t.Run("eval with empty state or question", func(t *testing.T) {
 		tests := []struct {
 			name string
 			args []string
 		}{
-			{name: "state vazio", args: []string{"eval", "-state", "", "-question", "ok?"}},
-			{name: "question vazia", args: []string{"eval", "-state", "algo", "-question", ""}},
-			{name: "ambos vazios", args: []string{"eval", "-state", "", "-question", ""}},
+			{name: "empty state", args: []string{"eval", "-state", "", "-question", "ok?"}},
+			{name: "empty question", args: []string{"eval", "-state", "something", "-question", ""}},
+			{name: "both empty", args: []string{"eval", "-state", "", "-question", ""}},
 		}
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				var stdout, stderr bytes.Buffer
 				code := run(tt.args, &stdout, &stderr)
 				if code == 0 {
-					t.Errorf("esperava código != 0 para parâmetros inválidos em %s", tt.name)
+					t.Errorf("expected non-zero exit code for invalid parameters in %s", tt.name)
 				}
 			})
 		}
 	})
 
-	t.Run("eval quando sensor nao configurado", func(t *testing.T) {
+	t.Run("eval when sensor is not configured", func(t *testing.T) {
 		t.Setenv("PIPELINE_SEMANTIC_ENDPOINT", "")
 		t.Setenv("PIPELINE_SEMANTIC_API_KEY", "")
 		t.Setenv("JEV_ENDPOINT", "")
 		t.Setenv("JEV_API_KEY", "")
 
 		var stdout, stderr bytes.Buffer
-		code := run([]string{"eval", "-state", "var a = 1", "-question", "tem segredos?"}, &stdout, &stderr)
+		code := run([]string{"eval", "-state", "var a = 1", "-question", "has secrets?"}, &stdout, &stderr)
 		if code == 0 {
-			t.Errorf("esperava código != 0 quando sensor não configurado")
+			t.Errorf("expected non-zero exit code when sensor is not configured")
 		}
 		out := stdout.String() + stderr.String()
 		if !strings.Contains(strings.ToLower(out), "configur") && !strings.Contains(strings.ToLower(out), "endpoint") {
-			t.Errorf("esperava mensagem indicando que o sensor não está configurado, obteve: %s", out)
+			t.Errorf("expected message indicating sensor is not configured, got: %s", out)
 		}
 	})
 
-	t.Run("eval com mock server HTTP sucesso e saida formatada", func(t *testing.T) {
+	t.Run("eval with HTTP mock server success and formatted output", func(t *testing.T) {
 		mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method != http.MethodPost {
 				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -1137,7 +1137,7 @@ func TestCLIEval(t *testing.T) {
 			_, _ = w.Write([]byte(`{
 				"decision": true,
 				"confidence": 0.96,
-				"reason": "Código sem credenciais hardcoded e bem estruturado.",
+				"reason": "Code has no hardcoded credentials and is well structured.",
 				"latency_ms": 35
 			}`))
 		}))
@@ -1149,33 +1149,33 @@ func TestCLIEval(t *testing.T) {
 			"-endpoint", mockServer.URL,
 			"-api-key", "test-token",
 			"-state", "const a = 123;",
-			"-question", "Há credenciais expostas?",
+			"-question", "Are there exposed credentials?",
 			"-threshold", "0.8",
 		}
 		code := run(args, &stdout, &stderr)
 		if code != 0 {
-			t.Fatalf("eval falhou com código %d, stderr: %s", code, stderr.String())
+			t.Fatalf("eval failed with exit code %d, stderr: %s", code, stderr.String())
 		}
 		out := stdout.String()
-		if !strings.Contains(out, "true") && !strings.Contains(strings.ToLower(out), "sim") && !strings.Contains(strings.ToLower(out), "decisão") {
-			t.Errorf("saída formatada não contém indicação da decisão: %s", out)
+		if !strings.Contains(out, "true") && !strings.Contains(strings.ToLower(out), "yes") && !strings.Contains(strings.ToLower(out), "decision") {
+			t.Errorf("formatted output does not indicate decision: %s", out)
 		}
 		if !strings.Contains(out, "0.96") && !strings.Contains(out, "96%") {
-			t.Errorf("saída formatada não contém confiança: %s", out)
+			t.Errorf("formatted output does not contain confidence: %s", out)
 		}
-		if !strings.Contains(out, "Código sem credenciais hardcoded") {
-			t.Errorf("saída formatada não contém justificativa: %s", out)
+		if !strings.Contains(out, "Code has no hardcoded credentials") {
+			t.Errorf("formatted output does not contain reason: %s", out)
 		}
 	})
 
-	t.Run("eval com flag -json", func(t *testing.T) {
+	t.Run("eval with -json flag", func(t *testing.T) {
 		mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(`{
 				"decision": false,
 				"confidence": 0.88,
-				"reason": "Encontrada vulnerabilidade potencial.",
+				"reason": "Potential vulnerability found.",
 				"latency_ms": 50
 			}`))
 		}))
@@ -1187,12 +1187,12 @@ func TestCLIEval(t *testing.T) {
 			"-endpoint", mockServer.URL,
 			"-api-key", "test-token",
 			"-state", "auth_token = '1234'",
-			"-question", "Código seguro?",
+			"-question", "Is code secure?",
 			"-json",
 		}
 		code := run(args, &stdout, &stderr)
 		if code != 0 {
-			t.Fatalf("eval -json falhou com código %d, stderr: %s", code, stderr.String())
+			t.Fatalf("eval -json failed with exit code %d, stderr: %s", code, stderr.String())
 		}
 		var res struct {
 			Decision   bool    `json:"decision"`
@@ -1200,23 +1200,23 @@ func TestCLIEval(t *testing.T) {
 			Reason     string  `json:"reason"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-			t.Fatalf("saída com -json não é JSON válido: %v; saída: %s", err, stdout.String())
+			t.Fatalf("output with -json is not valid JSON: %v; output: %s", err, stdout.String())
 		}
 		if res.Decision != false {
-			t.Errorf("res.Decision esperada false, obteve %v", res.Decision)
+			t.Errorf("res.Decision want false, got %v", res.Decision)
 		}
 		if res.Confidence != 0.88 {
-			t.Errorf("res.Confidence esperada 0.88, obteve %v", res.Confidence)
+			t.Errorf("res.Confidence want 0.88, got %v", res.Confidence)
 		}
-		if res.Reason != "Encontrada vulnerabilidade potencial." {
-			t.Errorf("res.Reason esperada 'Encontrada vulnerabilidade potencial.', obteve %q", res.Reason)
+		if res.Reason != "Potential vulnerability found." {
+			t.Errorf("res.Reason want 'Potential vulnerability found.', got %q", res.Reason)
 		}
 	})
 
-	t.Run("eval com -state apontando para arquivo no disco", func(t *testing.T) {
+	t.Run("eval with -state pointing to file on disk", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		stateFile := filepath.Join(tmpDir, "state.txt")
-		stateContent := "conteúdo lido a partir do arquivo para teste de sensoriamento"
+		stateContent := "content read from file for semantic sensing test"
 		if err := os.WriteFile(stateFile, []byte(stateContent), 0644); err != nil {
 			t.Fatal(err)
 		}
@@ -1236,18 +1236,18 @@ func TestCLIEval(t *testing.T) {
 			"-endpoint", mockServer.URL,
 			"-api-key", "dummy",
 			"-state", stateFile,
-			"-question", "conteúdo válido?",
+			"-question", "valid content?",
 		}
 		code := run(args, &stdout, &stderr)
 		if code != 0 {
-			t.Fatalf("eval com arquivo falhou: código %d, stderr: %s", code, stderr.String())
+			t.Fatalf("eval with file failed: code %d, stderr: %s", code, stderr.String())
 		}
 		if !strings.Contains(receivedBody.String(), stateContent) {
-			t.Errorf("o servidor mock não recebeu o conteúdo lido do arquivo; payload: %s", receivedBody.String())
+			t.Errorf("mock server did not receive file content; payload: %s", receivedBody.String())
 		}
 	})
 
-	t.Run("eval seguranca SEC-01 token redaction em caso de erro", func(t *testing.T) {
+	t.Run("eval security SEC-01 token redaction on error", func(t *testing.T) {
 		secretToken := "sk-super-secret-token-eval-998877"
 		mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusInternalServerError)
@@ -1265,15 +1265,15 @@ func TestCLIEval(t *testing.T) {
 		}
 		code := run(args, &stdout, &stderr)
 		if code == 0 {
-			t.Errorf("esperava código de erro para servidor com 500")
+			t.Errorf("expected error exit code for 500 server response")
 		}
 		combined := stdout.String() + stderr.String()
 		if strings.Contains(combined, secretToken) {
-			t.Fatalf("SEC-01 violação: token secreto refletido na saída:\n%s", combined)
+			t.Fatalf("SEC-01 violation: secret token reflected in output:\n%s", combined)
 		}
 	})
 
-	t.Run("eval seguranca SEC-02 limitacao de tamanho do state max 512KB", func(t *testing.T) {
+	t.Run("eval security SEC-02 state size limit max 512KB", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		largeFile := filepath.Join(tmpDir, "large_state.txt")
 		largeData := make([]byte, 513*1024)
@@ -1290,19 +1290,19 @@ func TestCLIEval(t *testing.T) {
 			"-endpoint", "http://127.0.0.1:9999",
 			"-api-key", "token",
 			"-state", largeFile,
-			"-question", "muito grande?",
+			"-question", "too large?",
 		}
 		code := run(args, &stdout, &stderr)
 		if code == 0 {
-			t.Errorf("SEC-02: esperava erro ao ler state que excede 512KB")
+			t.Errorf("SEC-02: expected error when reading state exceeding 512KB")
 		}
 		combined := stdout.String() + stderr.String()
-		if !strings.Contains(strings.ToLower(combined), "tamanho") && !strings.Contains(strings.ToLower(combined), "limite") && !strings.Contains(strings.ToLower(combined), "large") && !strings.Contains(strings.ToLower(combined), "512") {
-			t.Errorf("SEC-02: esperava mensagem indicando limite de tamanho do state excedido, obteve: %s", combined)
+		if !strings.Contains(strings.ToLower(combined), "size") && !strings.Contains(strings.ToLower(combined), "limit") && !strings.Contains(strings.ToLower(combined), "large") && !strings.Contains(strings.ToLower(combined), "512") {
+			t.Errorf("SEC-02: expected message indicating state size limit exceeded, got: %s", combined)
 		}
 	})
 
-	t.Run("eval seguranca SEC-03 timeout mandatorio via context", func(t *testing.T) {
+	t.Run("eval security SEC-03 mandatory timeout via context", func(t *testing.T) {
 		mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			time.Sleep(300 * time.Millisecond)
 			w.WriteHeader(http.StatusOK)
@@ -1315,21 +1315,21 @@ func TestCLIEval(t *testing.T) {
 			"eval",
 			"-endpoint", mockServer.URL,
 			"-api-key", "token",
-			"-state", "teste",
+			"-state", "test",
 			"-question", "timeout?",
 			"-timeout", "50ms",
 		}
 		code := run(args, &stdout, &stderr)
 		if code == 0 {
-			t.Errorf("SEC-03: esperava código de erro por timeout")
+			t.Errorf("SEC-03: expected error exit code on timeout")
 		}
 		combined := stdout.String() + stderr.String()
 		if !strings.Contains(strings.ToLower(combined), "timeout") && !strings.Contains(strings.ToLower(combined), "context") && !strings.Contains(strings.ToLower(combined), "deadline") {
-			t.Errorf("SEC-03: esperava menção a timeout ou cancelamento, obteve: %s", combined)
+			t.Errorf("SEC-03: expected mention of timeout or cancellation, got: %s", combined)
 		}
 	})
 
-	t.Run("eval -mode choice com -choices valido e invalido", func(t *testing.T) {
+	t.Run("eval -mode choice with valid and invalid -choices", func(t *testing.T) {
 		mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
@@ -1337,7 +1337,7 @@ func TestCLIEval(t *testing.T) {
 				"selected": "bugfix",
 				"confidence": 0.91,
 				"options": {"feature": 0.05, "bugfix": 0.91, "refactor": 0.04},
-				"reason": "Corrige falha de ponteiro nulo",
+				"reason": "Fixes nil pointer failure",
 				"latency_ms": 22
 			}`))
 		}))
@@ -1352,26 +1352,26 @@ func TestCLIEval(t *testing.T) {
 			"-mode", "choice",
 			"-choices", "feature,bugfix,refactor",
 			"-state", "if ptr == nil { return }",
-			"-question", "Qual o tipo da mudança?",
+			"-question", "What is the change type?",
 			"-dir", tmpDir,
 			"-json",
 		}
 		code := run(args, &stdout, &stderr)
 		if code != 0 {
-			t.Fatalf("eval -mode choice falhou com código %d, stderr: %s", code, stderr.String())
+			t.Fatalf("eval -mode choice failed with code %d, stderr: %s", code, stderr.String())
 		}
 		var res struct {
 			Selected   string  `json:"selected"`
 			Confidence float64 `json:"confidence"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-			t.Fatalf("saída JSON inválida para choice: %v; raw: %s", err, stdout.String())
+			t.Fatalf("invalid JSON output for choice: %v; raw: %s", err, stdout.String())
 		}
 		if res.Selected != "bugfix" {
-			t.Errorf("Selected = %q, esperado \"bugfix\"", res.Selected)
+			t.Errorf("Selected = %q, want \"bugfix\"", res.Selected)
 		}
 
-		// Erro quando -choices tem menos de 2 opções
+		// Error when -choices has fewer than 2 options
 		stdout.Reset()
 		stderr.Reset()
 		badArgs := []string{
@@ -1379,23 +1379,23 @@ func TestCLIEval(t *testing.T) {
 			"-endpoint", mockServer.URL,
 			"-api-key", "test-token",
 			"-mode", "choice",
-			"-choices", "apenas_uma",
+			"-choices", "only_one",
 			"-state", "if ptr == nil { return }",
-			"-question", "Qual o tipo da mudança?",
+			"-question", "What is the change type?",
 		}
 		if code := run(badArgs, &stdout, &stderr); code == 0 {
-			t.Errorf("esperava erro quando -choices possui menos de 2 opções")
+			t.Errorf("expected error when -choices has fewer than 2 options")
 		}
 	})
 
-	t.Run("eval -mode score com -max-score", func(t *testing.T) {
+	t.Run("eval -mode score with -max-score", func(t *testing.T) {
 		mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(`{
 				"score": 9.0,
 				"max_score": 10.0,
-				"reason": "Excelente cobertura de testes",
+				"reason": "Excellent test coverage",
 				"latency_ms": 18
 			}`))
 		}))
@@ -1411,13 +1411,13 @@ func TestCLIEval(t *testing.T) {
 			"-max-score", "10",
 			"-threshold", "0.8",
 			"-state", "func TestX(t *testing.T) {}",
-			"-question", "Qual a nota da suíte?",
+			"-question", "What is the suite score?",
 			"-dir", tmpDir,
 			"-json",
 		}
 		code := run(args, &stdout, &stderr)
 		if code != 0 {
-			t.Fatalf("eval -mode score falhou com código %d, stderr: %s", code, stderr.String())
+			t.Fatalf("eval -mode score failed with code %d, stderr: %s", code, stderr.String())
 		}
 		var res struct {
 			Score    float64 `json:"score"`
@@ -1425,10 +1425,10 @@ func TestCLIEval(t *testing.T) {
 			Reason   string  `json:"reason"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-			t.Fatalf("saída JSON inválida para score: %v; raw: %s", err, stdout.String())
+			t.Fatalf("invalid JSON output for score: %v; raw: %s", err, stdout.String())
 		}
 		if res.Score != 9.0 || res.MaxScore != 10.0 {
-			t.Errorf("Score/MaxScore = %v/%v, esperado 9.0/10.0", res.Score, res.MaxScore)
+			t.Errorf("Score/MaxScore = %v/%v, want 9.0/10.0", res.Score, res.MaxScore)
 		}
 	})
 }
@@ -1438,32 +1438,32 @@ func TestRunDebt(t *testing.T) {
 	srcFile := filepath.Join(tmpDir, "service.go")
 	srcContent := `package service
 
-// shortcut: armazenamento em memória | upgrade: quando exceder 10k registros
+// shortcut: in-memory storage | upgrade: when exceeding 10k records
 func Save() {}
 `
 	if err := os.WriteFile(srcFile, []byte(srcContent), 0644); err != nil {
 		t.Fatal(err)
 	}
 
-	t.Run("saida textual padrao", func(t *testing.T) {
+	t.Run("default text output", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := run([]string{"debt", "-dir", tmpDir}, &stdout, &stderr)
 		if code != 0 {
-			t.Fatalf("run(debt) exitCode = %d, esperado 0; stderr: %s", code, stderr.String())
+			t.Fatalf("run(debt) exitCode = %d, want 0; stderr: %s", code, stderr.String())
 		}
 		out := stdout.String()
-		for _, want := range []string{"service.go", "armazenamento em memória", "quando exceder 10k registros"} {
+		for _, want := range []string{"service.go", "in-memory storage", "when exceeding 10k records"} {
 			if !strings.Contains(out, want) {
-				t.Errorf("stdout de debt não contém %q; saída:\n%s", want, out)
+				t.Errorf("debt stdout does not contain %q; output:\n%s", want, out)
 			}
 		}
 	})
 
-	t.Run("saida json estruturada", func(t *testing.T) {
+	t.Run("structured json output", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := run([]string{"debt", "-dir", tmpDir, "-json"}, &stdout, &stderr)
 		if code != 0 {
-			t.Fatalf("run(debt -json) exitCode = %d, esperado 0; stderr: %s", code, stderr.String())
+			t.Fatalf("run(debt -json) exitCode = %d, want 0; stderr: %s", code, stderr.String())
 		}
 		var summary struct {
 			Total int `json:"total"`
@@ -1475,13 +1475,13 @@ func Save() {}
 			} `json:"items"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &summary); err != nil {
-			t.Fatalf("saída JSON inválida em debt -json: %v; raw: %s", err, stdout.String())
+			t.Fatalf("invalid JSON output in debt -json: %v; raw: %s", err, stdout.String())
 		}
 		if summary.Total != 1 || len(summary.Items) != 1 {
-			t.Fatalf("summary.Total = %d, len(Items) = %d, esperado 1/1", summary.Total, len(summary.Items))
+			t.Fatalf("summary.Total = %d, len(Items) = %d, want 1/1", summary.Total, len(summary.Items))
 		}
-		if summary.Items[0].File != "service.go" || summary.Items[0].Limit != "armazenamento em memória" {
-			t.Errorf("Item[0] inesperado: %+v", summary.Items[0])
+		if summary.Items[0].File != "service.go" || summary.Items[0].Limit != "in-memory storage" {
+			t.Errorf("unexpected Item[0]: %+v", summary.Items[0])
 		}
 	})
 }
@@ -1495,13 +1495,13 @@ func TestRunEvalPresetYAGNI(t *testing.T) {
 		_, _ = w.Write([]byte(`{
 			"decision": true,
 			"confidence": 0.95,
-			"reason": "Código enxuto sem abstrações especulativas.",
+			"reason": "Lean code without speculative abstractions.",
 			"latency_ms": 12
 		}`))
 	}))
 	defer mockServer.Close()
 
-	t.Run("preset yagni sem passar -question", func(t *testing.T) {
+	t.Run("yagni preset without passing -question", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		args := []string{
 			"eval",
@@ -1513,126 +1513,126 @@ func TestRunEvalPresetYAGNI(t *testing.T) {
 		}
 		code := run(args, &stdout, &stderr)
 		if code != 0 {
-			t.Fatalf("eval -preset yagni falhou com código %d, stderr: %s", code, stderr.String())
+			t.Fatalf("eval -preset yagni failed with code %d, stderr: %s", code, stderr.String())
 		}
 		var res struct {
 			Decision   bool    `json:"decision"`
 			Confidence float64 `json:"confidence"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-			t.Fatalf("JSON inválido: %v; raw: %s", err, stdout.String())
+			t.Fatalf("invalid JSON: %v; raw: %s", err, stdout.String())
 		}
 		if !res.Decision {
-			t.Errorf("esperava Decision=true, obteve false")
+			t.Errorf("expected Decision=true, got false")
 		}
 		if !strings.Contains(strings.ToLower(receivedBody.String()), "yagni") {
-			t.Errorf("payload enviado ao sensor não contém pergunta YAGNI: %s", receivedBody.String())
+			t.Errorf("payload sent to sensor does not contain YAGNI question: %s", receivedBody.String())
 		}
 	})
 
-	t.Run("preset desconhecido retorna erro", func(t *testing.T) {
+	t.Run("unknown preset returns error", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		args := []string{
 			"eval",
-			"-preset", "preset-invalido",
+			"-preset", "invalid-preset",
 			"-state", "package p",
 			"-endpoint", mockServer.URL,
 			"-api-key", "test-key",
 		}
 		if code := run(args, &stdout, &stderr); code == 0 {
-			t.Errorf("esperava erro ao passar preset inválido")
+			t.Errorf("expected error when passing invalid preset")
 		}
 	})
 }
 
 func TestExtractAgentModeAndIsTTY(t *testing.T) {
-	t.Run("flag -agent ativa agentMode", func(t *testing.T) {
+	t.Run("-agent flag enables agentMode", func(t *testing.T) {
 		mode, filtered := extractAgentMode([]string{"-agent", "version"})
 		if !mode {
-			t.Errorf("esperava agentMode=true com flag -agent")
+			t.Errorf("expected agentMode=true with -agent flag")
 		}
 		if len(filtered) != 1 || filtered[0] != "version" {
-			t.Errorf("filtered inesperado: %v", filtered)
+			t.Errorf("unexpected filtered: %v", filtered)
 		}
 	})
 
-	t.Run("flag --agent ativa agentMode", func(t *testing.T) {
+	t.Run("--agent flag enables agentMode", func(t *testing.T) {
 		mode, filtered := extractAgentMode([]string{"--agent", "doctor"})
 		if !mode {
-			t.Errorf("esperava agentMode=true com flag --agent")
+			t.Errorf("expected agentMode=true with --agent flag")
 		}
 		if len(filtered) != 1 || filtered[0] != "doctor" {
-			t.Errorf("filtered inesperado: %v", filtered)
+			t.Errorf("unexpected filtered: %v", filtered)
 		}
 	})
 
-	t.Run("flag -no-agent sobrescreve env", func(t *testing.T) {
+	t.Run("-no-agent flag overrides env", func(t *testing.T) {
 		t.Setenv("PIPELINE_AGENT_MODE", "1")
 		mode, filtered := extractAgentMode([]string{"doctor", "-no-agent"})
 		if mode {
-			t.Errorf("esperava agentMode=false com flag -no-agent")
+			t.Errorf("expected agentMode=false with -no-agent flag")
 		}
 		if len(filtered) != 1 || filtered[0] != "doctor" {
-			t.Errorf("filtered inesperado: %v", filtered)
+			t.Errorf("unexpected filtered: %v", filtered)
 		}
 	})
 
-	t.Run("flag --no-agent sobrescreve env", func(t *testing.T) {
+	t.Run("--no-agent flag overrides env", func(t *testing.T) {
 		t.Setenv("AI_AGENT", "true")
 		mode, filtered := extractAgentMode([]string{"module", "list", "--no-agent"})
 		if mode {
-			t.Errorf("esperava agentMode=false com flag --no-agent")
+			t.Errorf("expected agentMode=false with --no-agent flag")
 		}
 		if len(filtered) != 2 || filtered[0] != "module" || filtered[1] != "list" {
-			t.Errorf("filtered inesperado: %v", filtered)
+			t.Errorf("unexpected filtered: %v", filtered)
 		}
 	})
 
-	t.Run("env PIPELINE_AGENT_MODE=1 ativa agentMode", func(t *testing.T) {
+	t.Run("env PIPELINE_AGENT_MODE=1 enables agentMode", func(t *testing.T) {
 		t.Setenv("PIPELINE_AGENT_MODE", "1")
 		mode, filtered := extractAgentMode([]string{"version"})
 		if !mode {
-			t.Errorf("esperava agentMode=true com PIPELINE_AGENT_MODE=1")
+			t.Errorf("expected agentMode=true with PIPELINE_AGENT_MODE=1")
 		}
 		if len(filtered) != 1 || filtered[0] != "version" {
-			t.Errorf("filtered inesperado: %v", filtered)
+			t.Errorf("unexpected filtered: %v", filtered)
 		}
 	})
 
-	t.Run("env AI_AGENT=1 ativa agentMode", func(t *testing.T) {
+	t.Run("env AI_AGENT=1 enables agentMode", func(t *testing.T) {
 		t.Setenv("AI_AGENT", "1")
 		mode, filtered := extractAgentMode([]string{"version"})
 		if !mode {
-			t.Errorf("esperava agentMode=true com AI_AGENT=1")
+			t.Errorf("expected agentMode=true with AI_AGENT=1")
 		}
 		if len(filtered) != 1 || filtered[0] != "version" {
-			t.Errorf("filtered inesperado: %v", filtered)
+			t.Errorf("unexpected filtered: %v", filtered)
 		}
 	})
 
-	t.Run("env PIPELINE_AGENT_MODE=0 desativa agentMode", func(t *testing.T) {
+	t.Run("env PIPELINE_AGENT_MODE=0 disables agentMode", func(t *testing.T) {
 		t.Setenv("PIPELINE_AGENT_MODE", "0")
 		mode, filtered := extractAgentMode([]string{"version"})
 		if mode {
-			t.Errorf("esperava agentMode=false com PIPELINE_AGENT_MODE=0")
+			t.Errorf("expected agentMode=false with PIPELINE_AGENT_MODE=0")
 		}
 		if len(filtered) != 1 || filtered[0] != "version" {
-			t.Errorf("filtered inesperado: %v", filtered)
+			t.Errorf("unexpected filtered: %v", filtered)
 		}
 	})
 
-	t.Run("isTTY com buffers e readers", func(t *testing.T) {
+	t.Run("isTTY with buffers and readers", func(t *testing.T) {
 		if isTTY(&bytes.Buffer{}) {
-			t.Errorf("esperava isTTY(&bytes.Buffer{}) == false")
+			t.Errorf("expected isTTY(&bytes.Buffer{}) == false")
 		}
 		if isTTY(strings.NewReader("x")) {
-			t.Errorf("esperava isTTY(strings.NewReader(\"x\")) == false")
+			t.Errorf("expected isTTY(strings.NewReader(\"x\")) == false")
 		}
 		if isTTY(nil) {
-			t.Errorf("esperava isTTY(nil) == false")
+			t.Errorf("expected isTTY(nil) == false")
 		}
 		if isTTY(io.Discard) {
-			t.Errorf("esperava isTTY(io.Discard) == false")
+			t.Errorf("expected isTTY(io.Discard) == false")
 		}
 	})
 }
@@ -1642,35 +1642,35 @@ func TestCLIAgentModeAndJSONSubcommands(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"version", "-json"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("version -json falhou com exitCode = %d, stderr: %s", exitCode, stderr.String())
+			t.Fatalf("version -json failed with exitCode = %d, stderr: %s", exitCode, stderr.String())
 		}
 		var res struct {
 			Name    string `json:"name"`
 			Version string `json:"version"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-			t.Fatalf("stdout não é JSON válido: %v; raw:\n%s", err, stdout.String())
+			t.Fatalf("stdout is not valid JSON: %v; raw:\n%s", err, stdout.String())
 		}
 		if res.Name != "pipeline-ai" || res.Version != version {
-			t.Errorf("resposta inesperada: %+v (esperava name=pipeline-ai e version=%s)", res, version)
+			t.Errorf("unexpected response: %+v (want name=pipeline-ai and version=%s)", res, version)
 		}
 	})
 
-	t.Run("-agent version emite JSON automaticamente", func(t *testing.T) {
+	t.Run("-agent version emits JSON automatically", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"-agent", "version"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("-agent version falhou com exitCode = %d, stderr: %s", exitCode, stderr.String())
+			t.Fatalf("-agent version failed with exitCode = %d, stderr: %s", exitCode, stderr.String())
 		}
 		var res struct {
 			Name    string `json:"name"`
 			Version string `json:"version"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-			t.Fatalf("stdout não é JSON válido: %v; raw:\n%s", err, stdout.String())
+			t.Fatalf("stdout is not valid JSON: %v; raw:\n%s", err, stdout.String())
 		}
 		if res.Name != "pipeline-ai" || res.Version != version {
-			t.Errorf("resposta inesperada: %+v", res)
+			t.Errorf("unexpected response: %+v", res)
 		}
 	})
 
@@ -1681,11 +1681,11 @@ func TestCLIAgentModeAndJSONSubcommands(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		// Sem delivery ativa
+		// Without active delivery
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"delivery", "status", "-dir", tmpDir, "-json"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("delivery status -json falhou com exitCode = %d, stderr: %s", exitCode, stderr.String())
+			t.Fatalf("delivery status -json failed with exitCode = %d, stderr: %s", exitCode, stderr.String())
 		}
 		var st struct {
 			Active     bool   `json:"active"`
@@ -1694,26 +1694,26 @@ func TestCLIAgentModeAndJSONSubcommands(t *testing.T) {
 			TaskCode   string `json:"task_code"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &st); err != nil {
-			t.Fatalf("stdout não é JSON válido: %v; raw:\n%s", err, stdout.String())
+			t.Fatalf("stdout is not valid JSON: %v; raw:\n%s", err, stdout.String())
 		}
 		if st.Active {
-			t.Errorf("esperava active=false sem delivery aberta, obteve: %+v", st)
+			t.Errorf("expected active=false with no open delivery, got: %+v", st)
 		}
 
-		// Abre delivery DEL-038
+		// Open delivery DEL-038
 		stdout.Reset()
 		stderr.Reset()
 		openCode := run([]string{"delivery", "open", "DEL-038", "-task", "T-038", "-dir", tmpDir}, &stdout, &stderr)
 		if openCode != 0 {
-			t.Fatalf("falha ao abrir delivery: %s", stderr.String())
+			t.Fatalf("failed to open delivery: %s", stderr.String())
 		}
 
-		// Com delivery ativa
+		// With active delivery
 		stdout.Reset()
 		stderr.Reset()
 		exitCode = run([]string{"delivery", "status", "-dir", tmpDir, "-json"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("delivery status -json falhou com exitCode = %d, stderr: %s", exitCode, stderr.String())
+			t.Fatalf("delivery status -json failed with exitCode = %d, stderr: %s", exitCode, stderr.String())
 		}
 		var stActive struct {
 			Active     bool   `json:"active"`
@@ -1722,10 +1722,10 @@ func TestCLIAgentModeAndJSONSubcommands(t *testing.T) {
 			TaskCode   string `json:"task_code"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &stActive); err != nil {
-			t.Fatalf("stdout não é JSON válido: %v; raw:\n%s", err, stdout.String())
+			t.Fatalf("stdout is not valid JSON: %v; raw:\n%s", err, stdout.String())
 		}
 		if !stActive.Active || stActive.DeliveryID != "DEL-038" || stActive.TaskCode != "T-038" {
-			t.Errorf("dados de delivery ativa inesperados: %+v", stActive)
+			t.Errorf("unexpected active delivery data: %+v", stActive)
 		}
 	})
 
@@ -1744,7 +1744,7 @@ func TestCLIAgentModeAndJSONSubcommands(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"module", "list", "-dir", tmpDir, "-json"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("module list -json falhou com exitCode = %d, stderr: %s", exitCode, stderr.String())
+			t.Fatalf("module list -json failed with exitCode = %d, stderr: %s", exitCode, stderr.String())
 		}
 		var res struct {
 			Modules []struct {
@@ -1753,10 +1753,10 @@ func TestCLIAgentModeAndJSONSubcommands(t *testing.T) {
 			} `json:"modules"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-			t.Fatalf("stdout não é JSON válido: %v; raw:\n%s", err, stdout.String())
+			t.Fatalf("stdout is not valid JSON: %v; raw:\n%s", err, stdout.String())
 		}
 		if len(res.Modules) == 0 {
-			t.Fatalf("nenhum módulo retornado no JSON: %+v", res)
+			t.Fatalf("no modules returned in JSON: %+v", res)
 		}
 		foundReleaseOps := false
 		foundDataModel := false
@@ -1764,27 +1764,27 @@ func TestCLIAgentModeAndJSONSubcommands(t *testing.T) {
 			if m.Name == "release-ops" {
 				foundReleaseOps = true
 				if !m.Enabled {
-					t.Errorf("esperava release-ops enabled=true")
+					t.Errorf("expected release-ops enabled=true")
 				}
 			}
 			if m.Name == "data-model" {
 				foundDataModel = true
 				if m.Enabled {
-					t.Errorf("esperava data-model enabled=false")
+					t.Errorf("expected data-model enabled=false")
 				}
 			}
 		}
 		if !foundReleaseOps || !foundDataModel {
-			t.Errorf("módulos esperados não encontrados na resposta JSON: %+v", res.Modules)
+			t.Errorf("expected modules not found in JSON response: %+v", res.Modules)
 		}
 	})
 
-	t.Run("plugin verify e install -json", func(t *testing.T) {
+	t.Run("plugin verify and install -json", func(t *testing.T) {
 		// plugin verify
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"plugin", "verify", "-dir", "plugin", "-json"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("plugin verify -json falhou com exitCode = %d, stderr: %s", exitCode, stderr.String())
+			t.Fatalf("plugin verify -json failed with exitCode = %d, stderr: %s", exitCode, stderr.String())
 		}
 		var verifyRes struct {
 			OK      bool   `json:"ok"`
@@ -1792,10 +1792,10 @@ func TestCLIAgentModeAndJSONSubcommands(t *testing.T) {
 			Message string `json:"message"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &verifyRes); err != nil {
-			t.Fatalf("stdout não é JSON válido: %v; raw:\n%s", err, stdout.String())
+			t.Fatalf("stdout is not valid JSON: %v; raw:\n%s", err, stdout.String())
 		}
 		if !verifyRes.OK {
-			t.Errorf("esperava plugin verify ok=true, obteve: %+v", verifyRes)
+			t.Errorf("expected plugin verify ok=true, got: %+v", verifyRes)
 		}
 
 		// plugin install
@@ -1804,7 +1804,7 @@ func TestCLIAgentModeAndJSONSubcommands(t *testing.T) {
 		stderr.Reset()
 		exitCode = run([]string{"plugin", "install", "-src", "plugin", "-target", targetDir, "-json"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("plugin install -json falhou com exitCode = %d, stderr: %s", exitCode, stderr.String())
+			t.Fatalf("plugin install -json failed with exitCode = %d, stderr: %s", exitCode, stderr.String())
 		}
 		var installRes struct {
 			OK      bool   `json:"ok"`
@@ -1812,10 +1812,10 @@ func TestCLIAgentModeAndJSONSubcommands(t *testing.T) {
 			Message string `json:"message"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &installRes); err != nil {
-			t.Fatalf("stdout não é JSON válido: %v; raw:\n%s", err, stdout.String())
+			t.Fatalf("stdout is not valid JSON: %v; raw:\n%s", err, stdout.String())
 		}
 		if !installRes.OK {
-			t.Errorf("esperava plugin install ok=true, obteve: %+v", installRes)
+			t.Errorf("expected plugin install ok=true, got: %+v", installRes)
 		}
 	})
 
@@ -1831,13 +1831,13 @@ func TestCLIAgentModeAndJSONSubcommands(t *testing.T) {
 			"-no-git",
 		}
 		if code := run(initArgs, &initOut, &initErr); code != 0 {
-			t.Fatalf("falha ao preparar projeto para sync: %s", initErr.String())
+			t.Fatalf("failed to prepare project for sync: %s", initErr.String())
 		}
 
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"sync", "-dir", tmpDir, "-json"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("sync -json falhou com exitCode = %d, stderr: %s", exitCode, stderr.String())
+			t.Fatalf("sync -json failed with exitCode = %d, stderr: %s", exitCode, stderr.String())
 		}
 		var syncRes struct {
 			OK      bool   `json:"ok"`
@@ -1845,14 +1845,14 @@ func TestCLIAgentModeAndJSONSubcommands(t *testing.T) {
 			Message string `json:"message"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &syncRes); err != nil {
-			t.Fatalf("stdout não é JSON válido: %v; raw:\n%s", err, stdout.String())
+			t.Fatalf("stdout is not valid JSON: %v; raw:\n%s", err, stdout.String())
 		}
 		if !syncRes.OK {
-			t.Errorf("esperava sync ok=true, obteve: %+v", syncRes)
+			t.Errorf("expected sync ok=true, got: %+v", syncRes)
 		}
 	})
 
-	t.Run("PIPELINE_AGENT_MODE=1 emite JSON automaticamente e -no-agent restaura texto", func(t *testing.T) {
+	t.Run("PIPELINE_AGENT_MODE=1 emits JSON automatically and -no-agent restores text", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		cfg := `{"version": 1, "project_type": "desktop", "protected_paths": ["internal/"]}`
 		if err := os.WriteFile(filepath.Join(tmpDir, ".pipeline-ai.json"), []byte(cfg), 0644); err != nil {
@@ -1861,11 +1861,11 @@ func TestCLIAgentModeAndJSONSubcommands(t *testing.T) {
 
 		t.Setenv("PIPELINE_AGENT_MODE", "1")
 
-		// 1. Sem passar -json, deve emitir JSON porque agentMode == true
+		// 1. Without passing -json, should emit JSON because agentMode == true
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"module", "list", "-dir", tmpDir}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("module list falhou com agent mode ativo: exitCode = %d, stderr: %s", exitCode, stderr.String())
+			t.Fatalf("module list failed with agent mode active: exitCode = %d, stderr: %s", exitCode, stderr.String())
 		}
 		var res struct {
 			Modules []struct {
@@ -1874,50 +1874,50 @@ func TestCLIAgentModeAndJSONSubcommands(t *testing.T) {
 			} `json:"modules"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-			t.Fatalf("saída com PIPELINE_AGENT_MODE=1 deveria ser JSON válido, mas falhou: %v; raw:\n%s", err, stdout.String())
+			t.Fatalf("output with PIPELINE_AGENT_MODE=1 should be valid JSON, failed: %v; raw:\n%s", err, stdout.String())
 		}
 
-		// 2. Com -no-agent, força modo texto humano
+		// 2. With -no-agent, force human text mode
 		stdout.Reset()
 		stderr.Reset()
 		exitCode = run([]string{"module", "list", "-dir", tmpDir, "-no-agent"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("module list com -no-agent falhou: exitCode = %d, stderr: %s", exitCode, stderr.String())
+			t.Fatalf("module list with -no-agent failed: exitCode = %d, stderr: %s", exitCode, stderr.String())
 		}
 		outText := stdout.String()
-		if !strings.Contains(outText, "Módulos opcionais do pipeline-ai:") {
-			t.Errorf("saída com -no-agent deveria ser texto humano, mas foi:\n%s", outText)
+		if !strings.Contains(outText, "Optional pipeline-ai modules:") {
+			t.Errorf("output with -no-agent should be human-readable text, got:\n%s", outText)
 		}
 		if strings.HasPrefix(strings.TrimSpace(outText), "{") {
-			t.Errorf("saída com -no-agent não deveria começar com JSON: %s", outText)
+			t.Errorf("output with -no-agent should not start with JSON: %s", outText)
 		}
 	})
 }
 
 func TestCLIInitNonInteractiveHardening(t *testing.T) {
-	t.Run("init sem -name e stdin não-TTY falha imediatamente com dica de uso", func(t *testing.T) {
+	t.Run("init without -name and non-TTY stdin fails immediately with usage hint", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		var stdout, stderr bytes.Buffer
 		stdin := strings.NewReader("")
 
 		exitCode := runWithStdin([]string{"init", "-dir", tmpDir, "-no-git"}, stdin, &stdout, &stderr)
 		if exitCode != 1 {
-			t.Fatalf("esperava exitCode = 1 para init sem -name em stdin não-TTY, obteve %d", exitCode)
+			t.Fatalf("expected exitCode = 1 for init without -name on non-TTY stdin, got %d", exitCode)
 		}
 		errOut := stderr.String()
-		if !strings.Contains(strings.ToLower(errOut), "-name") && !strings.Contains(strings.ToLower(errOut), "nome") {
-			t.Errorf("stderr deveria conter dica sobre flag -name; saída:\n%s", errOut)
+		if !strings.Contains(strings.ToLower(errOut), "-name") && !strings.Contains(strings.ToLower(errOut), "name") {
+			t.Errorf("stderr should contain hint about -name flag; output:\n%s", errOut)
 		}
 	})
 
-	t.Run("init sem -name com flag -json falha emitindo JSON com ok false e hint", func(t *testing.T) {
+	t.Run("init without -name with -json flag fails emitting JSON with ok false and hint", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		var stdout, stderr bytes.Buffer
 		stdin := strings.NewReader("")
 
 		exitCode := runWithStdin([]string{"init", "-dir", tmpDir, "-no-git", "-json"}, stdin, &stdout, &stderr)
 		if exitCode != 1 {
-			t.Fatalf("esperava exitCode = 1, obteve %d. Stderr: %s", exitCode, stderr.String())
+			t.Fatalf("expected exitCode = 1, got %d. Stderr: %s", exitCode, stderr.String())
 		}
 		var res struct {
 			OK    bool   `json:"ok"`
@@ -1925,20 +1925,20 @@ func TestCLIInitNonInteractiveHardening(t *testing.T) {
 			Hint  string `json:"hint"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-			t.Fatalf("stdout não é JSON válido: %v; raw:\n%s", err, stdout.String())
+			t.Fatalf("stdout is not valid JSON: %v; raw:\n%s", err, stdout.String())
 		}
 		if res.OK {
-			t.Errorf("esperava ok=false no JSON, obteve: %+v", res)
+			t.Errorf("expected ok=false in JSON, got: %+v", res)
 		}
 		if res.Error == "" {
-			t.Errorf("esperava campo error preenchido no JSON: %+v", res)
+			t.Errorf("expected non-empty error field in JSON: %+v", res)
 		}
 		if !strings.Contains(strings.ToLower(res.Hint), "-name") {
-			t.Errorf("esperava hint mencionando -name, obteve: %q", res.Hint)
+			t.Errorf("expected hint mentioning -name, got: %q", res.Hint)
 		}
 	})
 
-	t.Run("init com -name e -non-interactive aplica defaults desktop e postgres sem bloquear", func(t *testing.T) {
+	t.Run("init with -name and -non-interactive applies desktop and postgres defaults without blocking", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		var stdout, stderr bytes.Buffer
 		stdin := strings.NewReader("")
@@ -1952,36 +1952,36 @@ func TestCLIInitNonInteractiveHardening(t *testing.T) {
 		}
 		exitCode := runWithStdin(args, stdin, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("init -non-interactive falhou com exitCode = %d, stderr: %s", exitCode, stderr.String())
+			t.Fatalf("init -non-interactive failed with exitCode = %d, stderr: %s", exitCode, stderr.String())
 		}
 
-		// Valida que defaults foram aplicados
+		// Verify defaults were applied
 		cfgPath := filepath.Join(tmpDir, ".pipeline-ai.json")
 		data, err := os.ReadFile(cfgPath)
 		if err != nil {
-			t.Fatalf("arquivo .pipeline-ai.json não encontrado: %v", err)
+			t.Fatalf(".pipeline-ai.json file not found: %v", err)
 		}
 		var cfg struct {
 			ProjectType string `json:"project_type"`
 		}
 		if err := json.Unmarshal(data, &cfg); err != nil {
-			t.Fatalf("erro ao decodificar .pipeline-ai.json: %v", err)
+			t.Fatalf("failed to decode .pipeline-ai.json: %v", err)
 		}
 		if cfg.ProjectType != "desktop" {
-			t.Errorf("esperava default project_type=desktop, obteve: %s", cfg.ProjectType)
+			t.Errorf("expected default project_type=desktop, got: %s", cfg.ProjectType)
 		}
 
 		agentsPath := filepath.Join(tmpDir, "AGENTS.md")
 		agentsData, err := os.ReadFile(agentsPath)
 		if err != nil {
-			t.Fatalf("arquivo AGENTS.md não encontrado: %v", err)
+			t.Fatalf("AGENTS.md file not found: %v", err)
 		}
 		if !strings.Contains(string(agentsData), "PostgreSQL") {
-			t.Errorf("esperava default de banco PostgreSQL no AGENTS.md, obteve:\n%s", string(agentsData))
+			t.Errorf("expected default database PostgreSQL in AGENTS.md, got:\n%s", string(agentsData))
 		}
 	})
 
-	t.Run("init sob agentMode ativo aplica defaults automaticamente sem flag explicita", func(t *testing.T) {
+	t.Run("init under active agentMode applies defaults automatically without explicit flag", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		var stdout, stderr bytes.Buffer
 		stdin := strings.NewReader("")
@@ -1995,16 +1995,16 @@ func TestCLIInitNonInteractiveHardening(t *testing.T) {
 		}
 		exitCode := runWithStdin(args, stdin, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("init sob agentMode falhou com exitCode = %d, stderr: %s", exitCode, stderr.String())
+			t.Fatalf("init under agentMode failed with exitCode = %d, stderr: %s", exitCode, stderr.String())
 		}
 
 		cfgPath := filepath.Join(tmpDir, ".pipeline-ai.json")
 		data, err := os.ReadFile(cfgPath)
 		if err != nil {
-			t.Fatalf("arquivo .pipeline-ai.json não encontrado: %v", err)
+			t.Fatalf(".pipeline-ai.json file not found: %v", err)
 		}
 		if !strings.Contains(string(data), "desktop") {
-			t.Errorf("esperava default desktop no .pipeline-ai.json")
+			t.Errorf("expected default desktop in .pipeline-ai.json")
 		}
 	})
 }
@@ -2012,7 +2012,7 @@ func TestCLIInitNonInteractiveHardening(t *testing.T) {
 func TestCLIEvalGeminiProvider(t *testing.T) {
 	apiKey := "gem-cli-secret-999"
 
-	t.Run("eval com provider gemini, api key via GEMINI_API_KEY e thinkingLevel low", func(t *testing.T) {
+	t.Run("eval with gemini provider, api key via GEMINI_API_KEY, and thinkingLevel low", func(t *testing.T) {
 		t.Setenv("GEMINI_API_KEY", apiKey)
 
 		var capturedReq *http.Request
@@ -2040,27 +2040,27 @@ func TestCLIEvalGeminiProvider(t *testing.T) {
 
 		exitCode := run(args, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("run(eval -provider gemini) falhou: exitCode=%d, stderr:\n%s", exitCode, stderr.String())
+			t.Fatalf("run(eval -provider gemini) failed: exitCode=%d, stderr:\n%s", exitCode, stderr.String())
 		}
 
 		if capturedReq.Header.Get("x-goog-api-key") != apiKey {
-			t.Errorf("Header x-goog-api-key = %q, esperado %q", capturedReq.Header.Get("x-goog-api-key"), apiKey)
+			t.Errorf("Header x-goog-api-key = %q, want %q", capturedReq.Header.Get("x-goog-api-key"), apiKey)
 		}
 		if auth := capturedReq.Header.Get("Authorization"); auth != "" {
-			t.Errorf("Header Authorization não deve ser enviado no provider gemini, obteve %q", auth)
+			t.Errorf("Authorization header must not be sent for gemini provider, got %q", auth)
 		}
 
 		var payload map[string]any
 		if err := json.Unmarshal(capturedBody, &payload); err != nil {
-			t.Fatalf("Body enviado ao mock não é JSON: %v, raw: %s", err, string(capturedBody))
+			t.Fatalf("Body sent to mock is not JSON: %v, raw: %s", err, string(capturedBody))
 		}
 		genCfg, ok := payload["generationConfig"].(map[string]any)
 		if !ok {
-			t.Fatalf("generationConfig ausente no payload: %s", string(capturedBody))
+			t.Fatalf("generationConfig missing in payload: %s", string(capturedBody))
 		}
 		thinkingCfg, ok := genCfg["thinkingConfig"].(map[string]any)
 		if !ok || thinkingCfg["thinkingLevel"] != "low" {
-			t.Errorf("thinkingConfig.thinkingLevel esperado 'low', obteve: %v", thinkingCfg)
+			t.Errorf("thinkingConfig.thinkingLevel want 'low', got: %v", thinkingCfg)
 		}
 
 		var res struct {
@@ -2069,14 +2069,14 @@ func TestCLIEvalGeminiProvider(t *testing.T) {
 			Reason     string  `json:"reason"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-			t.Fatalf("stdout não é JSON válido: %v, out: %s", err, stdout.String())
+			t.Fatalf("stdout is not valid JSON: %v, out: %s", err, stdout.String())
 		}
 		if !res.Decision {
-			t.Errorf("esperava decision=true, obteve false")
+			t.Errorf("expected decision=true, got false")
 		}
 	})
 
-	t.Run("eval seguranca: erro do provider gemini nao expoe GEMINI_API_KEY", func(t *testing.T) {
+	t.Run("eval security: gemini provider error does not expose GEMINI_API_KEY", func(t *testing.T) {
 		t.Setenv("GEMINI_API_KEY", apiKey)
 
 		mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2097,12 +2097,12 @@ func TestCLIEvalGeminiProvider(t *testing.T) {
 
 		exitCode := run(args, &stdout, &stderr)
 		if exitCode == 0 {
-			t.Errorf("esperava exitCode != 0 para servidor retornando 500")
+			t.Errorf("expected non-zero exitCode for 500 server response")
 		}
 
 		combined := stdout.String() + stderr.String()
 		if strings.Contains(combined, apiKey) {
-			t.Fatalf("SEC-03 violação: GEMINI_API_KEY refletida na saída de erro do CLI:\n%s", combined)
+			t.Fatalf("SEC-03 violation: GEMINI_API_KEY reflected in CLI error output:\n%s", combined)
 		}
 	})
 }
@@ -2135,7 +2135,7 @@ func TestCLISchemaIntrospection(t *testing.T) {
 			}
 			return names
 		}
-		t.Fatalf("formato JSON inesperado para lista de itens: %s", string(raw))
+		t.Fatalf("unexpected JSON format for item list: %s", string(raw))
 		return nil
 	}
 
@@ -2148,7 +2148,7 @@ func TestCLISchemaIntrospection(t *testing.T) {
 		}
 		for _, w := range want {
 			if !seen[w] && !seen[strings.TrimLeft(w, "-")] {
-				t.Errorf("%s não contém %q; obtidos: %v", label, w, got)
+				t.Errorf("%s does not contain %q; got: %v", label, w, got)
 			}
 		}
 	}
@@ -2161,31 +2161,31 @@ func TestCLISchemaIntrospection(t *testing.T) {
 			wantFiltered []string
 		}{
 			{
-				name:         "sem flag schema",
+				name:         "without schema flag",
 				args:         []string{"eval", "-json"},
 				wantMode:     false,
 				wantFiltered: []string{"eval", "-json"},
 			},
 			{
-				name:         "apenas -schema",
+				name:         "only -schema",
 				args:         []string{"-schema"},
 				wantMode:     true,
 				wantFiltered: nil,
 			},
 			{
-				name:         "comando com --schema",
+				name:         "command with --schema",
 				args:         []string{"eval", "--schema", "-json"},
 				wantMode:     true,
 				wantFiltered: []string{"eval", "-json"},
 			},
 			{
-				name:         "multiplas flags schema",
+				name:         "multiple schema flags",
 				args:         []string{"-schema", "init", "--schema"},
 				wantMode:     true,
 				wantFiltered: []string{"init"},
 			},
 			{
-				name:         "args vazio",
+				name:         "empty args",
 				args:         nil,
 				wantMode:     false,
 				wantFiltered: nil,
@@ -2196,14 +2196,14 @@ func TestCLISchemaIntrospection(t *testing.T) {
 			t.Run(tt.name, func(t *testing.T) {
 				gotMode, gotFiltered := extractSchemaFlag(tt.args)
 				if gotMode != tt.wantMode {
-					t.Errorf("extractSchemaFlag(%v) mode = %v, esperado %v", tt.args, gotMode, tt.wantMode)
+					t.Errorf("extractSchemaFlag(%v) mode = %v, want %v", tt.args, gotMode, tt.wantMode)
 				}
 				if len(gotFiltered) != len(tt.wantFiltered) {
-					t.Fatalf("extractSchemaFlag(%v) filtered = %v, esperado %v", tt.args, gotFiltered, tt.wantFiltered)
+					t.Fatalf("extractSchemaFlag(%v) filtered = %v, want %v", tt.args, gotFiltered, tt.wantFiltered)
 				}
 				for i := range tt.wantFiltered {
 					if gotFiltered[i] != tt.wantFiltered[i] {
-						t.Errorf("filtered[%d] = %q, esperado %q", i, gotFiltered[i], tt.wantFiltered[i])
+						t.Errorf("filtered[%d] = %q, want %q", i, gotFiltered[i], tt.wantFiltered[i])
 					}
 				}
 			})
@@ -2230,7 +2230,7 @@ func TestCLISchemaIntrospection(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			exitCode := run(inv.args, &stdout, &stderr)
 			if exitCode != 0 {
-				t.Fatalf("run(%v) exitCode = %d, esperado 0; stderr:\n%s", inv.args, exitCode, stderr.String())
+				t.Fatalf("run(%v) exitCode = %d, want 0; stderr:\n%s", inv.args, exitCode, stderr.String())
 			}
 
 			var root struct {
@@ -2241,42 +2241,42 @@ func TestCLISchemaIntrospection(t *testing.T) {
 				Commands    json.RawMessage `json:"commands"`
 			}
 			if err := json.Unmarshal(stdout.Bytes(), &root); err != nil {
-				t.Fatalf("stdout não é JSON válido: %v\nsaída:\n%s", err, stdout.String())
+				t.Fatalf("stdout is not valid JSON: %v\noutput:\n%s", err, stdout.String())
 			}
 
 			if root.Name != "pipeline-ai" {
-				t.Errorf("name = %q, esperado %q", root.Name, "pipeline-ai")
+				t.Errorf("name = %q, want %q", root.Name, "pipeline-ai")
 			}
 			if root.Version != version {
-				t.Errorf("version = %q, esperado %q", root.Version, version)
+				t.Errorf("version = %q, want %q", root.Version, version)
 			}
 
 			globalFlags := extractNames(t, root.GlobalFlags)
 			if len(globalFlags) < 3 {
-				t.Errorf("global_flags len = %d, esperado >= 3 (%v)", len(globalFlags), globalFlags)
+				t.Errorf("global_flags len = %d, want >= 3 (%v)", len(globalFlags), globalFlags)
 			}
 			assertContainsAll(t, "global_flags", globalFlags, []string{"-agent", "-no-agent", "-schema"})
 
 			envVars := extractNames(t, root.EnvVars)
 			if len(envVars) < 3 {
-				t.Errorf("env_vars len = %d, esperado >= 3 (%v)", len(envVars), envVars)
+				t.Errorf("env_vars len = %d, want >= 3 (%v)", len(envVars), envVars)
 			}
 			assertContainsAll(t, "env_vars", envVars, []string{"PIPELINE_AGENT_MODE", "AI_AGENT", "GEMINI_API_KEY"})
 
 			cmds := extractNames(t, root.Commands)
 			if len(cmds) < len(expectedCommands) {
-				t.Errorf("commands len = %d, esperado >= %d", len(cmds), len(expectedCommands))
+				t.Errorf("commands len = %d, want >= %d", len(cmds), len(expectedCommands))
 			}
 			assertContainsAll(t, "commands", cmds, expectedCommands)
 		})
 	}
 
-	t.Run("eval --schema e schema eval", func(t *testing.T) {
+	t.Run("eval --schema and schema eval", func(t *testing.T) {
 		for _, args := range [][]string{{"eval", "--schema"}, {"schema", "eval"}} {
 			var stdout, stderr bytes.Buffer
 			exitCode := run(args, &stdout, &stderr)
 			if exitCode != 0 {
-				t.Fatalf("run(%v) exitCode = %d, esperado 0; stderr:\n%s", args, exitCode, stderr.String())
+				t.Fatalf("run(%v) exitCode = %d, want 0; stderr:\n%s", args, exitCode, stderr.String())
 			}
 
 			var cmd struct {
@@ -2285,13 +2285,13 @@ func TestCLISchemaIntrospection(t *testing.T) {
 				Flags        json.RawMessage `json:"flags"`
 			}
 			if err := json.Unmarshal(stdout.Bytes(), &cmd); err != nil {
-				t.Fatalf("run(%v) stdout não é JSON válido: %v\n%s", args, err, stdout.String())
+				t.Fatalf("run(%v) stdout is not valid JSON: %v\n%s", args, err, stdout.String())
 			}
 			if cmd.Name != "eval" {
-				t.Errorf("run(%v) name = %q, esperado %q", args, cmd.Name, "eval")
+				t.Errorf("run(%v) name = %q, want %q", args, cmd.Name, "eval")
 			}
 			if !cmd.SupportsJSON {
-				t.Errorf("run(%v) supports_json = false, esperado true", args)
+				t.Errorf("run(%v) supports_json = false, want true", args)
 			}
 			flags := extractNames(t, cmd.Flags)
 			assertContainsAll(t, "eval.flags", flags, []string{
@@ -2300,28 +2300,28 @@ func TestCLISchemaIntrospection(t *testing.T) {
 		}
 	})
 
-	t.Run("init --schema nao executa efeitos colaterais", func(t *testing.T) {
+	t.Run("init --schema has no side effects", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		var stdout, stderr bytes.Buffer
 		args := []string{"init", "--schema", "-dir", tmpDir}
 		exitCode := runWithStdin(args, strings.NewReader(""), &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("runWithStdin(%v) exitCode = %d, esperado 0; stderr:\n%s", args, exitCode, stderr.String())
+			t.Fatalf("runWithStdin(%v) exitCode = %d, want 0; stderr:\n%s", args, exitCode, stderr.String())
 		}
 
 		var cmd struct {
 			Name string `json:"name"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &cmd); err != nil {
-			t.Fatalf("stdout não é JSON válido: %v\n%s", err, stdout.String())
+			t.Fatalf("stdout is not valid JSON: %v\n%s", err, stdout.String())
 		}
 		if cmd.Name != "init" {
-			t.Errorf("name = %q, esperado %q", cmd.Name, "init")
+			t.Errorf("name = %q, want %q", cmd.Name, "init")
 		}
 
 		cfgPath := filepath.Join(tmpDir, ".pipeline-ai.json")
 		if _, err := os.Stat(cfgPath); !os.IsNotExist(err) {
-			t.Fatalf("init --schema não deve criar %s", cfgPath)
+			t.Fatalf("init --schema must not create %s", cfgPath)
 		}
 	})
 
@@ -2329,7 +2329,7 @@ func TestCLISchemaIntrospection(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"sensor", "--schema"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("run(sensor --schema) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+			t.Fatalf("run(sensor --schema) exitCode = %d, want 0; stderr:\n%s", exitCode, stderr.String())
 		}
 
 		var cmd struct {
@@ -2337,20 +2337,20 @@ func TestCLISchemaIntrospection(t *testing.T) {
 			Flags json.RawMessage `json:"flags"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &cmd); err != nil {
-			t.Fatalf("stdout não é JSON válido: %v\n%s", err, stdout.String())
+			t.Fatalf("stdout is not valid JSON: %v\n%s", err, stdout.String())
 		}
 		if cmd.Name != "sensor" {
-			t.Errorf("name = %q, esperado %q", cmd.Name, "sensor")
+			t.Errorf("name = %q, want %q", cmd.Name, "sensor")
 		}
 		flags := extractNames(t, cmd.Flags)
 		assertContainsAll(t, "sensor.flags", flags, []string{"max-output-bytes", "verbose-output"})
 	})
 
-	t.Run("pipeline-ai schema comando-inexistente", func(t *testing.T) {
+	t.Run("pipeline-ai schema nonexistent-command", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
-		exitCode := run([]string{"schema", "comando-inexistente"}, &stdout, &stderr)
+		exitCode := run([]string{"schema", "nonexistent-command"}, &stdout, &stderr)
 		if exitCode != 1 {
-			t.Errorf("exitCode = %d, esperado 1", exitCode)
+			t.Errorf("exitCode = %d, want 1", exitCode)
 		}
 
 		combined := strings.TrimSpace(stdout.String())
@@ -2364,16 +2364,16 @@ func TestCLISchemaIntrospection(t *testing.T) {
 			Hint  string `json:"hint"`
 		}
 		if err := json.Unmarshal([]byte(combined), &errResp); err != nil {
-			t.Fatalf("saída de erro não é JSON válido: %v\nstdout:\n%s\nstderr:\n%s", err, stdout.String(), stderr.String())
+			t.Fatalf("error output is not valid JSON: %v\nstdout:\n%s\nstderr:\n%s", err, stdout.String(), stderr.String())
 		}
 		if errResp.OK {
-			t.Errorf("esperava ok=false, obteve ok=true")
+			t.Errorf("expected ok=false, got ok=true")
 		}
 		if strings.TrimSpace(errResp.Error) == "" {
-			t.Errorf("esperava error não vazio")
+			t.Errorf("expected non-empty error")
 		}
 		if !strings.Contains(errResp.Hint, "pipeline-ai schema") {
-			t.Errorf("hint = %q, esperado conter %q", errResp.Hint, "pipeline-ai schema")
+			t.Errorf("hint = %q, expected to contain %q", errResp.Hint, "pipeline-ai schema")
 		}
 	})
 }
@@ -2385,38 +2385,38 @@ func TestCLIHelpfulErrorsAndGuidedRecovery(t *testing.T) {
 			input string
 			want  string
 		}{
-			{name: "sensro sugere sensor", input: "sensro", want: "sensor"},
-			{name: "sensr sugere sensor", input: "sensr", want: "sensor"},
-			{name: "valdiate sugere validate", input: "valdiate", want: "validate"},
-			{name: "validte sugere validate", input: "validte", want: "validate"},
-			{name: "comando muito distante retorna vazio", input: "zzzzunknown", want: ""},
+			{name: "sensro suggests sensor", input: "sensro", want: "sensor"},
+			{name: "sensr suggests sensor", input: "sensr", want: "sensor"},
+			{name: "valdiate suggests validate", input: "valdiate", want: "validate"},
+			{name: "validte suggests validate", input: "validte", want: "validate"},
+			{name: "distant command returns empty", input: "zzzzunknown", want: ""},
 		}
 
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				if got := suggestCommand(tt.input); got != tt.want {
-					t.Errorf("suggestCommand(%q) = %q, esperado %q", tt.input, got, tt.want)
+					t.Errorf("suggestCommand(%q) = %q, want %q", tt.input, got, tt.want)
 				}
 			})
 		}
 	})
 
-	t.Run("comando desconhecido em modo texto sugere comando proximo", func(t *testing.T) {
+	t.Run("unknown command in text mode suggests close command", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"sensr"}, &stdout, &stderr)
 		if exitCode != 1 {
-			t.Errorf("exitCode = %d, esperado 1", exitCode)
+			t.Errorf("exitCode = %d, want 1", exitCode)
 		}
 		if !strings.Contains(stderr.String(), "sensor") {
-			t.Errorf("stderr = %q, esperado conter sugestão %q", stderr.String(), "sensor")
+			t.Errorf("stderr = %q, expected to contain suggestion %q", stderr.String(), "sensor")
 		}
 	})
 
-	t.Run("comando desconhecido em modo -agent emite JSON estruturado", func(t *testing.T) {
+	t.Run("unknown command in -agent mode emits structured JSON", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"-agent", "sensr"}, &stdout, &stderr)
 		if exitCode != 1 {
-			t.Errorf("exitCode = %d, esperado 1", exitCode)
+			t.Errorf("exitCode = %d, want 1", exitCode)
 		}
 
 		var errResp struct {
@@ -2427,31 +2427,31 @@ func TestCLIHelpfulErrorsAndGuidedRecovery(t *testing.T) {
 			FixCommand string `json:"fix_command"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &errResp); err != nil {
-			t.Fatalf("stdout não é JSON válido: %v\nstdout:\n%s\nstderr:\n%s", err, stdout.String(), stderr.String())
+			t.Fatalf("stdout is not valid JSON: %v\nstdout:\n%s\nstderr:\n%s", err, stdout.String(), stderr.String())
 		}
 		if errResp.OK {
-			t.Errorf("ok = true, esperado false")
+			t.Errorf("ok = true, want false")
 		}
 		if strings.TrimSpace(errResp.Error) == "" {
-			t.Errorf("error vazio")
+			t.Errorf("empty error")
 		}
 		if strings.TrimSpace(errResp.Cause) == "" {
-			t.Errorf("cause vazio")
+			t.Errorf("empty cause")
 		}
 		if !strings.Contains(errResp.Hint, "sensor") {
-			t.Errorf("hint = %q, esperado mencionar %q", errResp.Hint, "sensor")
+			t.Errorf("hint = %q, expected to mention %q", errResp.Hint, "sensor")
 		}
 		if strings.TrimSpace(errResp.FixCommand) == "" {
-			t.Errorf("fix_command vazio")
+			t.Errorf("empty fix_command")
 		}
 	})
 
-	t.Run("init sem -name em modo nao-interativo com -json", func(t *testing.T) {
+	t.Run("init without -name in non-interactive mode with -json", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		var stdout, stderr bytes.Buffer
 		exitCode := runWithStdin([]string{"init", "-non-interactive", "-json", "-dir", tmpDir}, strings.NewReader(""), &stdout, &stderr)
 		if exitCode != 1 {
-			t.Errorf("exitCode = %d, esperado 1", exitCode)
+			t.Errorf("exitCode = %d, want 1", exitCode)
 		}
 
 		var errResp struct {
@@ -2462,33 +2462,33 @@ func TestCLIHelpfulErrorsAndGuidedRecovery(t *testing.T) {
 			FixCommand string `json:"fix_command"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &errResp); err != nil {
-			t.Fatalf("stdout não é JSON válido: %v\nstdout:\n%s\nstderr:\n%s", err, stdout.String(), stderr.String())
+			t.Fatalf("stdout is not valid JSON: %v\nstdout:\n%s\nstderr:\n%s", err, stdout.String(), stderr.String())
 		}
 		if errResp.OK {
-			t.Errorf("ok = true, esperado false")
+			t.Errorf("ok = true, want false")
 		}
 		if strings.TrimSpace(errResp.Error) == "" {
-			t.Errorf("error vazio")
+			t.Errorf("empty error")
 		}
 		if strings.TrimSpace(errResp.Cause) == "" {
-			t.Errorf("cause vazio")
+			t.Errorf("empty cause")
 		}
 		if strings.TrimSpace(errResp.Hint) == "" {
-			t.Errorf("hint vazio")
+			t.Errorf("empty hint")
 		}
 		if !strings.Contains(errResp.FixCommand, "pipeline-ai init -name") {
-			t.Errorf("fix_command = %q, esperado conter %q", errResp.FixCommand, "pipeline-ai init -name")
+			t.Errorf("fix_command = %q, expected to contain %q", errResp.FixCommand, "pipeline-ai init -name")
 		}
 	})
 
-	t.Run("validate sem -report em diretorio sem delivery ativa", func(t *testing.T) {
+	t.Run("validate without report in directory with no active delivery", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		t.Chdir(tmpDir)
 
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"validate", "-json"}, &stdout, &stderr)
 		if exitCode != 1 {
-			t.Errorf("exitCode = %d, esperado 1", exitCode)
+			t.Errorf("exitCode = %d, want 1", exitCode)
 		}
 
 		var errResp struct {
@@ -2499,26 +2499,26 @@ func TestCLIHelpfulErrorsAndGuidedRecovery(t *testing.T) {
 			FixCommand string `json:"fix_command"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &errResp); err != nil {
-			t.Fatalf("stdout não é JSON válido: %v\nstdout:\n%s\nstderr:\n%s", err, stdout.String(), stderr.String())
+			t.Fatalf("stdout is not valid JSON: %v\nstdout:\n%s\nstderr:\n%s", err, stdout.String(), stderr.String())
 		}
 		if errResp.OK {
-			t.Errorf("ok = true, esperado false")
+			t.Errorf("ok = true, want false")
 		}
 		if strings.TrimSpace(errResp.Error) == "" {
-			t.Errorf("error vazio")
+			t.Errorf("empty error")
 		}
 		if strings.TrimSpace(errResp.Cause) == "" {
-			t.Errorf("cause vazio")
+			t.Errorf("empty cause")
 		}
 		if strings.TrimSpace(errResp.Hint) == "" {
-			t.Errorf("hint vazio")
+			t.Errorf("empty hint")
 		}
 		if !strings.Contains(errResp.FixCommand, "pipeline-ai delivery open") {
-			t.Errorf("fix_command = %q, esperado conter %q", errResp.FixCommand, "pipeline-ai delivery open")
+			t.Errorf("fix_command = %q, expected to contain %q", errResp.FixCommand, "pipeline-ai delivery open")
 		}
 	})
 
-	t.Run("eval sem credenciais com -json", func(t *testing.T) {
+	t.Run("eval without credentials with -json", func(t *testing.T) {
 		t.Setenv("GEMINI_API_KEY", "")
 		t.Setenv("JEV_ENDPOINT", "")
 		t.Setenv("JEV_API_KEY", "")
@@ -2526,7 +2526,7 @@ func TestCLIHelpfulErrorsAndGuidedRecovery(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"eval", "-state", "const x = 1", "-question", "is valid?", "-json"}, &stdout, &stderr)
 		if exitCode != 1 {
-			t.Errorf("exitCode = %d, esperado 1", exitCode)
+			t.Errorf("exitCode = %d, want 1", exitCode)
 		}
 
 		var errResp struct {
@@ -2537,19 +2537,19 @@ func TestCLIHelpfulErrorsAndGuidedRecovery(t *testing.T) {
 			FixCommand string `json:"fix_command"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &errResp); err != nil {
-			t.Fatalf("stdout não é JSON válido: %v\nstdout:\n%s\nstderr:\n%s", err, stdout.String(), stderr.String())
+			t.Fatalf("stdout is not valid JSON: %v\nstdout:\n%s\nstderr:\n%s", err, stdout.String(), stderr.String())
 		}
 		if errResp.OK {
-			t.Errorf("ok = true, esperado false")
+			t.Errorf("ok = true, want false")
 		}
 		if strings.TrimSpace(errResp.Error) == "" {
-			t.Errorf("error vazio")
+			t.Errorf("empty error")
 		}
 		if !strings.Contains(errResp.Hint, "GEMINI_API_KEY") && !strings.Contains(errResp.Hint, "JEV_ENDPOINT") {
-			t.Errorf("hint = %q, esperado orientar sobre GEMINI_API_KEY ou JEV_ENDPOINT", errResp.Hint)
+			t.Errorf("hint = %q, expected guidance on GEMINI_API_KEY or JEV_ENDPOINT", errResp.Hint)
 		}
 		if !strings.Contains(errResp.FixCommand, "GEMINI_API_KEY") && !strings.Contains(errResp.FixCommand, "JEV_ENDPOINT") {
-			t.Errorf("fix_command = %q, esperado orientar sobre GEMINI_API_KEY ou JEV_ENDPOINT", errResp.FixCommand)
+			t.Errorf("fix_command = %q, expected guidance on GEMINI_API_KEY or JEV_ENDPOINT", errResp.FixCommand)
 		}
 	})
 }
@@ -2558,7 +2558,7 @@ func TestCLIRunSemanticGateFlag(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	exitCode := run([]string{"schema", "run"}, &stdout, &stderr)
 	if exitCode != 0 {
-		t.Fatalf("run(schema run) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+		t.Fatalf("run(schema run) exitCode = %d, want 0; stderr:\n%s", exitCode, stderr.String())
 	}
 
 	var cmd struct {
@@ -2570,7 +2570,7 @@ func TestCLIRunSemanticGateFlag(t *testing.T) {
 		} `json:"flags"`
 	}
 	if err := json.Unmarshal(stdout.Bytes(), &cmd); err != nil {
-		t.Fatalf("stdout de schema run não é JSON válido: %v\n%s", err, stdout.String())
+		t.Fatalf("stdout of schema run is not valid JSON: %v\n%s", err, stdout.String())
 	}
 
 	var found bool
@@ -2578,26 +2578,26 @@ func TestCLIRunSemanticGateFlag(t *testing.T) {
 		if f.Name == "semantic-gate" {
 			found = true
 			if f.Type != "bool" {
-				t.Errorf("flag semantic-gate type = %q, esperado %q", f.Type, "bool")
+				t.Errorf("flag semantic-gate type = %q, want %q", f.Type, "bool")
 			}
 			if f.Default != false {
-				t.Errorf("flag semantic-gate default = %v (%T), esperado false", f.Default, f.Default)
+				t.Errorf("flag semantic-gate default = %v (%T), want false", f.Default, f.Default)
 			}
 			break
 		}
 	}
 	if !found {
-		t.Errorf("flag 'semantic-gate' não encontrada no schema do comando 'run': %+v", cmd.Flags)
+		t.Errorf("flag 'semantic-gate' not found in schema for 'run' command: %+v", cmd.Flags)
 	}
 }
 
 func TestCLIVulnFlagSchema(t *testing.T) {
 	for _, cmdName := range []string{"sensor", "run"} {
-		t.Run("schema "+cmdName+" expoe flag vuln", func(t *testing.T) {
+		t.Run("schema "+cmdName+" exposes vuln flag", func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			exitCode := run([]string{"schema", cmdName}, &stdout, &stderr)
 			if exitCode != 0 {
-				t.Fatalf("run(schema %s) exitCode = %d, esperado 0; stderr:\n%s", cmdName, exitCode, stderr.String())
+				t.Fatalf("run(schema %s) exitCode = %d, want 0; stderr:\n%s", cmdName, exitCode, stderr.String())
 			}
 
 			var cmd struct {
@@ -2609,7 +2609,7 @@ func TestCLIVulnFlagSchema(t *testing.T) {
 				} `json:"flags"`
 			}
 			if err := json.Unmarshal(stdout.Bytes(), &cmd); err != nil {
-				t.Fatalf("stdout de schema %s não é JSON válido: %v\n%s", cmdName, err, stdout.String())
+				t.Fatalf("stdout of schema %s is not valid JSON: %v\n%s", cmdName, err, stdout.String())
 			}
 
 			var found bool
@@ -2617,16 +2617,16 @@ func TestCLIVulnFlagSchema(t *testing.T) {
 				if f.Name == "vuln" {
 					found = true
 					if f.Type != "bool" {
-						t.Errorf("flag vuln em %s: type = %q, esperado %q", cmdName, f.Type, "bool")
+						t.Errorf("flag vuln in %s: type = %q, want %q", cmdName, f.Type, "bool")
 					}
 					if f.Default != false && f.Default != "false" {
-						t.Errorf("flag vuln em %s: default = %v (%T), esperado false", cmdName, f.Default, f.Default)
+						t.Errorf("flag vuln in %s: default = %v (%T), want false", cmdName, f.Default, f.Default)
 					}
 					break
 				}
 			}
 			if !found {
-				t.Errorf("flag 'vuln' não encontrada no schema do comando %q: %+v", cmdName, cmd.Flags)
+				t.Errorf("flag 'vuln' not found in schema for %q command: %+v", cmdName, cmd.Flags)
 			}
 		})
 	}
@@ -2643,102 +2643,102 @@ func TestCLIDryRunPreviewJSON(t *testing.T) {
 		} `json:"entries"`
 	}
 
-	t.Run("init -dry-run -json nao cria arquivos", func(t *testing.T) {
+	t.Run("init -dry-run -json does not create files", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"init", "-name", "app-dry", "-dir", tmpDir, "-no-git", "-dry-run", "-json"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("run(init -dry-run -json) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+			t.Fatalf("run(init -dry-run -json) exitCode = %d, want 0; stderr:\n%s", exitCode, stderr.String())
 		}
 
 		var res planJSON
 		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-			t.Fatalf("stdout de init -dry-run -json não é JSON válido: %v\n%s", err, stdout.String())
+			t.Fatalf("stdout of init -dry-run -json is not valid JSON: %v\n%s", err, stdout.String())
 		}
 		if !res.OK {
-			t.Errorf("res.OK = false, esperado true")
+			t.Errorf("res.OK = false, want true")
 		}
 		if !res.DryRun {
-			t.Errorf("res.DryRun = false, esperado true")
+			t.Errorf("res.DryRun = false, want true")
 		}
 		if res.Total <= 0 || len(res.Entries) == 0 {
-			t.Errorf("esperava total > 0 e entries não vazio; obteve total=%d, len(entries)=%d", res.Total, len(res.Entries))
+			t.Errorf("expected total > 0 and non-empty entries; got total=%d, len(entries)=%d", res.Total, len(res.Entries))
 		}
 
 		dirEntries, err := os.ReadDir(tmpDir)
 		if err != nil {
-			t.Fatalf("os.ReadDir(%s) falhou: %v", tmpDir, err)
+			t.Fatalf("os.ReadDir(%s) failed: %v", tmpDir, err)
 		}
 		if len(dirEntries) != 0 {
-			t.Errorf("init -dry-run criou %d itens em %s, esperado 0", len(dirEntries), tmpDir)
+			t.Errorf("init -dry-run created %d items in %s, want 0", len(dirEntries), tmpDir)
 		}
 	})
 
-	t.Run("sync -dry-run -json nao cria arquivos", func(t *testing.T) {
+	t.Run("sync -dry-run -json does not create files", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"sync", "-dir", tmpDir, "-dry-run", "-json"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("run(sync -dry-run -json) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+			t.Fatalf("run(sync -dry-run -json) exitCode = %d, want 0; stderr:\n%s", exitCode, stderr.String())
 		}
 
 		var res planJSON
 		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-			t.Fatalf("stdout de sync -dry-run -json não é JSON válido: %v\n%s", err, stdout.String())
+			t.Fatalf("stdout of sync -dry-run -json is not valid JSON: %v\n%s", err, stdout.String())
 		}
 		if !res.OK {
-			t.Errorf("res.OK = false, esperado true")
+			t.Errorf("res.OK = false, want true")
 		}
 		if !res.DryRun {
-			t.Errorf("res.DryRun = false, esperado true")
+			t.Errorf("res.DryRun = false, want true")
 		}
 		if res.Total <= 0 || len(res.Entries) == 0 {
-			t.Errorf("esperava total > 0 e entries não vazio; obteve total=%d, len(entries)=%d", res.Total, len(res.Entries))
+			t.Errorf("expected total > 0 and non-empty entries; got total=%d, len(entries)=%d", res.Total, len(res.Entries))
 		}
 
 		dirEntries, err := os.ReadDir(tmpDir)
 		if err != nil {
-			t.Fatalf("os.ReadDir(%s) falhou: %v", tmpDir, err)
+			t.Fatalf("os.ReadDir(%s) failed: %v", tmpDir, err)
 		}
 		if len(dirEntries) != 0 {
-			t.Errorf("sync -dry-run criou %d itens em %s, esperado 0", len(dirEntries), tmpDir)
+			t.Errorf("sync -dry-run created %d items in %s, want 0", len(dirEntries), tmpDir)
 		}
 	})
 
-	t.Run("plugin install -dry-run -json nao cria diretorio destino", func(t *testing.T) {
+	t.Run("plugin install -dry-run -json does not create target directory", func(t *testing.T) {
 		targetDir := filepath.Join(t.TempDir(), "plugin-target")
 		srcDir := filepath.Join("..", "..", "plugin")
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"plugin", "install", "-src", srcDir, "-target", targetDir, "-dry-run", "-json"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("run(plugin install -dry-run -json) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+			t.Fatalf("run(plugin install -dry-run -json) exitCode = %d, want 0; stderr:\n%s", exitCode, stderr.String())
 		}
 
 		var res planJSON
 		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-			t.Fatalf("stdout de plugin install -dry-run -json não é JSON válido: %v\n%s", err, stdout.String())
+			t.Fatalf("stdout of plugin install -dry-run -json is not valid JSON: %v\n%s", err, stdout.String())
 		}
 		if !res.OK {
-			t.Errorf("res.OK = false, esperado true")
+			t.Errorf("res.OK = false, want true")
 		}
 		if !res.DryRun {
-			t.Errorf("res.DryRun = false, esperado true")
+			t.Errorf("res.DryRun = false, want true")
 		}
 		if res.Total <= 0 || len(res.Entries) == 0 {
-			t.Errorf("esperava total > 0 e entries não vazio; obteve total=%d, len(entries)=%d", res.Total, len(res.Entries))
+			t.Errorf("expected total > 0 and non-empty entries; got total=%d, len(entries)=%d", res.Total, len(res.Entries))
 		}
 
 		if _, err := os.Stat(targetDir); !os.IsNotExist(err) {
-			t.Errorf("plugin install -dry-run criou targetDir %s no disco (err = %v), esperado não existir", targetDir, err)
+			t.Errorf("plugin install -dry-run created targetDir %s on disk (err = %v), expected not to exist", targetDir, err)
 		}
 	})
 
 	for _, cmdName := range []string{"init", "sync", "plugin"} {
-		t.Run("schema "+cmdName+" expoe flag dry-run", func(t *testing.T) {
+		t.Run("schema "+cmdName+" exposes dry-run flag", func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			exitCode := run([]string{"schema", cmdName}, &stdout, &stderr)
 			if exitCode != 0 {
-				t.Fatalf("run(schema %s) exitCode = %d, esperado 0; stderr:\n%s", cmdName, exitCode, stderr.String())
+				t.Fatalf("run(schema %s) exitCode = %d, want 0; stderr:\n%s", cmdName, exitCode, stderr.String())
 			}
 
 			var cmd struct {
@@ -2750,7 +2750,7 @@ func TestCLIDryRunPreviewJSON(t *testing.T) {
 				} `json:"flags"`
 			}
 			if err := json.Unmarshal(stdout.Bytes(), &cmd); err != nil {
-				t.Fatalf("stdout de schema %s não é JSON válido: %v\n%s", cmdName, err, stdout.String())
+				t.Fatalf("stdout of schema %s is not valid JSON: %v\n%s", cmdName, err, stdout.String())
 			}
 
 			var found bool
@@ -2758,33 +2758,33 @@ func TestCLIDryRunPreviewJSON(t *testing.T) {
 				if f.Name == "dry-run" {
 					found = true
 					if f.Type != "bool" {
-						t.Errorf("flag dry-run em %s: type = %q, esperado %q", cmdName, f.Type, "bool")
+						t.Errorf("flag dry-run in %s: type = %q, want %q", cmdName, f.Type, "bool")
 					}
 					if f.Default != false && f.Default != "false" {
-						t.Errorf("flag dry-run em %s: default = %v (%T), esperado false", cmdName, f.Default, f.Default)
+						t.Errorf("flag dry-run in %s: default = %v (%T), want false", cmdName, f.Default, f.Default)
 					}
 					break
 				}
 			}
 			if !found {
-				t.Errorf("flag 'dry-run' não encontrada no schema do comando %q: %+v", cmdName, cmd.Flags)
+				t.Errorf("flag 'dry-run' not found in schema for %q command: %+v", cmdName, cmd.Flags)
 			}
 		})
 	}
 }
 
 func TestCLITriageClassify(t *testing.T) {
-	t.Run("triage classify com text paths e json", func(t *testing.T) {
+	t.Run("triage classify with text, paths, and json", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		args := []string{
 			"triage", "classify",
-			"-text", "corrigir bug de auth em internal/auth/jwt.go",
+			"-text", "fix auth bug in internal/auth/jwt.go",
 			"-paths", "internal/auth/jwt.go",
 			"-json",
 		}
 		exitCode := run(args, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("run(%v) exitCode = %d, esperado 0; stderr:\n%s", args, exitCode, stderr.String())
+			t.Fatalf("run(%v) exitCode = %d, want 0; stderr:\n%s", args, exitCode, stderr.String())
 		}
 
 		var res struct {
@@ -2792,73 +2792,73 @@ func TestCLITriageClassify(t *testing.T) {
 			RequireSecurity bool   `json:"require_security"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
-			t.Fatalf("stdout de triage classify -json não é JSON válido: %v\n%s", err, stdout.String())
+			t.Fatalf("stdout of triage classify -json is not valid JSON: %v\n%s", err, stdout.String())
 		}
 		if res.Type != "fix" {
-			t.Errorf("res.Type = %q, esperado %q", res.Type, "fix")
+			t.Errorf("res.Type = %q, want %q", res.Type, "fix")
 		}
 		if !res.RequireSecurity {
-			t.Errorf("res.RequireSecurity = false, esperado true")
+			t.Errorf("res.RequireSecurity = false, want true")
 		}
 	})
 
-	t.Run("triage classify sem argumentos falha com erro útil", func(t *testing.T) {
+	t.Run("triage classify without arguments fails with helpful error", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"triage", "classify"}, &stdout, &stderr)
 		if exitCode != 1 {
-			t.Errorf("run(triage classify) exitCode = %d, esperado 1; stdout:\n%s", exitCode, stdout.String())
+			t.Errorf("run(triage classify) exitCode = %d, want 1; stdout:\n%s", exitCode, stdout.String())
 		}
 		if strings.TrimSpace(stderr.String()) == "" {
-			t.Errorf("stderr vazio ao chamar triage classify sem flags, esperado mensagem de erro útil")
+			t.Errorf("empty stderr when calling triage classify without flags, expected helpful error message")
 		}
 	})
 
-	t.Run("schema triage retorna comando triage", func(t *testing.T) {
+	t.Run("schema triage returns triage command", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"schema", "triage"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("run(schema triage) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+			t.Fatalf("run(schema triage) exitCode = %d, want 0; stderr:\n%s", exitCode, stderr.String())
 		}
 
 		var cmd struct {
 			Name string `json:"name"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &cmd); err != nil {
-			t.Fatalf("stdout de schema triage não é JSON válido: %v\n%s", err, stdout.String())
+			t.Fatalf("stdout of schema triage is not valid JSON: %v\n%s", err, stdout.String())
 		}
 		if cmd.Name != "triage" {
-			t.Errorf("schema triage: name = %q, esperado %q", cmd.Name, "triage")
+			t.Errorf("schema triage: name = %q, want %q", cmd.Name, "triage")
 		}
 	})
 }
 
 func TestCLIPRSchemaAndUsage(t *testing.T) {
-	t.Run("schema pr retorna comando pr", func(t *testing.T) {
+	t.Run("schema pr returns pr command", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"schema", "pr"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("run(schema pr) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+			t.Fatalf("run(schema pr) exitCode = %d, want 0; stderr:\n%s", exitCode, stderr.String())
 		}
 
 		var cmd struct {
 			Name string `json:"name"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &cmd); err != nil {
-			t.Fatalf("stdout de schema pr não é JSON válido: %v\n%s", err, stdout.String())
+			t.Fatalf("stdout of schema pr is not valid JSON: %v\n%s", err, stdout.String())
 		}
 		if cmd.Name != "pr" {
-			t.Errorf("schema pr: name = %q, esperado %q", cmd.Name, "pr")
+			t.Errorf("schema pr: name = %q, want %q", cmd.Name, "pr")
 		}
 	})
 
-	t.Run("pr sem subcomando falha com mensagem util", func(t *testing.T) {
+	t.Run("pr without subcommand fails with helpful message", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"pr"}, &stdout, &stderr)
 		if exitCode != 1 {
-			t.Errorf("run(pr) exitCode = %d, esperado 1; stdout:\n%s", exitCode, stdout.String())
+			t.Errorf("run(pr) exitCode = %d, want 1; stdout:\n%s", exitCode, stdout.String())
 		}
 		if strings.TrimSpace(stderr.String()) == "" {
-			t.Errorf("stderr vazio ao chamar pr sem subcomando, esperado mensagem útil")
+			t.Errorf("empty stderr when calling pr without subcommand, expected helpful message")
 		}
 	})
 }
@@ -2867,27 +2867,27 @@ func TestCLIDeliveryWorktreeSchema(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	exitCode := run([]string{"schema", "delivery"}, &stdout, &stderr)
 	if exitCode != 0 {
-		t.Fatalf("run(schema delivery) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+		t.Fatalf("run(schema delivery) exitCode = %d, want 0; stderr:\n%s", exitCode, stderr.String())
 	}
 
 	out := stdout.String()
 	if !strings.Contains(out, `"worktree"`) {
-		t.Errorf("schema delivery não lista a flag worktree:\n%s", out)
+		t.Errorf("schema delivery does not list the worktree flag:\n%s", out)
 	}
 	if !strings.Contains(out, `"remove-worktree"`) {
-		t.Errorf("schema delivery não lista a flag remove-worktree:\n%s", out)
+		t.Errorf("schema delivery does not list the remove-worktree flag:\n%s", out)
 	}
 }
 
 func TestCLIQueue(t *testing.T) {
-	t.Run("fluxo add -> next -claim -json -> done -json -> list -json", func(t *testing.T) {
+	t.Run("flow add -> next -claim -json -> done -json -> list -json", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		var stdout, stderr bytes.Buffer
 
 		// 1. queue add
-		exitCode := run([]string{"queue", "add", "-dir", tmpDir, "-id", "DEL-056-T1", "-title", "Implementar fila", "-kind", "implement"}, &stdout, &stderr)
+		exitCode := run([]string{"queue", "add", "-dir", tmpDir, "-id", "DEL-056-T1", "-title", "Implement queue", "-kind", "implement"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("run(queue add) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+			t.Fatalf("run(queue add) exitCode = %d, want 0; stderr:\n%s", exitCode, stderr.String())
 		}
 
 		// 2. queue next -claim -json
@@ -2895,17 +2895,17 @@ func TestCLIQueue(t *testing.T) {
 		stderr.Reset()
 		exitCode = run([]string{"queue", "next", "-dir", tmpDir, "-claim", "-json"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("run(queue next -claim -json) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+			t.Fatalf("run(queue next -claim -json) exitCode = %d, want 0; stderr:\n%s", exitCode, stderr.String())
 		}
 		var nextTask struct {
 			ID     string `json:"id"`
 			Status string `json:"status"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &nextTask); err != nil {
-			t.Fatalf("stdout de queue next -json não é JSON válido: %v\n%s", err, stdout.String())
+			t.Fatalf("stdout of queue next -json is not valid JSON: %v\n%s", err, stdout.String())
 		}
 		if nextTask.ID != "DEL-056-T1" || nextTask.Status != "in_progress" {
-			t.Errorf("nextTask = %+v, esperado id=DEL-056-T1 status=in_progress", nextTask)
+			t.Errorf("nextTask = %+v, want id=DEL-056-T1 status=in_progress", nextTask)
 		}
 
 		// 3. queue done -json
@@ -2913,17 +2913,17 @@ func TestCLIQueue(t *testing.T) {
 		stderr.Reset()
 		exitCode = run([]string{"queue", "done", "-dir", tmpDir, "-id", "DEL-056-T1", "-json"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("run(queue done -json) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+			t.Fatalf("run(queue done -json) exitCode = %d, want 0; stderr:\n%s", exitCode, stderr.String())
 		}
 		var doneTask struct {
 			ID     string `json:"id"`
 			Status string `json:"status"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &doneTask); err != nil {
-			t.Fatalf("stdout de queue done -json não é JSON válido: %v\n%s", err, stdout.String())
+			t.Fatalf("stdout of queue done -json is not valid JSON: %v\n%s", err, stdout.String())
 		}
 		if doneTask.ID != "DEL-056-T1" || doneTask.Status != "done" {
-			t.Errorf("doneTask = %+v, esperado id=DEL-056-T1 status=done", doneTask)
+			t.Errorf("doneTask = %+v, want id=DEL-056-T1 status=done", doneTask)
 		}
 
 		// 4. queue list -json
@@ -2931,7 +2931,7 @@ func TestCLIQueue(t *testing.T) {
 		stderr.Reset()
 		exitCode = run([]string{"queue", "list", "-dir", tmpDir, "-json"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("run(queue list -json) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+			t.Fatalf("run(queue list -json) exitCode = %d, want 0; stderr:\n%s", exitCode, stderr.String())
 		}
 		var listOut struct {
 			Tasks []struct {
@@ -2944,37 +2944,37 @@ func TestCLIQueue(t *testing.T) {
 			} `json:"stats"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &listOut); err != nil {
-			t.Fatalf("stdout de queue list -json não é JSON válido: %v\n%s", err, stdout.String())
+			t.Fatalf("stdout of queue list -json is not valid JSON: %v\n%s", err, stdout.String())
 		}
 		if listOut.Stats.Total != 1 || listOut.Stats.Done != 1 || len(listOut.Tasks) != 1 {
-			t.Errorf("listOut inesperado: %+v", listOut)
+			t.Errorf("unexpected listOut: %+v", listOut)
 		}
 	})
 
-	t.Run("schema queue retorna comando queue", func(t *testing.T) {
+	t.Run("schema queue returns queue command", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"schema", "queue"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("run(schema queue) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+			t.Fatalf("run(schema queue) exitCode = %d, want 0; stderr:\n%s", exitCode, stderr.String())
 		}
 
 		var cmd struct {
 			Name string `json:"name"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &cmd); err != nil {
-			t.Fatalf("stdout de schema queue não é JSON válido: %v\n%s", err, stdout.String())
+			t.Fatalf("stdout of schema queue is not valid JSON: %v\n%s", err, stdout.String())
 		}
 		if cmd.Name != "queue" {
-			t.Errorf("schema queue: name = %q, esperado %q", cmd.Name, "queue")
+			t.Errorf("schema queue: name = %q, want %q", cmd.Name, "queue")
 		}
 	})
 }
 
 func TestCLIEvalPresetsBatch(t *testing.T) {
-	t.Run("eval -presets yagni,minimalism com provider kronk", func(t *testing.T) {
+	t.Run("eval -presets yagni,minimalism with kronk provider", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path != "/v1/decide" {
-				t.Errorf("esperava path /v1/decide, recebeu %q", r.URL.Path)
+				t.Errorf("expected path /v1/decide, got %q", r.URL.Path)
 			}
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
@@ -2988,11 +2988,11 @@ func TestCLIEvalPresetsBatch(t *testing.T) {
 			"-provider", "kronk",
 			"-endpoint", srv.URL,
 			"-presets", "yagni,minimalism",
-			"-state", "cache simples em mapa",
+			"-state", "simple map cache",
 			"-json",
 		}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("run(eval -presets) exitCode = %d, esperado 0; stdout:\n%s\nstderr:\n%s", exitCode, stdout.String(), stderr.String())
+			t.Fatalf("run(eval -presets) exitCode = %d, want 0; stdout:\n%s\nstderr:\n%s", exitCode, stdout.String(), stderr.String())
 		}
 
 		var out struct {
@@ -3000,27 +3000,27 @@ func TestCLIEvalPresetsBatch(t *testing.T) {
 			Results  map[string]json.RawMessage `json:"results"`
 		}
 		if err := json.Unmarshal(stdout.Bytes(), &out); err != nil {
-			t.Fatalf("stdout de eval -presets -json não é JSON válido: %v\n%s", err, stdout.String())
+			t.Fatalf("stdout of eval -presets -json is not valid JSON: %v\n%s", err, stdout.String())
 		}
 		if !out.Approved {
-			t.Errorf("approved = false, esperado true; stdout:\n%s", stdout.String())
+			t.Errorf("approved = false, want true; stdout:\n%s", stdout.String())
 		}
 		if _, ok := out.Results["yagni"]; !ok {
-			t.Errorf("results não contém 'yagni': %s", stdout.String())
+			t.Errorf("results does not contain 'yagni': %s", stdout.String())
 		}
 		if _, ok := out.Results["minimalism"]; !ok {
-			t.Errorf("results não contém 'minimalism': %s", stdout.String())
+			t.Errorf("results does not contain 'minimalism': %s", stdout.String())
 		}
 	})
 
-	t.Run("schema eval lista a flag presets", func(t *testing.T) {
+	t.Run("schema eval lists presets flag", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		exitCode := run([]string{"schema", "eval"}, &stdout, &stderr)
 		if exitCode != 0 {
-			t.Fatalf("run(schema eval) exitCode = %d, esperado 0; stderr:\n%s", exitCode, stderr.String())
+			t.Fatalf("run(schema eval) exitCode = %d, want 0; stderr:\n%s", exitCode, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), `"presets"`) {
-			t.Errorf("schema eval não lista a flag \"presets\":\n%s", stdout.String())
+			t.Errorf("schema eval does not list \"presets\" flag:\n%s", stdout.String())
 		}
 	})
 }
@@ -3036,7 +3036,7 @@ func TestCLIEvalKronkAPIKeyRedaction(t *testing.T) {
 		extraArgs []string
 	}{
 		{
-			name: "SEC-03 eval single json com -api-key sobrescrito redige KRONK_API_KEY",
+			name: "SEC-03 eval single json with overridden -api-key redacts KRONK_API_KEY",
 			extraArgs: []string{
 				"-provider", "kronk",
 				"-api-key", overrideKey,
@@ -3046,7 +3046,7 @@ func TestCLIEvalKronkAPIKeyRedaction(t *testing.T) {
 			},
 		},
 		{
-			name: "SEC-03 eval single texto com -api-key sobrescrito redige KRONK_API_KEY",
+			name: "SEC-03 eval single text with overridden -api-key redacts KRONK_API_KEY",
 			extraArgs: []string{
 				"-provider", "kronk",
 				"-api-key", overrideKey,
@@ -3055,7 +3055,7 @@ func TestCLIEvalKronkAPIKeyRedaction(t *testing.T) {
 			},
 		},
 		{
-			name: "SEC-03 eval batch presets com -api-key sobrescrito redige KRONK_API_KEY",
+			name: "SEC-03 eval batch presets with overridden -api-key redacts KRONK_API_KEY",
 			extraArgs: []string{
 				"-provider", "kronk",
 				"-api-key", overrideKey,
@@ -3083,18 +3083,18 @@ func TestCLIEvalKronkAPIKeyRedaction(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			exitCode := run(args, &stdout, &stderr)
 			if exitCode == 0 {
-				t.Fatalf("esperava exitCode != 0 para erro de transporte upstream, obteve 0; stdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
+				t.Fatalf("expected non-zero exitCode for upstream transport error, got 0; stdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
 			}
 
 			combined := stdout.String() + stderr.String()
 			if strings.Contains(combined, envKronkSecret) {
-				t.Errorf("SEC-03 violação: KRONK_API_KEY vazou na saída do CLI:\n%s", combined)
+				t.Errorf("SEC-03 violation: KRONK_API_KEY leaked in CLI output:\n%s", combined)
 			}
 			if strings.Contains(combined, overrideKey) {
-				t.Errorf("SEC-03 violação: -api-key vazou na saída do CLI:\n%s", combined)
+				t.Errorf("SEC-03 violation: -api-key leaked in CLI output:\n%s", combined)
 			}
 			if !strings.Contains(combined, "[REDACTED]") {
-				t.Errorf("esperava marcador [REDACTED] na saída de erro sanitizada, obteve:\n%s", combined)
+				t.Errorf("expected [REDACTED] marker in sanitized error output, got:\n%s", combined)
 			}
 		})
 	}

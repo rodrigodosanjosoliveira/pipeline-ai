@@ -5,7 +5,7 @@ import (
 )
 
 func FuzzParseMetrics(f *testing.F) {
-	// Sementes iniciais com formatos válidos, vazios e corrompidos
+	// Initial seeds covering valid, empty, and corrupted formats
 	seeds := [][]byte{
 		[]byte(`{}`),
 		[]byte(`{"version":1}`),
@@ -24,7 +24,7 @@ func FuzzParseMetrics(f *testing.F) {
 	}
 
 	f.Fuzz(func(t *testing.T, data []byte) {
-		// ParseMetrics nunca deve entrar em pânico para nenhuma entrada malformada
+		// ParseMetrics must never panic on any malformed input
 		_, _ = ParseMetrics(data)
 	})
 }

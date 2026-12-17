@@ -1,12 +1,13 @@
-# Índice de Deliveries
+# Deliveries Index
 
-Toda delivery precisa estar registrada aqui. O `pipeline-validate` procura o
-`delivery_id` neste arquivo e reprova o relatório se não encontrar.
+Every delivery must be registered here. `pipeline-validate` looks up the
+`delivery_id` in this file and fails the report if it is not found.
 
-Ordem: mais recente primeiro.
+Order: most recent first.
 
-| ID | Task | Título | Tipo | Data | Status |
+| ID | Task | Title | Type | Date | Status |
 |---|---|---|---|---|---|
+| DEL-067 | TASK-067 | Full Repository Migration to Canonical English (CLI, Contracts, Skills, Templates, Docs & Interactive Guide) | chore | 2026-12-16 | completed |
 | DEL-066 | TASK-066 | Correção do doctor (core.hooksPath), Hardening SEC-03 (KRONK_API_KEY), Workflows Node 24 e Higiene de Deliveries | fix | 2026-12-16 | concluida |
 | DEL-065 | TASK-065 | Release v0.15.0 — Kronk Provider, Batch Presets, GoReleaser CI/CD, CLAUDE.md Scaffold & Guia Interativo | chore | 2026-12-16 | concluida |
 | DEL-064 | TASK-064 | Workflow Seguro de Publicação Automática de Releases com GoReleaser (.github/workflows/release.yml) | ci | 2026-12-15 | concluida |
@@ -75,8 +76,8 @@ Ordem: mais recente primeiro.
 | DEL-001 | TASK-001 | CLI unificada pipeline-ai com subcomandos sync e doctor | feat | 2026-10-21 | merged |
 
 <!--
-Formato da linha:
-| DEL-001 | TASK-42 | Valida expiração do token | feat | 2026-09-17 | merged |
+Row format:
+| DEL-001 | TASK-42 | Validate token expiration | feat | 2026-09-17 | merged |
 
-Status: draft, em revisão, merged, revertida
+Status: draft, in review, merged, reverted
 -->

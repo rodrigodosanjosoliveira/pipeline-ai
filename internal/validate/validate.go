@@ -1,4 +1,4 @@
-// Package validate implementa a validação de relatórios de delivery e conformidade do diff.
+// Package validate validates delivery reports and git diff compliance.
 package validate
 
 import (
@@ -20,17 +20,17 @@ const (
 	ExitBadUsage = 2
 )
 
-// Run executa a validação do relatório de delivery.
+// Run executes delivery report validation and writes human-readable output.
 func Run(reportPath, baseRef string, noGit bool, stdout, stderr io.Writer) int {
 	absReport, err := filepath.Abs(reportPath)
 	if err != nil {
-		fmt.Fprintf(stderr, "caminho inválido: %v\n", err)
+		fmt.Fprintf(stderr, "invalid path: %v\n", err)
 		return ExitBadUsage
 	}
 
 	content, err := os.ReadFile(absReport)
 	if err != nil {
-		fmt.Fprintf(stderr, "falha ao ler o relatório: %v\n", err)
+		fmt.Fprintf(stderr, "failed to read report: %v\n", err)
 		return ExitBadUsage
 	}
 
@@ -42,7 +42,7 @@ func Run(reportPath, baseRef string, noGit bool, stdout, stderr io.Writer) int {
 
 	r, err := report.Parse(string(content))
 	if err != nil {
-		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		fmt.Fprintf(stderr, "ERROR: %v\n", err)
 		return ExitFail
 	}
 
@@ -59,7 +59,7 @@ func Run(reportPath, baseRef string, noGit bool, stdout, stderr io.Writer) int {
 	return printResult(stdout, filepath.Base(absReport), findings)
 }
 
-// ValidationResult representa o resultado estruturado da validação para serialização JSON.
+// ValidationResult represents the structured validation result for JSON serialization.
 type ValidationResult struct {
 	Status   string           `json:"status"`
 	OK       bool             `json:"ok"`
@@ -69,17 +69,17 @@ type ValidationResult struct {
 	Findings []report.Finding `json:"findings"`
 }
 
-// RunJSON executa a validação emitindo o resultado estruturado em JSON no stdout.
+// RunJSON executes validation and writes the structured result as JSON to stdout.
 func RunJSON(reportPath, baseRef string, noGit bool, stdout, stderr io.Writer) int {
 	absReport, err := filepath.Abs(reportPath)
 	if err != nil {
-		fmt.Fprintf(stderr, "caminho inválido: %v\n", err)
+		fmt.Fprintf(stderr, "invalid path: %v\n", err)
 		return ExitBadUsage
 	}
 
 	content, err := os.ReadFile(absReport)
 	if err != nil {
-		fmt.Fprintf(stderr, "falha ao ler o relatório: %v\n", err)
+		fmt.Fprintf(stderr, "failed to read report: %v\n", err)
 		return ExitBadUsage
 	}
 
@@ -91,7 +91,7 @@ func RunJSON(reportPath, baseRef string, noGit bool, stdout, stderr io.Writer) i
 
 	r, err := report.Parse(string(content))
 	if err != nil {
-		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		fmt.Fprintf(stderr, "ERROR: %v\n", err)
 		return ExitFail
 	}
 
@@ -105,19 +105,19 @@ func RunJSON(reportPath, baseRef string, noGit bool, stdout, stderr io.Writer) i
 		findings = append(findings, checkSecuritySurface(cfg, r, baseRef)...)
 	}
 
-	var nErros, nAvisos int
+	var nErrors, nWarnings int
 	for _, f := range findings {
 		switch f.Level {
-		case "ERRO":
-			nErros++
-		case "AVISO":
-			nAvisos++
+		case "ERROR", "ERRO":
+			nErrors++
+		case "WARNING", "AVISO":
+			nWarnings++
 		}
 	}
 
 	status := "PASS"
 	ok := true
-	if nErros > 0 {
+	if nErrors > 0 {
 		status = "FAIL"
 		ok = false
 	}
@@ -129,15 +129,15 @@ func RunJSON(reportPath, baseRef string, noGit bool, stdout, stderr io.Writer) i
 		Status:   status,
 		OK:       ok,
 		Report:   filepath.Base(absReport),
-		Errors:   nErros,
-		Warnings: nAvisos,
+		Errors:   nErrors,
+		Warnings: nWarnings,
 		Findings: findings,
 	}
 
 	enc := json.NewEncoder(stdout)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(res); err != nil {
-		fmt.Fprintf(stderr, "erro ao serializar JSON: %v\n", err)
+		fmt.Fprintf(stderr, "failed to encode JSON: %v\n", err)
 		return ExitBadUsage
 	}
 
@@ -160,14 +160,14 @@ func checkIndex(cfg *config.Config, r *report.Report) []report.Finding {
 	data, err := os.ReadFile(indexPath)
 	if err != nil {
 		return []report.Finding{{
-			Level:   "ERRO",
-			Message: fmt.Sprintf("índice não encontrado em %s: %v", cfg.IndexFile, err),
+			Level:   "ERROR",
+			Message: fmt.Sprintf("index not found at %s: %v", cfg.IndexFile, err),
 		}}
 	}
 	if !strings.Contains(string(data), id) {
 		return []report.Finding{{
-			Level:   "ERRO",
-			Message: fmt.Sprintf("delivery %s não está registrada em %s", id, cfg.IndexFile),
+			Level:   "ERROR",
+			Message: fmt.Sprintf("delivery %s is not registered in %s", id, cfg.IndexFile),
 		}}
 	}
 	return nil
@@ -177,8 +177,8 @@ func checkSecuritySurface(cfg *config.Config, r *report.Report, baseRef string) 
 	changed, err := changedFiles(cfg.Root(), baseRef)
 	if err != nil {
 		return []report.Finding{{
-			Level:   "ERRO",
-			Message: fmt.Sprintf("não foi possível calcular o diff contra %s (%v); use --no-git se quiser ignorar a checagem", baseRef, err),
+			Level:   "ERROR",
+			Message: fmt.Sprintf("could not compute diff against %s (%v); use --no-git to skip git checks", baseRef, err),
 		}}
 	}
 
@@ -196,9 +196,9 @@ func checkSecuritySurface(cfg *config.Config, r *report.Report, baseRef string) 
 	}
 
 	return []report.Finding{{
-		Level: "ERRO",
+		Level: "ERROR",
 		Message: fmt.Sprintf(
-			"o diff toca superfície de segurança (%s) mas require_security está desligado; ligue a flag e preencha a seção Security",
+			"diff touches security surface (%s) but require_security is disabled; enable the flag and fill in the Security section",
 			strings.Join(touched, ", "),
 		),
 	}}
@@ -234,30 +234,31 @@ func changedFiles(root, baseRef string) ([]string, error) {
 }
 
 func printResult(stdout io.Writer, name string, findings []report.Finding) int {
-	var erros, avisos int
+	var errors, warnings int
 	for _, f := range findings {
-		if f.Level == "ERRO" {
-			erros++
-		} else {
-			avisos++
+		switch f.Level {
+		case "ERROR", "ERRO":
+			errors++
+		default:
+			warnings++
 		}
 	}
 
 	fmt.Fprintf(stdout, "pipeline-validate: %s\n", name)
 	if len(findings) == 0 {
-		fmt.Fprintln(stdout, "APROVADO: nenhum problema encontrado.")
+		fmt.Fprintln(stdout, "PASSED: no issues found.")
 		return ExitOK
 	}
 
 	for _, f := range findings {
 		fmt.Fprintf(stdout, "  %s\n", f)
 	}
-	fmt.Fprintf(stdout, "\n%d erro(s), %d aviso(s)\n", erros, avisos)
+	fmt.Fprintf(stdout, "\n%d error(s), %d warning(s)\n", errors, warnings)
 
-	if erros > 0 {
-		fmt.Fprintln(stdout, "REPROVADO")
+	if errors > 0 {
+		fmt.Fprintln(stdout, "FAILED")
 		return ExitFail
 	}
-	fmt.Fprintln(stdout, "APROVADO com avisos")
+	fmt.Fprintln(stdout, "PASSED with warnings")
 	return ExitOK
 }

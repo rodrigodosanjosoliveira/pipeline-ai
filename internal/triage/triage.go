@@ -9,20 +9,20 @@ import (
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/config"
 )
 
-// Input representa os dados de entrada de uma demanda para triagem determinística.
+// Input represents the input data of a request for deterministic triage.
 type Input struct {
 	Text   string   `json:"text"`
 	Paths  []string `json:"paths,omitempty"`
 	Labels []string `json:"labels,omitempty"`
 }
 
-// ClarityResult representa o resultado do gate determinístico de clareza.
+// ClarityResult represents the result of the deterministic clarity gate.
 type ClarityResult struct {
 	Clear    bool     `json:"clear"`
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// Result representa a classificação determinística completa da demanda.
+// Result represents the full deterministic classification of a request.
 type Result struct {
 	Type             string        `json:"type"`
 	RequireSecurity  bool          `json:"require_security"`
@@ -35,30 +35,44 @@ type Result struct {
 }
 
 var securityKeywords = []string{
+	// English keywords
 	"auth",
-	"autentic",
 	"token",
 	"jwt",
 	"secret",
-	"cripto",
 	"crypto",
+	"encrypt",
 	"tls",
 	"oauth",
 	"rbac",
 	"permiss",
 	"security",
-	"seguran",
+	"password",
+	"credential",
 	".github/workflows",
+	// Portuguese fallback aliases
+	"autentic",
+	"cripto",
+	"seguran",
 }
 
 var vagueTerms = []string{
+	// English terms
+	"improve",
+	"optimize",
+	"fix stuff",
+	"fix things",
+	"adjust stuff",
+	"tweak stuff",
+	"make better",
+	// Portuguese fallback aliases
 	"melhorar",
 	"arrumar",
 	"otimizar",
 	"ajustar coisa",
 }
 
-// Classify executa a classificação híbrida determinística (zero-token) de uma demanda.
+// Classify runs the hybrid deterministic (zero-token) classification of a request.
 func Classify(in Input, cfg *config.Config) Result {
 	text := strings.TrimSpace(in.Text)
 	lowerText := strings.ToLower(text)
@@ -72,29 +86,29 @@ func Classify(in Input, cfg *config.Config) Result {
 		},
 	}
 
-	// 1. Classificação de tipo (labels -> paths docs -> keywords no texto)
+	// 1. Type classification (labels -> docs paths -> text keywords)
 	res.Type = classifyType(lowerText, paths, labels, &res.MatchedRules)
 
-	// 2. Detecção de superfície de segurança
+	// 2. Security surface detection
 	detectSecurity(lowerText, paths, cfg, &res)
 
-	// 3. Sugestão de módulos opcionais
+	// 3. Optional module suggestions
 	detectModules(lowerText, paths, &res)
 
-	// 4. Sugestão de skills da esteira
+	// 4. Pipeline skill suggestions
 	res.SuggestedSkills = buildSuggestedSkills(res.Type, res.RequireSecurity, res.SuggestedModules)
 
-	// 5. Gate de clareza determinístico
+	// 5. Deterministic clarity gate
 	evaluateClarity(text, lowerText, paths, labels, &res)
 
-	// 6. Flag de fallback para LLM
+	// 6. LLM fallback flag
 	res.NeedsLLM = res.Type == "unknown" || !res.ClarityGate.Clear
 
 	return res
 }
 
 func classifyType(lowerText string, paths, labels []string, matched *[]string) string {
-	// 1a. Labels têm prioridade máxima
+	// 1a. Labels have highest priority
 	for _, lbl := range labels {
 		switch lbl {
 		case "hotfix":
@@ -118,41 +132,71 @@ func classifyType(lowerText string, paths, labels []string, matched *[]string) s
 		}
 	}
 
-	// 1b. Todos os paths são documentação (.md ou docs-ai/)
+	// 1b. All paths are documentation (.md, docs-ai/, or docs/)
 	if len(paths) > 0 && allDocsPaths(paths) {
 		*matched = appendUnique(*matched, "paths:docs")
 		return "docs"
 	}
 
-	// 1c. Keywords no texto
+	// 1c. Keywords in text (English first, Portuguese fallback aliases)
 	type rule struct {
 		typ      string
 		keywords []string
 	}
 	rules := []rule{
 		{
-			typ:      "hotfix",
-			keywords: []string{"hotfix", "emergencia", "emergência", "urgente em produção", "urgente em producao", "incidente crítico", "incidente critico"},
+			typ: "hotfix",
+			keywords: []string{
+				// English
+				"hotfix", "emergency", "urgent in production", "critical incident", "production outage",
+				// Portuguese fallback aliases
+				"emergencia", "emergência", "urgente em produção", "urgente em producao", "incidente crítico", "incidente critico",
+			},
 		},
 		{
-			typ:      "fix",
-			keywords: []string{"corrigir", "correção", "correcao", "bug", "fix", "falha", "erro", "crash", "panic", "regressão", "regressao"},
+			typ: "fix",
+			keywords: []string{
+				// English
+				"fix", "bug", "error", "failure", "crash", "panic", "regression", "broken",
+				// Portuguese fallback aliases
+				"corrigir", "correção", "correcao", "falha", "erro", "regressão", "regressao",
+			},
 		},
 		{
-			typ:      "refactor",
-			keywords: []string{"refatorar", "refatoração", "refatoracao", "refactor", "reestruturar", "desacoplar"},
+			typ: "refactor",
+			keywords: []string{
+				// English
+				"refactor", "restructure", "decouple", "clean up", "cleanup", "simplify",
+				// Portuguese fallback aliases
+				"refatorar", "refatoração", "refatoracao", "reestruturar", "desacoplar",
+			},
 		},
 		{
-			typ:      "feat",
-			keywords: []string{"adicionar", "criar", "implementar", "feat", "feature", "novo ", "nova ", "suporte a", "suportar", "expor"},
+			typ: "feat",
+			keywords: []string{
+				// English
+				"feat", "feature", "add ", "create", "implement", "new ", "support for", "support ", "expose",
+				// Portuguese fallback aliases
+				"adicionar", "criar", "implementar", "novo ", "nova ", "suporte a", "suportar", "expor",
+			},
 		},
 		{
-			typ:      "chore",
-			keywords: []string{"chore", "workflow", "github actions", "ci/cd", "dependência", "dependencia", "dependências", "dependencias", "bump", "manutenção", "manutencao"},
+			typ: "chore",
+			keywords: []string{
+				// English
+				"chore", "workflow", "github actions", "ci/cd", "dependency", "dependencies", "bump", "maintenance", "upgrade",
+				// Portuguese fallback aliases
+				"dependência", "dependencia", "dependências", "dependencias", "manutenção", "manutencao",
+			},
 		},
 		{
-			typ:      "docs",
-			keywords: []string{"documentar", "documentação", "documentacao", "readme", "docs"},
+			typ: "docs",
+			keywords: []string{
+				// English
+				"docs", "documentation", "document", "readme",
+				// Portuguese fallback aliases
+				"documentar", "documentação", "documentacao",
+			},
 		},
 	}
 
@@ -190,7 +234,7 @@ func detectSecurity(lowerText string, paths []string, cfg *config.Config, res *R
 				}
 				if strings.HasPrefix(normP, normS) || strings.Contains(normP, normS) {
 					res.RequireSecurity = true
-					res.SecurityReasons = appendUnique(res.SecurityReasons, fmt.Sprintf("path %q toca superfície de segurança %q", p, surf))
+					res.SecurityReasons = appendUnique(res.SecurityReasons, fmt.Sprintf("path %q touches security surface %q", p, surf))
 					res.MatchedRules = appendUnique(res.MatchedRules, "security:path:"+normS)
 				}
 			}
@@ -201,7 +245,7 @@ func detectSecurity(lowerText string, paths []string, cfg *config.Config, res *R
 		normP := normalizePath(p)
 		if strings.Contains(normP, ".github/workflows") {
 			res.RequireSecurity = true
-			res.SecurityReasons = appendUnique(res.SecurityReasons, fmt.Sprintf("path %q altera workflow de CI/CD", p))
+			res.SecurityReasons = appendUnique(res.SecurityReasons, fmt.Sprintf("path %q modifies CI/CD workflow", p))
 			res.MatchedRules = appendUnique(res.MatchedRules, "security:path:.github/workflows")
 		}
 	}
@@ -209,7 +253,7 @@ func detectSecurity(lowerText string, paths []string, cfg *config.Config, res *R
 	for _, kw := range securityKeywords {
 		if strings.Contains(lowerText, kw) {
 			res.RequireSecurity = true
-			res.SecurityReasons = appendUnique(res.SecurityReasons, fmt.Sprintf("texto contém termo de segurança %q", kw))
+			res.SecurityReasons = appendUnique(res.SecurityReasons, fmt.Sprintf("text contains security keyword %q", kw))
 			res.MatchedRules = appendUnique(res.MatchedRules, "security:text:"+kw)
 		}
 	}
@@ -234,7 +278,7 @@ func detectModules(lowerText string, paths []string, res *Result) {
 		res.MatchedRules = appendUnique(res.MatchedRules, "module:supply-chain-review")
 	}
 
-	// migration-reviewer
+	// migration-reviewer (English first, Portuguese fallback aliases)
 	for _, p := range paths {
 		normP := normalizePath(p)
 		if strings.Contains(normP, "migrations/") || strings.Contains(normP, "migration") {
@@ -248,8 +292,8 @@ func detectModules(lowerText string, paths []string, res *Result) {
 		res.MatchedRules = appendUnique(res.MatchedRules, "module:migration-reviewer")
 	}
 
-	// query-performance
-	for _, kw := range []string{"sql", "query", "index", "n+1"} {
+	// query-performance (English first, Portuguese fallback aliases)
+	for _, kw := range []string{"sql", "query", "index", "n+1", "índice", "indice"} {
 		if strings.Contains(lowerText, kw) {
 			res.SuggestedModules = appendUnique(res.SuggestedModules, "query-performance")
 			res.MatchedRules = appendUnique(res.MatchedRules, "module:query-performance")
@@ -289,10 +333,10 @@ func buildSuggestedSkills(typ string, requireSecurity bool, modules []string) []
 func evaluateClarity(text, lowerText string, paths, labels []string, res *Result) {
 	if text == "" && len(paths) == 0 && len(labels) == 0 {
 		res.ClarityGate.Clear = false
-		res.ClarityGate.Warnings = appendUnique(res.ClarityGate.Warnings, "descrição da demanda está vazia e sem paths ou labels")
+		res.ClarityGate.Warnings = appendUnique(res.ClarityGate.Warnings, "request description is empty and no paths or labels were provided")
 	} else if text != "" && len([]rune(text)) < 15 && len(paths) == 0 {
 		res.ClarityGate.Clear = false
-		res.ClarityGate.Warnings = appendUnique(res.ClarityGate.Warnings, "descrição muito curta (< 15 caracteres); informe escopo e objetivo")
+		res.ClarityGate.Warnings = appendUnique(res.ClarityGate.Warnings, "description is too short (< 15 characters); please provide scope and objective")
 	}
 
 	if len(paths) == 0 && text != "" {
@@ -301,7 +345,7 @@ func evaluateClarity(text, lowerText string, paths, labels []string, res *Result
 		for _, term := range vagueTerms {
 			if strings.Contains(lowerText, term) && !hasPathHint && len(words) <= 4 {
 				res.ClarityGate.Clear = false
-				res.ClarityGate.Warnings = appendUnique(res.ClarityGate.Warnings, fmt.Sprintf("termo vago %q sem escopo ou arquivos específicos", term))
+				res.ClarityGate.Warnings = appendUnique(res.ClarityGate.Warnings, fmt.Sprintf("vague term %q without specific scope or target files", term))
 				break
 			}
 		}
@@ -309,7 +353,7 @@ func evaluateClarity(text, lowerText string, paths, labels []string, res *Result
 
 	if res.Type == "unknown" {
 		res.ClarityGate.Clear = false
-		res.ClarityGate.Warnings = appendUnique(res.ClarityGate.Warnings, "tipo da demanda não pôde ser determinado deterministicamente")
+		res.ClarityGate.Warnings = appendUnique(res.ClarityGate.Warnings, "request type could not be determined deterministically")
 	}
 }
 

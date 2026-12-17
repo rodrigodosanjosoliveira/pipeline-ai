@@ -1,54 +1,53 @@
 ---
 name: query-performance
 description: >-
-  Analisa performance de queries, índices e planos de execução, prevenindo varreduras completas e problemas de N+1.
-  Use após code-reviewer ou migration-reviewer quando houver alterações em consultas ou persistência.
+  Analyzes query performance, indexes, and execution plans to prevent full scans and N+1 queries.
+  Use after code-reviewer or migration-reviewer when queries or persistence logic change.
 ---
 
 # Query Performance
 
-## Missão
+## Mission
 
-Garantir que todas as operações de banco de dados (SQL, BSON ou NoSQL) sejam eficientes, executem com uso adequado de índices, não causem varreduras completas de dados (*full table scans* / *collection scans*) e evitem problemas clássicos de latência como consultas N+1.
+Ensure all database operations (SQL, BSON, or NoSQL) are efficient, make proper use of indexes, avoid full data scans (*full table scans* / *collection scans*), and prevent classic latency pitfalls such as N+1 queries.
 
-## Entrada
+## Input
 
-Handoff do `code-reviewer` ou `migration-reviewer`, com as queries e modelos alterados na camada de persistência (`internal/storage/` ou `migrations/`).
+Handoff from `code-reviewer` or `migration-reviewer`, with the modified queries and models in the persistence layer (`internal/storage/` or `migrations/`).
 
-## Procedimento
+## Procedure
 
-1. **Auditoria de Consultas SQL (PostgreSQL):**
-   - **Índices Cobridores:** Confirmar se colunas utilizadas em cláusulas `WHERE`, `JOIN` e `ORDER BY` possuem índices correspondentes.
-   - **Índices Compostos:** Validar a regra de seletividade (colunas de igualdade primeiro, seguidas por faixas e ordenações).
-   - **Prevenção de Invalidação de Índice:** Barrar funções aplicadas diretamente a colunas no `WHERE` (ex: `WHERE LOWER(email) = ...`) sem índice funcional correspondente.
-   - **Projeção Estrita:** Evitar `SELECT *`. Sempre projetar as colunas estritamente necessárias para a struct Go receptora.
+1. **SQL Query Audit (PostgreSQL):**
+   - **Covering Indexes:** Confirm that columns used in `WHERE`, `JOIN`, and `ORDER BY` clauses have matching indexes.
+   - **Composite Indexes:** Validate the selectivity rule (equality columns first, followed by range and sort columns).
+   - **Prevent Index Invalidation:** Reject functions applied directly to columns in `WHERE` (e.g., `WHERE LOWER(email) = ...`) without a matching functional index.
+   - **Strict Projection:** Avoid `SELECT *`. Always project only the columns required by the target Go struct.
 
-2. **Auditoria de Consultas MongoDB:**
-   - Validar a regra **ESR** (*Equality, Sort, Range*) na definição de índices compostos.
-   - Garantir que operações de leitura não resultem em `COLLSCAN` em coleções com crescimento contínuo de registros.
+2. **MongoDB Query Audit:**
+   - Validate the **ESR** (*Equality, Sort, Range*) rule for composite index definitions.
+   - Ensure read operations do not trigger `COLLSCAN` on collections that grow continuously.
 
-3. **Auditoria de Acesso no DynamoDB:**
-   - Garantir que consultas utilizem a API `Query` com `KeyConditionExpression` baseada em `PK`, e **nunca** a operação `Scan` em fluxos transacionais.
+3. **DynamoDB Access Audit:**
+   - Ensure lookups use the `Query` API with a `KeyConditionExpression` based on `PK`, and **never** `Scan` in transactional flows.
 
-4. **Detecção e Eliminação de N+1:**
-   - Verificar loops em código Go (`for _, item := range items`) que executem consultas individuais de banco.
-   - Exigir consultas em lote (`WHERE id IN (...)` ou `batch-get`) ou joins para hidratação de dados relacionados.
+4. **N+1 Detection and Elimination:**
+   - Inspect loops in Go code (`for _, item := range items`) that execute per-item database queries.
+   - Require batch queries (`WHERE id IN (...)` or `batch-get`) or joins to hydrate related data.
 
-## O que NÃO fazer
+## What NOT to Do
 
-- Não criar índices excessivos ou redundantes que degradem a performance de escrita (`INSERT`/`UPDATE`).
-- Não validar apenas o comportamento funcional: focar em custo computacional e latência sob carga.
-- Não reescrever código sem alinhamento com a arquitetura: apontar achados e devolver para `dev-implementation`.
+- Do not create excessive or redundant indexes that degrade write performance (`INSERT`/`UPDATE`).
+- Do not validate functional behavior alone: focus on computational cost and latency under load.
+- Do not rewrite code without architectural alignment: report findings and return them to `dev-implementation`.
 
-## Roteamento
+## Routing
 
-- `security-review` se houver alteração de superfície sensível ou credenciais.
-- `supply-chain-review` se novas dependências de drivers foram adicionadas.
-- Se nenhuma revisão intermediária for necessária, `qa-validation`.
+- `security-review` if a sensitive surface or credentials changed.
+- `supply-chain-review` if new driver dependencies were added.
+- If no intermediate review is needed, `qa-validation`.
 
-## Saída obrigatória
+## Mandatory Output
 
-O bloco do contrato de handoff, com:
-- `ANALISE_PERFORMANCE`: aprovação das queries, uso de índices e ausência de N+1.
-- `INDICES_RECOMENDADOS`: novos índices criados ou verificados para suportar as consultas.
-
+The handoff contract block, including:
+- `PERFORMANCE_ANALYSIS`: approval of queries, index usage, and absence of N+1 issues.
+- `RECOMMENDED_INDEXES`: new or verified indexes supporting the queries.

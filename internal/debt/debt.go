@@ -10,10 +10,10 @@ import (
 	"strings"
 )
 
-// ErrNotImplemented indica que a função ainda está em fase Red do TDD.
-var ErrNotImplemented = errors.New("debt: não implementado")
+// ErrNotImplemented indicates that a function is still in the TDD Red phase.
+var ErrNotImplemented = errors.New("debt: not implemented")
 
-// ShortcutItem representa um atalho deliberado rastreado por limite e gatilho de evolução.
+// ShortcutItem represents a deliberate technical shortcut tracked by its known limit and upgrade trigger.
 type ShortcutItem struct {
 	File           string `json:"file"`
 	Line           int    `json:"line"`
@@ -22,14 +22,14 @@ type ShortcutItem struct {
 	Raw            string `json:"raw"`
 }
 
-// Summary agrega o inventário de atalhos deliberados de um diretório.
+// Summary aggregates the inventory of deliberate shortcuts found in a directory.
 type Summary struct {
 	Total int            `json:"total"`
 	Items []ShortcutItem `json:"items"`
 }
 
-// ParseComment extrai o limite conhecido e o gatilho de evolução de comentários no formato:
-// "// shortcut: <limite> | upgrade: <gatilho>" ou "// shortcut: <limite>, <gatilho>"
+// ParseComment extracts the known limit and upgrade trigger from comments formatted as:
+// "// shortcut: <limit> | upgrade: <trigger>" or "// shortcut: <limit>, <trigger>".
 func ParseComment(line string) (limit string, trigger string, ok bool) {
 	idx := strings.Index(line, "//")
 	if idx == -1 {
@@ -77,8 +77,8 @@ func ParseComment(line string) (limit string, trigger string, ok bool) {
 	return limit, trigger, true
 }
 
-// ScanDir varre recursivamente os arquivos .go (exceto *_test.go e diretórios ocultos/.git/vendor/node_modules)
-// a partir de rootDir e retorna o inventário determinístico de atalhos deliberados ordenado por File e Line.
+// ScanDir recursively walks .go files (excluding *_test.go and hidden/.git/vendor/node_modules directories)
+// starting from rootDir and returns a deterministic inventory of deliberate shortcuts sorted by File and Line.
 func ScanDir(rootDir string) (*Summary, error) {
 	if strings.TrimSpace(rootDir) == "" {
 		rootDir = "."
