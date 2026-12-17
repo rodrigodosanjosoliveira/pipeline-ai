@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="light">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>pipeline-ai // Guia Interativo Step-by-Step</title>
-  <meta name="description" content="Guia interativo step-by-step sobre governança determinística, bounded output, dual-audience CLI, Gemini 4 Hydrogen tiers e telemetria DORA no pipeline-ai." />
+  <title>pipeline-ai // Interactive Step-by-Step Guide</title>
+  <meta name="description" content="Interactive step-by-step guide to deterministic governance, bounded output, dual-audience CLI, Gemini 4 Hydrogen tiers, and DORA telemetry in pipeline-ai." />
   <style>
     :root {
       --bg: #f7f4ee;
@@ -1016,10 +1016,10 @@
   <!-- Top Bar -->
   <header class="topbar">
     <div class="topbar-left">
-      <button class="icon-btn" id="drawerBtn" aria-label="Abrir lista de lições" title="Lições">
+      <button class="icon-btn" id="drawerBtn" aria-label="Open lessons list" title="Lessons">
         <span>☰</span>
       </button>
-      <a href="#/01-governanca/1" class="brand">
+      <a href="#/01-governance/1" class="brand">
         <span class="brand-dot"></span>
         <span>pipeline-ai</span>
         <span class="brand-sep">//</span>
@@ -1028,18 +1028,18 @@
     </div>
 
     <div class="topbar-right">
-      <div class="progress-pill" id="topProgressPill" title="Progresso salvo no navegador">
-        <span id="topProgressText">Progresso (0 / 5)</span>
+      <div class="progress-pill" id="topProgressPill" title="Progress saved in browser">
+        <span id="topProgressText">Progress (0 / 5)</span>
         <span class="progress-bar-mini"><span id="topProgressBar" style="width:0%"></span></span>
       </div>
-      <button class="icon-btn" id="searchBtn" aria-label="Buscar lições e conceitos">
-        <span>Buscar</span>
+      <button class="icon-btn" id="searchBtn" aria-label="Search lessons and concepts">
+        <span>Search</span>
         <span class="kbd">⌘K</span>
       </button>
-      <button class="icon-btn" id="themeBtn" aria-label="Alternar tema claro/escuro" title="Alternar tema">
+      <button class="icon-btn" id="themeBtn" aria-label="Toggle light/dark theme" title="Toggle theme">
         <span id="themeIcon">☾</span>
       </button>
-      <a class="icon-btn" href="https://github.com/rodrigodosanjosoliveira/pipeline-ai" target="_blank" rel="noopener noreferrer" title="Repositório no GitHub">
+      <a class="icon-btn" href="https://github.com/rodrigodosanjosoliveira/pipeline-ai" target="_blank" rel="noopener noreferrer" title="GitHub repository">
         <span>GitHub ↗</span>
       </a>
     </div>
@@ -1051,9 +1051,9 @@
     <section class="stage-col">
       <div>
         <div class="breadcrumb">
-          <span class="breadcrumb-tag" id="breadcrumbModule">Módulo 01</span>
+          <span class="breadcrumb-tag" id="breadcrumbModule">Module 01</span>
           <span>/</span>
-          <span id="breadcrumbLesson">Lição 1 de 5</span>
+          <span id="breadcrumbLesson">Lesson 1 of 5</span>
         </div>
         <h1 class="lesson-title" id="lessonTitle"></h1>
         <p class="lesson-subtitle" id="lessonSubtitle"></p>
@@ -1067,14 +1067,14 @@
         <div class="canvas-toolbar">
           <div class="canvas-status">
             <span class="live-dot"></span>
-            <span id="canvasCaption">Fluxo arquitetural ao vivo</span>
+            <span id="canvasCaption">Live architectural flow</span>
           </div>
           <div class="canvas-controls">
-            <button class="icon-btn" id="playPauseBtn" title="Pausar/Retomar animação (Space)">
-              <span id="playPauseLabel">⏸ Pausar</span>
+            <button class="icon-btn" id="playPauseBtn" title="Pause/Resume animation (Space)">
+              <span id="playPauseLabel">⏸ Pause</span>
               <span class="kbd">Space</span>
             </button>
-            <button class="icon-btn" id="replayBtn" title="Reiniciar animação (R)">
+            <button class="icon-btn" id="replayBtn" title="Restart animation (R)">
               <span>↻ Replay</span>
               <span class="kbd">R</span>
             </button>
@@ -1084,7 +1084,7 @@
       </div>
 
       <!-- Horizontal Stepper -->
-      <nav class="stepper" id="stepper" aria-label="Etapas da lição"></nav>
+      <nav class="stepper" id="stepper" aria-label="Lesson steps"></nav>
     </section>
 
     <!-- Right Column: Narrative Panel -->
@@ -1108,25 +1108,25 @@
       </div>
 
       <div class="checklist-box">
-        <div class="checklist-title">VOCÊ VAI APRENDER</div>
+        <div class="checklist-title">WHAT YOU WILL LEARN</div>
         <ul class="checklist" id="checklist"></ul>
       </div>
 
       <div class="articles-box" id="articlesBox">
-        <div class="articles-title">APROFUNDE-SE NO TEMA</div>
+        <div class="articles-title">FURTHER READING</div>
         <div class="articles-list" id="articlesList"></div>
       </div>
 
       <div class="nav-footer">
-        <button class="nav-btn" id="prevBtn">← Anterior</button>
-        <button class="nav-btn primary" id="nextBtn">Próximo →</button>
+        <button class="nav-btn" id="prevBtn">← Previous</button>
+        <button class="nav-btn primary" id="nextBtn">Next →</button>
       </div>
 
       <div class="shortcuts-hint">
-        <span><span class="kbd">←</span> <span class="kbd">→</span> navegar</span>
-        <span><span class="kbd">Space</span> pausar</span>
+        <span><span class="kbd">←</span> <span class="kbd">→</span> navigate</span>
+        <span><span class="kbd">Space</span> pause</span>
         <span><span class="kbd">R</span> replay</span>
-        <span><span class="kbd">⌘K</span> buscar</span>
+        <span><span class="kbd">⌘K</span> search</span>
       </div>
     </aside>
   </main>
@@ -1135,15 +1135,15 @@
   <div class="overlay" id="overlay"></div>
 
   <!-- Drawer -->
-  <aside class="drawer" id="drawer" aria-label="Menu de lições">
+  <aside class="drawer" id="drawer" aria-label="Lessons menu">
     <div class="drawer-header">
-      <strong>Lições do pipeline-ai</strong>
-      <button class="icon-btn" id="closeDrawerBtn" aria-label="Fechar menu">✕</button>
+      <strong>pipeline-ai Lessons</strong>
+      <button class="icon-btn" id="closeDrawerBtn" aria-label="Close menu">✕</button>
     </div>
     <div class="drawer-progress">
       <div class="drawer-progress-top">
-        <span>Progresso</span>
-        <strong id="drawerProgressText">0 / 5 concluídas</strong>
+        <span>Progress</span>
+        <strong id="drawerProgressText">0 / 5 completed</strong>
       </div>
       <div class="drawer-progress-bar">
         <span id="drawerProgressBar" style="width:0%"></span>
@@ -1153,10 +1153,10 @@
   </aside>
 
   <!-- Search Modal -->
-  <div class="search-modal" id="searchModal" role="dialog" aria-modal="true" aria-label="Buscar no guia">
+  <div class="search-modal" id="searchModal" role="dialog" aria-modal="true" aria-label="Search guide">
     <div class="search-input-wrap">
       <span>⌕</span>
-      <input type="text" class="search-input" id="searchInput" placeholder="Buscar lições, steps, flags, conceitos (ex: PreToolUse, BoundOutput, Hydrogen)..." autocomplete="off" />
+      <input type="text" class="search-input" id="searchInput" placeholder="Search lessons, steps, flags, concepts (e.g., PreToolUse, BoundOutput, Hydrogen)..." autocomplete="off" />
       <span class="kbd">Esc</span>
     </div>
     <div class="search-results" id="searchResults"></div>
@@ -1170,514 +1170,506 @@
       const REPO_BLOB = "https://github.com/rodrigodosanjosoliveira/pipeline-ai/blob/main";
 
       const LESSON_ARTICLES = {
-        "01-governanca": [
+        "01-governance": [
           {
-            title: "Governança Determinística em Go",
-            url: `${REPO_BLOB}/docs-ai/artigos/artigo-governanca-ia-go.md`,
-            enUrl: `${REPO_BLOB}/docs-ai/artigos/article-ai-governance-go-devto.md`
+            title: "Deterministic AI Governance in Go",
+            url: `${REPO_BLOB}/docs-ai/articles/article-ai-governance-go-devto.md`
           },
           {
-            title: "Orquestração Autônoma Contínua e Pipeline Runner",
-            url: `${REPO_BLOB}/docs-ai/artigos/artigo-orquestracao-autonoma-runner.md`,
-            enUrl: `${REPO_BLOB}/docs-ai/artigos/article-autonomous-orchestration-runner-devto.md`
+            title: "Continuous Autonomous Orchestration & Pipeline Runner",
+            url: `${REPO_BLOB}/docs-ai/articles/article-autonomous-orchestration-runner-devto.md`
           }
         ],
         "02-bounded-output": [
           {
-            title: "Orquestração Autônoma Contínua e Pipeline Runner",
-            url: `${REPO_BLOB}/docs-ai/artigos/artigo-orquestracao-autonoma-runner.md`,
-            enUrl: `${REPO_BLOB}/docs-ai/artigos/article-autonomous-orchestration-runner-devto.md`
+            title: "Continuous Autonomous Orchestration & Pipeline Runner",
+            url: `${REPO_BLOB}/docs-ai/articles/article-autonomous-orchestration-runner-devto.md`
           },
           {
-            title: "Decisão Arquitetural D-39 (Bounded Output & Smart Filtering)",
-            url: `${REPO_BLOB}/docs-ai/DECISOES.md`
+            title: "Architectural Decision D-39 (Bounded Output & Smart Filtering)",
+            url: `${REPO_BLOB}/docs-ai/DECISIONS.md`
           }
         ],
         "03-dual-audience": [
           {
-            title: "Gemini 4 Hydrogen & Dual-Audience CLI em Go Puro",
-            url: `${REPO_BLOB}/docs-ai/artigos/artigo-gemini-4-hydrogen-pipeline-ai.md`,
-            enUrl: `${REPO_BLOB}/docs-ai/artigos/article-gemini-4-hydrogen-pipeline-ai-devto.md`
+            title: "Gemini 4 Hydrogen & Dual-Audience CLI in Pure Go",
+            url: `${REPO_BLOB}/docs-ai/articles/article-gemini-4-hydrogen-pipeline-ai-devto.md`
           },
           {
-            title: "Decisões D-40, D-42, D-43 e D-47 (Agent Mode, Schema, Helpful Errors & Dry-Run)",
-            url: `${REPO_BLOB}/docs-ai/DECISOES.md`
+            title: "Decisions D-40, D-42, D-43 & D-47 (Agent Mode, Schema, Helpful Errors & Dry-Run)",
+            url: `${REPO_BLOB}/docs-ai/DECISIONS.md`
           }
         ],
         "04-gemini-hydrogen": [
           {
-            title: "Gemini 4 Hydrogen na Prática (Thinking Tiers & Sensor Semântico)",
-            url: `${REPO_BLOB}/docs-ai/artigos/artigo-gemini-4-hydrogen-pipeline-ai.md`,
-            enUrl: `${REPO_BLOB}/docs-ai/artigos/article-gemini-4-hydrogen-pipeline-ai-devto.md`
+            title: "Gemini 4 Hydrogen in Practice (Thinking Tiers & Semantic Sensor)",
+            url: `${REPO_BLOB}/docs-ai/articles/article-gemini-4-hydrogen-pipeline-ai-devto.md`
           },
           {
-            title: "System 1 vs. System 2: Sensoriamento Semântico Calibrado",
-            url: `${REPO_BLOB}/docs-ai/artigos/artigo-sensoriamento-semantico-jev.md`,
-            enUrl: `${REPO_BLOB}/docs-ai/artigos/article-semantic-sensing-jev-go-devto.md`
+            title: "System 1 vs. System 2: Calibrated Semantic Sensing",
+            url: `${REPO_BLOB}/docs-ai/articles/article-semantic-sensing-jev-go-devto.md`
           }
         ],
         "05-supply-chain-dora": [
           {
-            title: "Governança Anti-Overengineering: Decision Ladder & Debt Ledger",
-            url: `${REPO_BLOB}/docs-ai/artigos/artigo-governanca-anti-overengineering-yagni.md`,
-            enUrl: `${REPO_BLOB}/docs-ai/artigos/article-anti-overengineering-yagni-go-devto.md`
+            title: "Anti-Overengineering Governance: Decision Ladder & Debt Ledger",
+            url: `${REPO_BLOB}/docs-ai/articles/article-anti-overengineering-yagni-go-devto.md`
           },
           {
-            title: "Métricas DORA e Telemetria Passiva para Agentes de IA",
-            url: `${REPO_BLOB}/docs-ai/artigos/artigo-dora-metrics-telemetria-ia.md`,
-            enUrl: `${REPO_BLOB}/docs-ai/artigos/article-dora-metrics-ai-agents-devto.md`
+            title: "DORA Metrics and Passive Telemetry for AI Agents",
+            url: `${REPO_BLOB}/docs-ai/articles/article-dora-metrics-ai-agents-devto.md`
           }
         ]
       };
 
       const LESSONS = [
         {
-          id: "01-governanca",
-          module: "Módulo 01 · Governança",
-          title: "Caos da Edição Direta vs Governança Determinística",
-          subtitle: "Como PreToolUse, active-delivery.json e a esteira de skills eliminam alterações sem escopo.",
+          id: "01-governance",
+          module: "Module 01 · Governance",
+          title: "Direct-Edit Chaos vs Deterministic Governance",
+          subtitle: "How PreToolUse, active-delivery.json, and the skill pipeline eliminate out-of-scope edits.",
           checklist: [
-            "Por que editar código direto na sessão principal quebra invariantes",
-            "Triagem zero-token com pipeline-ai triage classify + Clarity Gate (DEL-053)",
-            "Hook PreToolUse, active-delivery.json com TTL, scaffold CLAUDE.md (DEL-063) e worktree (DEL-055)",
-            "Fluxo completo com pr-resolver (DEL-054), pipeline-ai queue (DEL-056) e pipeline-validate"
+            "Why editing code directly in the main session breaks invariants",
+            "Zero-token triage with pipeline-ai triage classify + Clarity Gate (DEL-053)",
+            "PreToolUse hook, active-delivery.json with TTL, CLAUDE.md scaffold (DEL-063), and worktree (DEL-055)",
+            "End-to-end flow with pr-resolver (DEL-054), pipeline-ai queue (DEL-056), and pipeline-validate"
           ],
           steps: [
             {
-              short: "Problema",
+              short: "Problem",
               badge: "PROBLEM",
-              heading: "Edição direta na sessão principal gera drift silencioso",
-              body: "Sem um gate determinístico, um agente de IA pode editar <code>internal/</code> ou <code>cmd/</code> diretamente após um prompt vago — pulando testes, ignorando invariantes e deixando o diff sem rastreabilidade.",
-              keyIdea: "Com IA, o gargalo não é gerar código: é verificar e governar o que entra no repositório.",
+              heading: "Direct edits in the main session cause silent drift",
+              body: "Without a deterministic gate, an AI agent can edit <code>internal/</code> or <code>cmd/</code> directly after a vague prompt — skipping tests, violating invariants, and leaving the diff untraceable.",
+              keyIdea: "With AI, the bottleneck is not generating code: it is verifying and governing what enters the repository.",
               diff: [
-                { t: "del", text: "Sessão principal edita internal/sensor/sensor.go direto" },
-                { t: "del", text: "Sem delivery ativa, sem testes prévios, sem revisão" },
-                { t: "mod", text: "Risco alto de scope creep e regressão silenciosa" }
+                { t: "del", text: "Main session edits internal/sensor/sensor.go directly" },
+                { t: "del", text: "No active delivery, no prior tests, no review" },
+                { t: "mod", text: "High risk of scope creep and silent regressions" }
               ],
               metrics: [
-                { label: "Edições Bloqueadas", value: "0%", delta: "sem hook PreToolUse", tone: "coral" },
-                { label: "Rastreabilidade", value: "Nenhuma", delta: "sem DEL-ID ativo", tone: "coral" },
-                { label: "Custo de Revisão", value: "Alto", delta: "diff fora de escopo", tone: "amber" }
+                { label: "Blocked Edits", value: "0%", delta: "no PreToolUse hook", tone: "coral" },
+                { label: "Traceability", value: "None", delta: "no active DEL-ID", tone: "coral" },
+                { label: "Review Cost", value: "High", delta: "out-of-scope diff", tone: "amber" }
               ],
-              caption: "Fluxo sem governança: escrita direta em caminhos protegidos",
+              caption: "Ungoverned flow: direct writes to protected paths",
               diagram: "gov-1"
             },
             {
               short: "PreToolUse",
               badge: "SETUP",
-              heading: "Hook PreToolUse intercepta toda escrita antes do disco",
-              body: "O hook <code>pipeline-ai hook</code> lê <code>.pipeline-ai.json</code> e intercepta chamadas de escrita em <code>internal/</code> e <code>cmd/</code>. O scaffold (<code>pipeline-ai init</code>) provisiona <code>AGENTS.md</code>, <code>GEMINI.md</code> e <code>CLAUDE.md</code> (<code>DEL-063</code>) com as mesmas regras; se o chamador não for um agente autorizado em <code>editor_agents</code> ou não houver <code>active-delivery.json</code> válida, a operação é bloqueada com exit code não-zero.",
-              keyIdea: "Governança que depende só de prompt falha; governança em hook PreToolUse é determinística (fail-closed).",
+              heading: "PreToolUse hook intercepts every write before it hits disk",
+              body: "The <code>pipeline-ai hook</code> reads <code>.pipeline-ai.json</code> and intercepts write calls to <code>internal/</code> and <code>cmd/</code>. The scaffold (<code>pipeline-ai init</code>) provisions <code>AGENTS.md</code>, <code>GEMINI.md</code>, and <code>CLAUDE.md</code> (<code>DEL-063</code>) with the same rules; if the caller is not an authorized agent in <code>editor_agents</code> or there is no valid <code>active-delivery.json</code>, the operation is blocked with a non-zero exit code.",
+              keyIdea: "Governance that relies only on prompts fails; PreToolUse hook governance is deterministic (fail-closed).",
               diff: [
                 { t: "add", text: ".agents/hooks.json -> PreToolUse: pipeline-ai hook" },
-                { t: "add", text: "Scaffold multi-agente: AGENTS.md, GEMINI.md e CLAUDE.md (DEL-063)" },
-                { t: "add", text: "Bloqueio automático fora de editor_agents (.pipeline-ai.json)" }
+                { t: "add", text: "Multi-agent scaffold: AGENTS.md, GEMINI.md, and CLAUDE.md (DEL-063)" },
+                { t: "add", text: "Automatic block outside editor_agents (.pipeline-ai.json)" }
               ],
               metrics: [
-                { label: "Modo do Hook", value: "Fail-Closed", delta: "bloqueia por padrão", tone: "sage" },
-                { label: "Caminhos Protegidos", value: "internal/ cmd/", delta: "via .pipeline-ai.json", tone: "blue" },
-                { label: "Latência do Gate", value: "< 8 ms", delta: "binário Go nativo", tone: "lavender" }
+                { label: "Hook Mode", value: "Fail-Closed", delta: "blocks by default", tone: "sage" },
+                { label: "Protected Paths", value: "internal/ cmd/", delta: "via .pipeline-ai.json", tone: "blue" },
+                { label: "Gate Latency", value: "< 8 ms", delta: "native Go binary", tone: "lavender" }
               ],
-              caption: "PreToolUse intercepta e bloqueia escrita não autorizada",
+              caption: "PreToolUse intercepts and blocks unauthorized writes",
               diagram: "gov-2"
             },
             {
               short: "Delivery TTL",
               badge: "TECHNIQUE",
-              heading: "Triagem determinística, active-delivery.json e isolamento via worktree",
-              body: "Ao iniciar uma demanda, <code>pm-triage</code> usa <code>pipeline-ai triage classify -text \"...\" -json</code> (classificador híbrido determinístico zero-token + Clarity Gate, <code>DEL-053</code>) e abre a delivery com <code>pipeline-ai delivery open -worktree</code> (<code>DEL-055</code>), registrando <code>DEL-ID</code>, escopo e <code>TTL</code> em <code>.pipeline-ai/active-delivery.json</code> com encerramento limpo via <code>close -remove-worktree</code>.",
-              keyIdea: "Toda linha alterada nasce triada sem gastar tokens e isolada em uma delivery ativa com prazo de validade.",
+              heading: "Deterministic triage, active-delivery.json, and worktree isolation",
+              body: "When starting a request, <code>pm-triage</code> runs <code>pipeline-ai triage classify -text \"...\" -json</code> (zero-token deterministic hybrid classifier + Clarity Gate, <code>DEL-053</code>) and opens the delivery via <code>pipeline-ai delivery open -worktree</code> (<code>DEL-055</code>), recording <code>DEL-ID</code>, scope, and <code>TTL</code> in <code>.pipeline-ai/active-delivery.json</code> with clean teardown via <code>close -remove-worktree</code>.",
+              keyIdea: "Every changed line starts triaged with zero tokens and isolated in an active delivery with an expiration TTL.",
               diff: [
                 { t: "add", text: "pipeline-ai triage classify -text \"...\" -json (zero-token + Clarity Gate)" },
                 { t: "add", text: "pipeline-ai delivery open DEL-055 -worktree --ttl 4h" },
-                { t: "mod", text: "pipeline-ai delivery close -remove-worktree (limpeza determinística)" }
+                { t: "mod", text: "pipeline-ai delivery close -remove-worktree (deterministic cleanup)" }
               ],
               metrics: [
-                { label: "Delivery Ativa", value: "DEL-046", delta: "TTL 4h ativo", tone: "sage" },
-                { label: "Agentes Editores", value: "test + dev", delta: "escopo estrito", tone: "blue" },
-                { label: "Drift Permitido", value: "0", delta: "caminhos imutáveis", tone: "sage" }
+                { label: "Active Delivery", value: "DEL-046", delta: "4h TTL active", tone: "sage" },
+                { label: "Editor Agents", value: "test + dev", delta: "strict scope", tone: "blue" },
+                { label: "Allowed Drift", value: "0", delta: "immutable paths", tone: "sage" }
               ],
-              caption: "Autorização híbrida: active-delivery.json + editor_agents",
+              caption: "Hybrid authorization: active-delivery.json + editor_agents",
               diagram: "gov-3"
             },
             {
-              short: "Esteira",
+              short: "Pipeline",
               badge: "RECAP",
-              heading: "Fluxo ponta a ponta com PR Resolver e orquestração em lote",
-              body: "A entrega percorre <code>pm-triage → test-writer → dev-implementation → code-reviewer → qa-validation → docs-update → git-delivery</code>. Após abrir o PR, <code>pipeline-ai pr comments -json</code> + skill <code>pr-resolver</code> (<code>DEL-054</code>) tratam feedbacks de revisão, enquanto <code>pipeline-ai queue &lt;add|next|done|fail|list&gt;</code> (<code>DEL-056</code>) orquestra filas de deliveries em lote com circuit breaker.",
-              keyIdea: "Cada papel tem responsabilidade única, revisão de PR estruturada e fila determinística em JSON.",
+              heading: "End-to-end flow with PR Resolver and batch orchestration",
+              body: "Each delivery flows through <code>pm-triage → test-writer → dev-implementation → code-reviewer → qa-validation → docs-update → git-delivery</code>. After opening the PR, <code>pipeline-ai pr comments -json</code> + the <code>pr-resolver</code> skill (<code>DEL-054</code>) process review feedback, while <code>pipeline-ai queue &lt;add|next|done|fail|list&gt;</code> (<code>DEL-056</code>) orchestrates batch delivery queues with a circuit breaker.",
+              keyIdea: "Each role has a single responsibility, structured PR review handling, and a deterministic JSON queue.",
               diff: [
-                { t: "add", text: "pipeline-ai pr comments -json + skill pr-resolver (DEL-054)" },
+                { t: "add", text: "pipeline-ai pr comments -json + pr-resolver skill (DEL-054)" },
                 { t: "add", text: "pipeline-ai queue &lt;add|next|done|fail|list&gt; (DEL-056)" },
-                { t: "add", text: "pipeline-validate docs-ai/deliveries/DEL-065/report.md -> APROVADO" }
+                { t: "add", text: "pipeline-validate docs-ai/deliveries/DEL-065/report.md -> PASSED" }
               ],
               metrics: [
-                { label: "Gates Executados", value: "5 / 5", delta: "100% determinísticos", tone: "sage" },
-                { label: "Handoffs", value: "Validados", delta: "contrato formal", tone: "lavender" },
-                { label: "Status Final", value: "APROVADO", delta: "pronto para PR", tone: "sage" }
+                { label: "Gates Executed", value: "5 / 5", delta: "100% deterministic", tone: "sage" },
+                { label: "Handoffs", value: "Validated", delta: "formal contract", tone: "lavender" },
+                { label: "Final Status", value: "PASSED", delta: "ready for PR", tone: "sage" }
               ],
-              caption: "Esteira completa de governança do pipeline-ai",
+              caption: "Complete pipeline-ai governance workflow",
               diagram: "gov-4"
             }
           ]
         },
         {
           id: "02-bounded-output",
-          module: "Módulo 02 · Contexto",
-          title: "Contexto Explodindo (84 KB → 1 KB)",
-          subtitle: "Smart Test Filtering e BoundOutput mantêm a janela do agente limpa sem perder falhas.",
+          module: "Module 02 · Context",
+          title: "Exploding Context (84 KB → 1 KB)",
+          subtitle: "Smart Test Filtering and BoundOutput keep the agent context window clean without losing failures.",
           checklist: [
-            "Como logs verbosos de go test -v poluem a janela de contexto",
-            "Smart Test Filtering removendo === RUN e --- PASS",
-            "Preservação integral de blocos --- FAIL e mensagens de erro",
-            "Metadados explícitos de truncamento (truncated, total_bytes, omitted_bytes)"
+            "How verbose go test -v logs pollute the context window",
+            "Smart Test Filtering stripping === RUN and --- PASS",
+            "Full preservation of --- FAIL blocks and error messages",
+            "Explicit truncation metadata (truncated, total_bytes, omitted_bytes)"
           ],
           steps: [
             {
-              short: "Contexto Cheio",
+              short: "Full Context",
               badge: "PROBLEM",
-              heading: "Logs brutos de teste consomem milhares de tokens inúteis",
-              body: "Rodar <code>go test -v ./...</code> em um repositório real despeja dezenas de kilobytes de linhas <code>=== RUN</code> e <code>--- PASS</code>. O agente gasta contexto precioso lendo o que passou e perde o foco na única falha real.",
-              keyIdea: "Ruído no stdout é um imposto invisível sobre a precisão e o custo do agente.",
+              heading: "Raw test logs burn thousands of useless tokens",
+              body: "Running <code>go test -v ./...</code> in a real repository dumps tens of kilobytes of <code>=== RUN</code> and <code>--- PASS</code> lines. The agent wastes precious context reading passing tests and loses focus on the one actual failure.",
+              keyIdea: "Stdout noise is an invisible tax on agent accuracy and token cost.",
               diff: [
-                { t: "del", text: "stdout bruto: 84.2 KB (~21.000 tokens)" },
-                { t: "del", text: "98% composto por === RUN e --- PASS" },
-                { t: "mod", text: "Falha real soterrada no meio do log" }
+                { t: "del", text: "raw stdout: 84.2 KB (~21,000 tokens)" },
+                { t: "del", text: "98% consists of === RUN and --- PASS" },
+                { t: "mod", text: "Real failure buried deep inside the log" }
               ],
               metrics: [
-                { label: "Payload Bruto", value: "84.2 KB", delta: "~21k tokens", tone: "coral" },
-                { label: "Sinal Útil", value: "1.4%", delta: "98.6% ruído", tone: "coral" },
-                { label: "Risco de Alucinação", value: "Alto", delta: "contexto saturado", tone: "amber" }
+                { label: "Raw Payload", value: "84.2 KB", delta: "~21k tokens", tone: "coral" },
+                { label: "Useful Signal", value: "1.4%", delta: "98.6% noise", tone: "coral" },
+                { label: "Hallucination Risk", value: "High", delta: "saturated context", tone: "amber" }
               ],
-              caption: "Log bruto de go test saturando a janela do agente",
+              caption: "Raw go test log saturating the agent context window",
               diagram: "bound-1"
             },
             {
               short: "Smart Filter",
               badge: "TECHNIQUE",
-              heading: "Smart Test Filtering descarta ruído e preserva falhas",
-              body: "O sensor <code>pipeline-ai sensor</code> aplica filtragem inteligente na saída do <code>go test</code>: remove linhas <code>=== RUN</code>, <code>--- PASS</code> e <code>PASS</code> redundantes, mantendo intactos os blocos <code>--- FAIL</code>, stack traces e o slice <code>failed_tests</code>.",
-              keyIdea: "O agente precisa saber exatamente o que quebrou — não ver 400 linhas dizendo que o resto passou.",
+              heading: "Smart Test Filtering drops noise and preserves failures",
+              body: "The <code>pipeline-ai sensor</code> applies smart filtering to <code>go test</code> output: it strips redundant <code>=== RUN</code>, <code>--- PASS</code>, and <code>PASS</code> lines while keeping <code>--- FAIL</code> blocks, stack traces, and the <code>failed_tests</code> slice intact.",
+              keyIdea: "The agent needs to know exactly what broke — not read 400 lines saying everything else passed.",
               diff: [
                 { t: "del", text: "=== RUN   TestSensorPass / --- PASS: TestSensorPass" },
                 { t: "add", text: "--- FAIL: TestBoundOutputTruncation (0.01s)" },
                 { t: "add", text: "failed_tests: [\"TestBoundOutputTruncation\"]" }
               ],
               metrics: [
-                { label: "Após Filtro", value: "3.1 KB", delta: "-96.3% de ruído", tone: "sage" },
-                { label: "Falhas Preservadas", value: "100%", delta: "zero perda de sinal", tone: "sage" },
-                { label: "failed_tests", value: "Estruturado", delta: "array JSON", tone: "blue" }
+                { label: "After Filtering", value: "3.1 KB", delta: "-96.3% noise", tone: "sage" },
+                { label: "Preserved Failures", value: "100%", delta: "zero signal loss", tone: "sage" },
+                { label: "failed_tests", value: "Structured", delta: "JSON array", tone: "blue" }
               ],
-              caption: "Smart Test Filtering separando ruído de falhas reais",
+              caption: "Smart Test Filtering separating noise from real failures",
               diagram: "bound-2"
             },
             {
               short: "BoundOutput",
               badge: "TECHNIQUE",
-              heading: "BoundOutput impõe teto determinístico com transparência",
-              body: "Mesmo filtrado, um log pode crescer. <code>BoundOutput(raw, maxBytes)</code> aplica um limite rígido (padrão <code>-max-output-bytes</code>) e preenche metadados explícitos: <code>truncated</code>, <code>total_bytes</code> e <code>omitted_bytes</code>.",
-              keyIdea: "Truncamento silencioso engana o agente; truncamento declarado permite pedir -verbose-output quando necessário.",
+              heading: "BoundOutput enforces a deterministic cap with transparency",
+              body: "Even filtered logs can grow large. <code>BoundOutput(raw, maxBytes)</code> enforces a hard ceiling (default <code>-max-output-bytes</code>) and populates explicit metadata: <code>truncated</code>, <code>total_bytes</code>, and <code>omitted_bytes</code>.",
+              keyIdea: "Silent truncation misleads the agent; declared truncation lets it request -verbose-output when needed.",
               diff: [
                 { t: "add", text: "truncated: true" },
                 { t: "add", text: "total_bytes: 84210, omitted_bytes: 83186" },
-                { t: "add", text: "output: \"... [1.0 KB preservado com FAIL] ...\"" }
+                { t: "add", text: "output: \"... [1.0 KB preserved with FAIL] ...\"" }
               ],
               metrics: [
-                { label: "Saída Final", value: "1.0 KB", delta: "84x menor", tone: "sage" },
-                { label: "truncated", value: "true", delta: "sinalizado no JSON", tone: "amber" },
-                { label: "omitted_bytes", value: "83.2 KB", delta: "auditável", tone: "lavender" }
+                { label: "Final Output", value: "1.0 KB", delta: "84x smaller", tone: "sage" },
+                { label: "truncated", value: "true", delta: "flagged in JSON", tone: "amber" },
+                { label: "omitted_bytes", value: "83.2 KB", delta: "auditable", tone: "lavender" }
               ],
-              caption: "BoundOutput entregando payload enxuto e auditável",
+              caption: "BoundOutput delivering a lean, auditable payload",
               diagram: "bound-3"
             },
             {
-              short: "Resultado",
+              short: "Outcome",
               badge: "RECAP",
-              heading: "Mesma interface no Sensor, Runner e MCP",
-              body: "Tanto <code>pipeline-ai sensor</code>, <code>pipeline-ai run</code> quanto as tools MCP <code>pipeline_run_sensors</code> e <code>pipeline_run_pipeline</code> compartilham o mesmo contrato de <em>Bounded Output</em>, garantindo previsibilidade em toda a esteira.",
-              keyIdea: "Contexto economizado no feedback loop vira raciocínio melhor na correção do código.",
+              heading: "Same interface across Sensor, Runner, and MCP",
+              body: "Both <code>pipeline-ai sensor</code>, <code>pipeline-ai run</code>, and the MCP tools <code>pipeline_run_sensors</code> and <code>pipeline_run_pipeline</code> share the same <em>Bounded Output</em> contract, ensuring predictability across the entire pipeline.",
+              keyIdea: "Context saved in the feedback loop translates into sharper reasoning when fixing code.",
               diff: [
                 { t: "add", text: "CLI: -max-output-bytes / -verbose-output" },
                 { t: "add", text: "MCP: max_output_bytes / verbose_output" },
-                { t: "add", text: "Redução média de 98% no consumo de tokens de CI local" }
+                { t: "add", text: "Average 98% reduction in local CI token consumption" }
               ],
               metrics: [
-                { label: "Economia Média", value: "98.8%", delta: "84 KB -> 1 KB", tone: "sage" },
-                { label: "Superfícies", value: "CLI + MCP", delta: "contrato único", tone: "blue" },
-                { label: "Falsos Positivos", value: "0", delta: "failed_tests preservado", tone: "sage" }
+                { label: "Average Savings", value: "98.8%", delta: "84 KB -> 1 KB", tone: "sage" },
+                { label: "Surfaces", value: "CLI + MCP", delta: "single contract", tone: "blue" },
+                { label: "False Positives", value: "0", delta: "failed_tests preserved", tone: "sage" }
               ],
-              caption: "Bounded Output unificado entre CLI, Runner e MCP",
+              caption: "Unified Bounded Output across CLI, Runner, and MCP",
               diagram: "bound-4"
             }
           ]
         },
         {
           id: "03-dual-audience",
-          module: "Módulo 03 · CLI & Ergonomia",
-          title: "Agente Travado vs Dual-Audience CLI",
-          subtitle: "Como isTTY, -agent, --schema e Helpful Errors tornam a CLI nativa para humanos e agentes.",
+          module: "Module 03 · CLI & Ergonomics",
+          title: "Stuck Agent vs Dual-Audience CLI",
+          subtitle: "How isTTY, -agent, --schema, and Helpful Errors make the CLI native to both humans and agents.",
           checklist: [
-            "Por que prompts interativos travam agentes autônomos em stdin",
-            "Detecção automática de TTY e ativação via -agent / PIPELINE_AGENT_MODE=1",
-            "Introspecção declarativa com --schema e preview read-only via -dry-run",
-            "Helpful Errors estruturados com cause, hint e fix_command"
+            "Why interactive prompts freeze autonomous agents on stdin",
+            "Automatic TTY detection and activation via -agent / PIPELINE_AGENT_MODE=1",
+            "Declarative introspection with --schema and read-only preview via -dry-run",
+            "Structured Helpful Errors with cause, hint, and fix_command"
           ],
           steps: [
             {
-              short: "Prompt Travado",
+              short: "Stuck Prompt",
               badge: "PROBLEM",
-              heading: "Prompts interativos congelam agentes em execução autônoma",
-              body: "Uma CLI pensada apenas para humanos pergunta <code>Nome do projeto:</code> esperando entrada no <code>stdin</code>. Quando um agente invoca o comando sem TTY, o processo fica pendurado até estourar timeout.",
-              keyIdea: "Um único prompt bloqueante quebra toda a autonomia de um agente de IA.",
+              heading: "Interactive prompts freeze agents during autonomous runs",
+              body: "A CLI designed only for humans asks <code>Project name:</code> while waiting for <code>stdin</code>. When an agent invokes the command without a TTY, the process hangs until it hits a timeout.",
+              keyIdea: "A single blocking prompt breaks the autonomy of an entire AI agent workflow.",
               diff: [
-                { t: "del", text: "stdin bloqueado aguardando input humano" },
-                { t: "del", text: "Saída colorida com ANSI difícil de parsear" },
-                { t: "mod", text: "Erro genérico: exit status 1 sem instrução de recuperação" }
+                { t: "del", text: "stdin blocked waiting for human input" },
+                { t: "del", text: "ANSI-colored output hard to parse" },
+                { t: "mod", text: "Generic error: exit status 1 with no recovery guidance" }
               ],
               metrics: [
-                { label: "Estado do Agente", value: "Travado", delta: "timeout em stdin", tone: "coral" },
-                { label: "Parseabilidade", value: "Baixa", delta: "texto livre + ANSI", tone: "coral" },
-                { label: "Recuperação", value: "Manual", delta: "sem fix_command", tone: "amber" }
+                { label: "Agent State", value: "Stuck", delta: "stdin timeout", tone: "coral" },
+                { label: "Parseability", value: "Low", delta: "free text + ANSI", tone: "coral" },
+                { label: "Recovery", value: "Manual", delta: "no fix_command", tone: "amber" }
               ],
-              caption: "Agente bloqueado em prompt interativo sem TTY",
+              caption: "Agent blocked on an interactive prompt without a TTY",
               diagram: "dual-1"
             },
             {
               short: "Agent Mode",
               badge: "SETUP",
-              heading: "Detecção de isTTY + flag -agent / PIPELINE_AGENT_MODE=1",
-              body: "O <code>pipeline-ai</code> detecta se há terminal interativo via <code>isTTY</code>. Com <code>-agent</code>, <code>PIPELINE_AGENT_MODE=1</code> ou <code>init -non-interactive</code>, 100% dos subcomandos respondem em JSON estruturado e nunca bloqueiam aguardando <code>stdin</code>.",
-              keyIdea: "Uma boa CLI serve dois públicos sem duplicar código: leitura agradável para humanos, JSON determinístico para agentes.",
+              heading: "isTTY detection + -agent flag / PIPELINE_AGENT_MODE=1",
+              body: "<code>pipeline-ai</code> detects interactive terminals via <code>isTTY</code>. With <code>-agent</code>, <code>PIPELINE_AGENT_MODE=1</code>, or <code>init -non-interactive</code>, 100% of subcommands return structured JSON and never block waiting on <code>stdin</code>.",
+              keyIdea: "A great CLI serves two audiences without duplicating code: clean tables for humans, deterministic JSON for agents.",
               diff: [
-                { t: "add", text: "Humano (TTY): tabela limpa + cores discretas" },
-                { t: "add", text: "Agente (-agent / env): JSON puro + non-interactive" },
+                { t: "add", text: "Human (TTY): clean table + subtle colors" },
+                { t: "add", text: "Agent (-agent / env): pure JSON + non-interactive" },
                 { t: "add", text: "init -name app -type api -non-interactive -json" }
               ],
               metrics: [
-                { label: "Cobertura JSON", value: "100%", delta: "todos subcomandos", tone: "sage" },
-                { label: "Bloqueios stdin", value: "0", delta: "protegido por isTTY", tone: "sage" },
-                { label: "Modo Ativo", value: "Dual", delta: "Humano + Agente", tone: "blue" }
+                { label: "JSON Coverage", value: "100%", delta: "all subcommands", tone: "sage" },
+                { label: "stdin Blocks", value: "0", delta: "guarded by isTTY", tone: "sage" },
+                { label: "Active Mode", value: "Dual", delta: "Human + Agent", tone: "blue" }
               ],
-              caption: "Roteamento Dual-Audience: TTY humano vs JSON para agentes",
+              caption: "Dual-Audience routing: human TTY vs agent JSON",
               diagram: "dual-2"
             },
             {
               short: "--schema",
               badge: "TECHNIQUE",
-              heading: "Introspecção --schema e preview -dry-run sem efeitos colaterais",
-              body: "Antes de executar qualquer comando, o agente pode chamar <code>pipeline-ai &lt;cmd&gt; --schema</code> para descobrir flags e defaults em JSON, e usar <code>-dry-run -json</code> em <code>init</code>, <code>sync</code> e <code>plugin install</code> para pré-visualizar arquivos (<code>create</code>/<code>overwrite</code>) antes de gravar no disco (D-47).",
-              keyIdea: "Agentes não precisam adivinhar flags a partir de --help em texto livre quando existe um contrato --schema.",
+              heading: "--schema introspection and side-effect-free -dry-run preview",
+              body: "Before executing any command, an agent can run <code>pipeline-ai &lt;cmd&gt; --schema</code> to discover flags and defaults in JSON, and use <code>-dry-run -json</code> on <code>init</code>, <code>sync</code>, and <code>plugin install</code> to preview files (<code>create</code>/<code>overwrite</code>) before writing to disk (D-47).",
+              keyIdea: "Agents should not guess flags from free-text --help when a typed --schema contract exists.",
               diff: [
-                { t: "add", text: "pipeline-ai sensor --schema -> JSON declarativo" },
-                { t: "add", text: "Zero efeitos colaterais (read-only discovery)" },
-                { t: "add", text: "Flags, tipos, obrigatoriedade e exemplos" }
+                { t: "add", text: "pipeline-ai sensor --schema -> declarative JSON" },
+                { t: "add", text: "Zero side effects (read-only discovery)" },
+                { t: "add", text: "Flags, types, required status, and examples" }
               ],
               metrics: [
-                { label: "Efeitos Colaterais", value: "0", delta: "introspecção pura", tone: "sage" },
-                { label: "Descoberta", value: "1 chamada", delta: "catálogo completo", tone: "lavender" },
-                { label: "Erros de Flag", value: "-90%", delta: "contrato tipado", tone: "sage" }
+                { label: "Side Effects", value: "0", delta: "pure introspection", tone: "sage" },
+                { label: "Discovery", value: "1 call", delta: "complete catalog", tone: "lavender" },
+                { label: "Flag Errors", value: "-90%", delta: "typed contract", tone: "sage" }
               ],
-              caption: "Agente descobrindo contrato de flags via --schema",
+              caption: "Agent discovering the flag contract via --schema",
               diagram: "dual-3"
             },
             {
               short: "Helpful Errors",
               badge: "INSIGHT",
-              heading: "Helpful Errors guiam a auto-recuperação",
-              body: "Quando algo falha, a CLI emite um erro estruturado contendo <code>cause</code> (o que houve), <code>hint</code> (como corrigir) e <code>fix_command</code> (comando pronto para executar). O agente corrige o ambiente em um único ciclo.",
-              keyIdea: "Um erro bem estruturado transforma uma falha bloqueante em um passo de auto-recuperação.",
+              heading: "Helpful Errors guide self-recovery",
+              body: "When something fails, the CLI emits a structured error containing <code>cause</code> (what happened), <code>hint</code> (how to fix it), and <code>fix_command</code> (a ready-to-run command). The agent repairs the environment in a single cycle.",
+              keyIdea: "A well-structured error turns a blocking failure into a single self-recovery step.",
               diff: [
                 { t: "del", text: "error: missing report" },
-                { t: "add", text: "cause: \"active-delivery.json não encontrado\"" },
-                { t: "add", text: "hint: \"Abra uma delivery antes de validar\"" },
+                { t: "add", text: "cause: \"active-delivery.json not found\"" },
+                { t: "add", text: "hint: \"Open a delivery before validating\"" },
                 { t: "add", text: "fix_command: \"pipeline-ai delivery open DEL-046\"" }
               ],
               metrics: [
-                { label: "Campos do Erro", value: "3", delta: "cause, hint, fix_command", tone: "lavender" },
-                { label: "Auto-Recovery", value: "1 turno", delta: "sem intervenção humana", tone: "sage" },
-                { label: "Saída", value: "JSON/Texto", delta: "Dual-Audience", tone: "blue" }
+                { label: "Error Fields", value: "3", delta: "cause, hint, fix_command", tone: "lavender" },
+                { label: "Auto-Recovery", value: "1 turn", delta: "no human intervention", tone: "sage" },
+                { label: "Output", value: "JSON/Text", delta: "Dual-Audience", tone: "blue" }
               ],
-              caption: "Guided Recovery com cause, hint e fix_command",
+              caption: "Guided Recovery with cause, hint, and fix_command",
               diagram: "dual-4"
             }
           ]
         },
         {
           id: "04-gemini-hydrogen",
-          module: "Módulo 04 · Roteamento & Semântica",
-          title: "Modelo Único vs Gemini 4 (Hydrogen → Neon → Carbon)",
-          subtitle: "Thinking Tier Matrix v2 com routing_profile (hydrogen/neon/carbon), providers nativos (Gemini + Kronk local), batch -presets e gate advisory.",
+          module: "Module 04 · Routing & Semantics",
+          title: "Single Model vs Gemini 4 (Hydrogen → Neon → Carbon)",
+          subtitle: "Thinking Tier Matrix v2 with routing_profile (hydrogen/neon/carbon), native providers (Gemini + local Kronk), batch -presets, and advisory gate.",
           checklist: [
-            "Por que usar um único modelo pesado para toda skill desperdiça latência e custo",
-            "Família Gemini 4 (Hydrogen → Neon → Carbon) via routing_profile em .pipeline-ai.json e pipeline://routing (DEL-057)",
-            "Providers nativos em Go puro net/http: Gemini (generateContent) e 3º provider local Kronk (/v1/decide, DEL-061)",
-            "Avaliação em lote -presets yagni,minimalism (EvalBatchNoul, DEL-062) e -semantic-gate advisory no Runner"
+            "Why using a single heavy model for every skill wastes latency and cost",
+            "Gemini 4 family (Hydrogen → Neon → Carbon) via routing_profile in .pipeline-ai.json and pipeline://routing (DEL-057)",
+            "Native pure-Go net/http providers: Gemini (generateContent) and 3rd local provider Kronk (/v1/decide, DEL-061)",
+            "Batch evaluation -presets yagni,minimalism (EvalBatchNoul, DEL-062) and advisory -semantic-gate in Runner"
           ],
           steps: [
             {
-              short: "Modelo Único",
+              short: "Single Model",
               badge: "PROBLEM",
-              heading: "Um único modelo caro para todas as skills cria gargalo",
-              body: "Usar raciocínio profundo para tarefas mecânicas (como formatar docs ou triagem simples) infla latência e custo; usar um modelo raso para arquitetura ou segurança reduz a qualidade das decisões.",
-              keyIdea: "Nem toda etapa da esteira exige o mesmo orçamento de raciocínio (thinking budget).",
+              heading: "One expensive model for every skill creates a bottleneck",
+              body: "Using deep reasoning for mechanical tasks (like formatting docs or simple triage) inflates latency and cost; using a shallow model for architecture or security degrades decision quality.",
+              keyIdea: "Not every stage in the pipeline needs the same thinking budget.",
               diff: [
-                { t: "del", text: "100% das skills no mesmo modelo estático" },
-                { t: "del", text: "Docs e triage pagando latência de raciocínio profundo" },
-                { t: "mod", text: "Sem visibilidade de custo/uso por tier" }
+                { t: "del", text: "100% of skills on the same static model" },
+                { t: "del", text: "Docs and triage paying deep-reasoning latency" },
+                { t: "mod", text: "No cost/usage visibility per tier" }
               ],
               metrics: [
-                { label: "Latência Média", value: "Alta", delta: "overkill em tarefas simples", tone: "coral" },
-                { label: "Roteamento", value: "Estático", delta: "1 modelo para tudo", tone: "amber" },
-                { label: "Telemetria Tier", value: "Ausente", delta: "sem ByModel", tone: "coral" }
+                { label: "Avg Latency", value: "High", delta: "overkill on simple tasks", tone: "coral" },
+                { label: "Routing", value: "Static", delta: "1 model for everything", tone: "amber" },
+                { label: "Tier Telemetry", value: "Missing", delta: "no ByModel", tone: "coral" }
               ],
-              caption: "Todas as skills competindo no mesmo modelo único",
+              caption: "All skills competing on the same single model",
               diagram: "hydro-1"
             },
             {
               short: "Tier Matrix",
               badge: "SETUP",
-              heading: "routing_profile e pipeline://routing na família Gemini 4",
-              body: "O arquivo <code>.pipeline-ai.json</code> suporta <code>routing_profile</code> (<code>hydrogen</code>, <code>neon</code> ou <code>carbon</code>) para a família <strong>Gemini 4 (Hydrogen → Neon → Carbon)</strong> (<code>DEL-057</code>), combinando tiers (<code>low</code>, <code>medium</code>, <code>high</code>) e overrides em <code>model_routing</code> expostos via recurso MCP <code>pipeline://routing</code>.",
-              keyIdea: "Alinhe o perfil da família Gemini 4 e o tier de raciocínio ao risco real de cada skill da esteira.",
+              heading: "routing_profile and pipeline://routing in the Gemini 4 family",
+              body: "<code>.pipeline-ai.json</code> supports <code>routing_profile</code> (<code>hydrogen</code>, <code>neon</code>, or <code>carbon</code>) for the <strong>Gemini 4 (Hydrogen → Neon → Carbon)</strong> family (<code>DEL-057</code>), combining tiers (<code>low</code>, <code>medium</code>, <code>high</code>) and overrides in <code>model_routing</code> exposed through the MCP resource <code>pipeline://routing</code>.",
+              keyIdea: "Match the Gemini 4 family profile and thinking tier to the real risk of each pipeline skill.",
               diff: [
                 { t: "add", text: "routing_profile: hydrogen | neon | carbon (.pipeline-ai.json)" },
-                { t: "add", text: "tier low/medium/high + mapeamento de pr-resolver" },
-                { t: "add", text: "MCP pipeline://routing expõe routing_profile + tabela resolvida" }
+                { t: "add", text: "low/medium/high tiers + pr-resolver mapping" },
+                { t: "add", text: "MCP pipeline://routing exposes routing_profile + resolved table" }
               ],
               metrics: [
-                { label: "Perfis Gemini 4", value: "3", delta: "hydrogen · neon · carbon", tone: "lavender" },
-                { label: "MCP Resource", value: "pipeline://routing", delta: "perfil + matriz ativa", tone: "blue" },
-                { label: "Eficiência", value: "+60%", delta: "menos tokens em low", tone: "sage" }
+                { label: "Gemini 4 Profiles", value: "3", delta: "hydrogen · neon · carbon", tone: "lavender" },
+                { label: "MCP Resource", value: "pipeline://routing", delta: "active profile + matrix", tone: "blue" },
+                { label: "Efficiency", value: "+60%", delta: "fewer tokens on low", tone: "sage" }
               ],
-              caption: "Thinking Tier Matrix roteando skills para low, medium e high",
+              caption: "Thinking Tier Matrix routing skills to low, medium, and high",
               diagram: "hydro-2"
             },
             {
-              short: "Provider Go",
+              short: "Go Provider",
               badge: "TECHNIQUE",
-              heading: "Providers nativos em Go puro (net/http): Gemini Hydrogen & Kronk local",
-              body: "O sensor semântico (<code>internal/sensor/semantic</code>) opera em 100% Go stdlib (<code>net/http</code>, zero SDK externo): chama <code>generateContent</code> no Gemini (<code>x-goog-api-key</code> + <code>responseSchema</code>) e integra o 3º provider nativo local <code>kronk</code> via <code>/v1/decide</code> (<code>KRONK_ENDPOINT</code>, <code>KRONK_MODEL</code>, <code>KRONK_API_KEY</code> — <code>DEL-061</code>) nos modos <code>noul</code>, <code>choice</code> e <code>score</code>.",
-              keyIdea: "Go stdlib + responseSchema e /v1/decide entregam decisões semânticas tipadas (nuvem ou local) sem inflar go.mod.",
+              heading: "Native pure-Go providers (net/http): Gemini Hydrogen & local Kronk",
+              body: "The semantic sensor (<code>internal/sensor/semantic</code>) runs on 100% Go stdlib (<code>net/http</code>, zero external SDKs): it calls <code>generateContent</code> on Gemini (<code>x-goog-api-key</code> + <code>responseSchema</code>) and integrates the 3rd native local provider <code>kronk</code> via <code>/v1/decide</code> (<code>KRONK_ENDPOINT</code>, <code>KRONK_MODEL</code>, <code>KRONK_API_KEY</code> — <code>DEL-061</code>) in <code>noul</code>, <code>choice</code>, and <code>score</code> modes.",
+              keyIdea: "Go stdlib + responseSchema and /v1/decide deliver typed semantic decisions (cloud or local) without bloating go.mod.",
               diff: [
-                { t: "add", text: "Gemini: x-goog-api-key + generationConfig.responseSchema (JSON estrito)" },
-                { t: "add", text: "Kronk local (/v1/decide): pipeline-ai eval -provider kronk (DEL-061)" },
-                { t: "add", text: "Dependências externas adicionadas: 0 (100% Go net/http)" }
+                { t: "add", text: "Gemini: x-goog-api-key + generationConfig.responseSchema (strict JSON)" },
+                { t: "add", text: "Local Kronk (/v1/decide): pipeline-ai eval -provider kronk (DEL-061)" },
+                { t: "add", text: "External dependencies added: 0 (100% Go net/http)" }
               ],
               metrics: [
-                { label: "Providers Nativos", value: "3", delta: "jev · gemini · kronk", tone: "sage" },
-                { label: "Schema", value: "Estrito", delta: "responseSchema + /v1/decide", tone: "lavender" },
-                { label: "Modos", value: "3", delta: "noul · choice · score", tone: "blue" }
+                { label: "Native Providers", value: "3", delta: "jev · gemini · kronk", tone: "sage" },
+                { label: "Schema", value: "Strict", delta: "responseSchema + /v1/decide", tone: "lavender" },
+                { label: "Modes", value: "3", delta: "noul · choice · score", tone: "blue" }
               ],
-              caption: "Chamada direta generateContent (Gemini) e /v1/decide (Kronk local)",
+              caption: "Direct generateContent (Gemini) and /v1/decide (local Kronk) calls",
               diagram: "hydro-3"
             },
             {
               short: "Semantic Gate",
               badge: "RECAP",
-              heading: "Batch -presets (EvalBatchNoul) e -semantic-gate advisory no Runner",
-              body: "A CLI suporta avaliação em lote com <code>pipeline-ai eval -presets yagni,minimalism</code> via <code>EvalBatchNoul</code> (<code>DEL-062</code>: 1 request consolidado no <code>kronk</code> e fallback sequencial em <code>gemini</code>/<code>jev</code>). No <code>pipeline-ai run -semantic-gate</code>, o Runner executa <code>doctor → sensor → validate</code> primeiro e depois o gate semântico em modo <em>advisory</em>.",
-              keyIdea: "Gates determinísticos bloqueiam; avaliações em lote e gates semânticos aconselham com calibração e rastreabilidade.",
+              heading: "Batch -presets (EvalBatchNoul) and advisory -semantic-gate in Runner",
+              body: "The CLI supports batch evaluation via <code>pipeline-ai eval -presets yagni,minimalism</code> using <code>EvalBatchNoul</code> (<code>DEL-062</code>: 1 consolidated request on <code>kronk</code> and sequential fallback on <code>gemini</code>/<code>jev</code>). With <code>pipeline-ai run -semantic-gate</code>, the Runner executes <code>doctor → sensor → validate</code> first, then runs the semantic gate in <em>advisory</em> mode.",
+              keyIdea: "Deterministic gates block; batch evaluations and semantic gates advise with calibration and traceability.",
               diff: [
                 { t: "add", text: "pipeline-ai eval -provider kronk -presets yagni,minimalism (DEL-062)" },
-                { t: "add", text: "pipeline-ai run -semantic-gate (modo advisory + ByProvider/ByModel)" },
-                { t: "add", text: "Determinismo preservado mesmo offline" }
+                { t: "add", text: "pipeline-ai run -semantic-gate (advisory mode + ByProvider/ByModel)" },
+                { t: "add", text: "Determinism preserved even offline" }
               ],
               metrics: [
-                { label: "Modo do Gate", value: "Advisory", delta: "não bloqueia offline", tone: "amber" },
-                { label: "Telemetria", value: "ByModel", delta: "custo & calibração", tone: "lavender" },
-                { label: "Determinismo", value: "100%", delta: "doctor/sensor/validate", tone: "sage" }
+                { label: "Gate Mode", value: "Advisory", delta: "non-blocking offline", tone: "amber" },
+                { label: "Telemetry", value: "ByModel", delta: "cost & calibration", tone: "lavender" },
+                { label: "Determinism", value: "100%", delta: "doctor/sensor/validate", tone: "sage" }
               ],
-              caption: "Runner combinando gates determinísticos + semantic-gate advisory",
+              caption: "Runner combining deterministic gates + advisory semantic-gate",
               diagram: "hydro-4"
             }
           ]
         },
         {
           id: "05-supply-chain-dora",
-          module: "Módulo 05 · Supply Chain & Observabilidade",
-          title: "Vulnerabilidades & Overengineering Silenciosos",
-          subtitle: "Sensor -vuln (govulncheck), Decision Ladder YAGNI, GoReleaser/Release seguro e telemetria DORA.",
+          module: "Module 05 · Supply Chain & Observability",
+          title: "Silent Vulnerabilities & Overengineering",
+          subtitle: "Native -vuln sensor (govulncheck), YAGNI Decision Ladder, hardened GoReleaser/Release, and DORA telemetry.",
           checklist: [
-            "Sensor nativo -vuln com govulncheck, auto-trigger e BoundOutput",
-            "Decision Ladder YAGNI e Debt Ledger (// shortcut: e pipeline-ai debt)",
-            "Distribuição multiplataforma .goreleaser.yaml (CGO_ENABLED=0, DEL-063) e release.yml seguro (SEC-CI-01..04, DEL-064)",
-            "Telemetria DORA passiva com quebra ByProvider e ByModel"
+            "Native -vuln sensor with govulncheck, auto-trigger, and BoundOutput",
+            "YAGNI Decision Ladder and Debt Ledger (// shortcut: and pipeline-ai debt)",
+            "Cross-platform .goreleaser.yaml (CGO_ENABLED=0, DEL-063) and hardened release.yml (SEC-CI-01..04, DEL-064)",
+            "Passive DORA telemetry with ByProvider and ByModel breakdown"
           ],
           steps: [
             {
-              short: "Riscos Ocultos",
+              short: "Hidden Risks",
               badge: "PROBLEM",
-              heading: "CVEs em dependências e abstrações prematuras passam despercebidos",
-              body: "Mesmo com testes verdes, um projeto pode carregar vulnerabilidades transitivas de supply chain ou acumular camadas desnecessárias criadas por IA (overengineering) sem registro de dívida técnica nem métricas de entrega.",
-              keyIdea: "Testes verdes não garantem código seguro nem arquitetura enxuta.",
+              heading: "Dependency CVEs and premature abstractions slip through unnoticed",
+              body: "Even with green tests, a project can carry transitive supply-chain vulnerabilities or accumulate unnecessary AI-generated layers (overengineering) without a technical debt ledger or delivery metrics.",
+              keyIdea: "Green tests do not guarantee secure code or a lean architecture.",
               diff: [
-                { t: "del", text: "govulncheck isolado só no CI externo" },
-                { t: "del", text: "Abstrações especulativas sem justificativa YAGNI" },
-                { t: "del", text: "Sem visibilidade de Lead Time, CFR, MTTR ou modelos usados" }
+                { t: "del", text: "govulncheck isolated only in external CI" },
+                { t: "del", text: "Speculative abstractions without YAGNI justification" },
+                { t: "del", text: "No visibility into Lead Time, CFR, MTTR, or models used" }
               ],
               metrics: [
-                { label: "Supply Chain Local", value: "Manual", delta: "fora do sensor", tone: "coral" },
-                { label: "Atalhos Rastreados", value: "0", delta: "dívida invisível", tone: "amber" },
-                { label: "Métricas DORA", value: "Cegas", delta: "sem telemetria", tone: "coral" }
+                { label: "Local Supply Chain", value: "Manual", delta: "outside sensor", tone: "coral" },
+                { label: "Tracked Shortcuts", value: "0", delta: "invisible debt", tone: "amber" },
+                { label: "DORA Metrics", value: "Blind", delta: "no telemetry", tone: "coral" }
               ],
-              caption: "Pontos cegos: vulnerabilidades, overengineering e falta de DORA",
+              caption: "Blind spots: vulnerabilities, overengineering, and missing DORA",
               diagram: "dora-1"
             },
             {
               short: "Sensor -vuln",
               badge: "TECHNIQUE",
-              heading: "Sensor 'vuln' (govulncheck) e Release seguro (GoReleaser + SEC-CI-01..04)",
-              body: "Com <code>pipeline-ai sensor -vuln</code> (e auto-trigger no Runner quando <code>go.mod</code>/<code>go.sum</code> mudam, <code>DEL-051</code>), o <code>govulncheck ./...</code> roda com <code>BoundOutput</code> e <code>StatusSkip</code> gracioso. Na entrega de binários, <code>.goreleaser.yaml</code> (<code>CGO_ENABLED=0</code>, <code>linux/darwin/windows</code> × <code>amd64/arm64</code>, <code>checksums.txt</code> — <code>DEL-063</code>) e <code>.github/workflows/release.yml</code> (<code>DEL-064</code>) impõem gates pré-release e controles <code>SEC-CI-01..04</code>.",
-              keyIdea: "Segurança de supply chain vai do sensor local à publicação multiplataforma endurecida por gates pré-release.",
+              heading: "'vuln' sensor (govulncheck) and hardened Release (GoReleaser + SEC-CI-01..04)",
+              body: "With <code>pipeline-ai sensor -vuln</code> (and Runner auto-trigger when <code>go.mod</code>/<code>go.sum</code> change, <code>DEL-051</code>), <code>govulncheck ./...</code> runs with <code>BoundOutput</code> and graceful <code>StatusSkip</code>. For binary releases, <code>.goreleaser.yaml</code> (<code>CGO_ENABLED=0</code>, <code>linux/darwin/windows</code> × <code>amd64/arm64</code>, <code>checksums.txt</code> — <code>DEL-063</code>) and <code>.github/workflows/release.yml</code> (<code>DEL-064</code>) enforce pre-release gates and <code>SEC-CI-01..04</code> controls.",
+              keyIdea: "Supply-chain security spans from the local sensor to multi-platform releases hardened by pre-release gates.",
               diff: [
-                { t: "add", text: "Auto-trigger govulncheck no Runner em go.mod/go.sum (DEL-051)" },
+                { t: "add", text: "Runner auto-triggers govulncheck on go.mod/go.sum changes (DEL-051)" },
                 { t: "add", text: ".goreleaser.yaml: CGO_ENABLED=0 + checksums.txt (DEL-063)" },
                 { t: "add", text: ".github/workflows/release.yml: verify gate + SEC-CI-01..04 (DEL-064)" }
               ],
               metrics: [
-                { label: "Sensores Nativos", value: "4", delta: "fmt · vet · test · vuln", tone: "sage" },
-                { label: "Release Binários", value: "6 alvos", delta: "CGO_ENABLED=0 · checksums", tone: "blue" },
-                { label: "Hardening CI", value: "SEC-CI-01..04", delta: "gates pré-release", tone: "lavender" }
+                { label: "Native Sensors", value: "4", delta: "fmt · vet · test · vuln", tone: "sage" },
+                { label: "Release Binaries", value: "6 targets", delta: "CGO_ENABLED=0 · checksums", tone: "blue" },
+                { label: "CI Hardening", value: "SEC-CI-01..04", delta: "pre-release gates", tone: "lavender" }
               ],
-              caption: "Sensor vuln (govulncheck) integrado com StatusSkip e BoundOutput",
+              caption: "vuln sensor (govulncheck) integrated with StatusSkip and BoundOutput",
               diagram: "dora-2"
             },
             {
               short: "YAGNI & Debt",
               badge: "TECHNIQUE",
-              heading: "Decision Ladder YAGNI + Debt Ledger (// shortcut:)",
-              body: "A governança anti-overengineering exige justificar abstrações no <code>architecture-guardrails</code> (com preset <code>pipeline-ai eval -preset yagni</code>). Quando um atalho deliberado é aceito, ele é marcado com <code>// shortcut: &lt;limite&gt; | upgrade: &lt;gatilho&gt;</code> e auditado por <code>pipeline-ai debt</code>.",
-              keyIdea: "Atalho documentado com gatilho de upgrade é engenharia pragmática; atalho oculto é bomba-relógio.",
+              heading: "YAGNI Decision Ladder + Debt Ledger (// shortcut:)",
+              body: "Anti-overengineering governance requires justifying abstractions during <code>architecture-guardrails</code> (with preset <code>pipeline-ai eval -preset yagni</code>). When a deliberate shortcut is accepted, it is marked with <code>// shortcut: &lt;limit&gt; | upgrade: &lt;trigger&gt;</code> and audited by <code>pipeline-ai debt</code>.",
+              keyIdea: "A documented shortcut with an upgrade trigger is pragmatic engineering; a hidden shortcut is a ticking time bomb.",
               diff: [
-                { t: "add", text: "// shortcut: cache em memória | upgrade: > 10k req/s" },
-                { t: "add", text: "pipeline-ai debt -json -> inventário determinístico" },
-                { t: "add", text: "pipeline-ai eval -preset yagni -> checagem semântica" }
+                { t: "add", text: "// shortcut: in-memory cache | upgrade: > 10k req/s" },
+                { t: "add", text: "pipeline-ai debt -json -> deterministic inventory" },
+                { t: "add", text: "pipeline-ai eval -preset yagni -> semantic check" }
               ],
               metrics: [
-                { label: "Debt Ledger", value: "Auditável", delta: "pipeline-ai debt", tone: "amber" },
-                { label: "Preset YAGNI", value: "Ativo", delta: "anti-overengineering", tone: "lavender" },
-                { label: "Gatilho Upgrade", value: "Explícito", delta: "em código", tone: "sage" }
+                { label: "Debt Ledger", value: "Auditable", delta: "pipeline-ai debt", tone: "amber" },
+                { label: "YAGNI Preset", value: "Active", delta: "anti-overengineering", tone: "lavender" },
+                { label: "Upgrade Trigger", value: "Explicit", delta: "in code", tone: "sage" }
               ],
-              caption: "Decision Ladder YAGNI e inventário determinístico de dívida",
+              caption: "YAGNI Decision Ladder and deterministic debt inventory",
               diagram: "dora-3"
             },
             {
               short: "DORA & Tiers",
               badge: "RECAP",
-              heading: "Telemetria DORA passiva e breakdown semântico por Provider e Modelo",
-              body: "Cada execução do <code>pipeline-ai run</code> e fechamento de delivery alimenta automaticamente as 4 métricas DORA (Deployment Frequency, Lead Time, Change Failure Rate, MTTR) e o breakdown semântico por <code>Provider</code> e <code>Modelo</code> no Dashboard Generative UI (<code>DEL-050</code>), acessíveis em <code>pipeline-ai metrics</code> e <code>pipeline-ai dashboard</code>.",
-              keyIdea: "Observabilidade passiva fecha o ciclo: você melhora a esteira com dados reais de DORA e modelos.",
+              heading: "Passive DORA telemetry and semantic breakdown by Provider and Model",
+              body: "Every <code>pipeline-ai run</code> execution and delivery close automatically feeds the 4 DORA metrics (Deployment Frequency, Lead Time, Change Failure Rate, MTTR) and the semantic breakdown by <code>Provider</code> and <code>Model</code> in the Generative UI Dashboard (<code>DEL-050</code>), available via <code>pipeline-ai metrics</code> and <code>pipeline-ai dashboard</code>.",
+              keyIdea: "Passive observability closes the loop: you improve the pipeline using real DORA and model data.",
               diff: [
-                { t: "add", text: "DORA: DF, Lead Time, CFR, MTTR inferido" },
-                { t: "add", text: "Dashboard Generative UI: breakdown semântico ByProvider & ByModel (DEL-050)" },
-                { t: "add", text: "pipeline-ai dashboard -> HTML interativo local" }
+                { t: "add", text: "DORA: DF, Lead Time, CFR, inferred MTTR" },
+                { t: "add", text: "Generative UI Dashboard: ByProvider & ByModel semantic breakdown (DEL-050)" },
+                { t: "add", text: "pipeline-ai dashboard -> local interactive HTML" }
               ],
               metrics: [
-                { label: "Métricas DORA", value: "4 / 4", delta: "coleta passiva", tone: "sage" },
-                { label: "Visibilidade IA", value: "ByModel", delta: "provider + tier", tone: "lavender" },
-                { label: "Dashboard", value: "Local HTML", delta: "zero infra externa", tone: "blue" }
+                { label: "DORA Metrics", value: "4 / 4", delta: "passive collection", tone: "sage" },
+                { label: "AI Visibility", value: "ByModel", delta: "provider + tier", tone: "lavender" },
+                { label: "Dashboard", value: "Local HTML", delta: "zero external infra", tone: "blue" }
               ],
-              caption: "Telemetria DORA passiva + breakdown por Provider e Model",
+              caption: "Passive DORA telemetry + Provider and Model breakdown",
               diagram: "dora-4"
             }
           ]
@@ -1716,11 +1708,11 @@
               <path id="p-g1" d="M 185 180 L 505 180" fill="none" stroke="var(--coral)" stroke-width="2" class="flow-dash"/>
               ${svgPacket("p-g1", "coral", 1.8, 0)}
               ${svgPacket("p-g1", "coral", 1.8, 0.9)}
-              ${svgBox(35, 140, 150, 80, "Sessão Principal", "prompt direto", "amber")}
-              ${svgBox(505, 130, 180, 100, "internal/ & cmd/", "editado sem gate!", "coral")}
+              ${svgBox(35, 140, 150, 80, "Main Session", "direct prompt", "amber")}
+              ${svgBox(505, 130, 180, 100, "internal/ & cmd/", "edited without gate!", "coral")}
               <rect x="255" y="128" width="180" height="32" rx="6" fill="var(--coral-soft)" stroke="var(--coral)" stroke-dasharray="4 3"/>
-              <text x="345" y="148" text-anchor="middle" fill="var(--coral)" font-size="11" font-weight="700">✕ SEM PRETOOLUSE</text>
-              <text x="345" y="218" text-anchor="middle" fill="var(--text-subtle)" font-size="11">scope creep · sem testes · sem DEL-ID</text>
+              <text x="345" y="148" text-anchor="middle" fill="var(--coral)" font-size="11" font-weight="700">✕ NO PRETOOLUSE</text>
+              <text x="345" y="218" text-anchor="middle" fill="var(--text-subtle)" font-size="11">scope creep · no tests · no DEL-ID</text>
             `;
             break;
           case "gov-2":
@@ -1728,10 +1720,10 @@
               <path id="p-g2a" d="M 175 180 L 290 180" fill="none" stroke="var(--coral)" stroke-width="2" class="flow-dash"/>
               ${svgPacket("p-g2a", "coral", 1.5, 0)}
               <path d="M 430 180 L 520 180" fill="none" stroke="var(--border-strong)" stroke-width="1.5" stroke-dasharray="4 4"/>
-              ${svgBox(35, 142, 140, 76, "Sessão Principal", "edit_file(internal/)", "amber")}
+              ${svgBox(35, 142, 140, 76, "Main Session", "edit_file(internal/)", "amber")}
               ${svgBox(290, 126, 140, 108, "PreToolUse", "pipeline-ai hook", "coral")}
               <text x="360" y="220" text-anchor="middle" fill="var(--coral)" font-size="10.5" font-weight="700">BLOCKED (exit 2)</text>
-              ${svgBox(520, 142, 165, 76, "internal/ & cmd/", "protegido ✓", "sage")}
+              ${svgBox(520, 142, 165, 76, "internal/ & cmd/", "protected ✓", "sage")}
             `;
             break;
           case "gov-3":
@@ -1744,8 +1736,8 @@
               ${svgPacket("p-g3c", "sage", 1.6, 0.2)}
               ${svgBox(30, 82, 145, 72, "dev-implementation", "editor_agents ✓", "blue")}
               ${svgBox(30, 210, 145, 72, "active-delivery.json", "DEL-046 · TTL 4h", "lavender")}
-              ${svgBox(295, 136, 150, 88, "PreToolUse Gate", "autorizado ✓", "sage")}
-              ${svgBox(535, 142, 155, 76, "internal/ & cmd/", "escrita liberada", "sage")}
+              ${svgBox(295, 136, 150, 88, "PreToolUse Gate", "authorized ✓", "sage")}
+              ${svgBox(535, 142, 155, 76, "internal/ & cmd/", "writes allowed", "sage")}
             `;
             break;
           case "gov-4":
@@ -1755,10 +1747,10 @@
               ${svgPacket("p-g4", "lavender", 3.0, 1.5)}
               ${svgBox(25, 118, 110, 64, "pm-triage", "DEL-ID", "blue")}
               ${svgBox(155, 118, 110, 64, "test-writer", "TDD", "lavender")}
-              ${svgBox(285, 118, 110, 64, "dev-impl", "código", "amber")}
+              ${svgBox(285, 118, 110, 64, "dev-impl", "code", "amber")}
               ${svgBox(415, 118, 110, 64, "code-review", "read-only", "blue")}
-              ${svgBox(545, 118, 145, 64, "pipeline-validate", "APROVADO ✓", "sage")}
-              <text x="360" y="235" text-anchor="middle" fill="var(--text-muted)" font-size="11.5">Handoffs verificados + relatório em docs-ai/deliveries/DEL-046/report.md</text>
+              ${svgBox(545, 118, 145, 64, "pipeline-validate", "PASSED ✓", "sage")}
+              <text x="360" y="235" text-anchor="middle" fill="var(--text-muted)" font-size="11.5">Verified handoffs + report at docs-ai/deliveries/DEL-046/report.md</text>
             `;
             break;
           case "bound-1":
@@ -1768,7 +1760,7 @@
               ${svgPacket("p-b1", "coral", 1.2, 0.4)}
               ${svgPacket("p-b1", "coral", 1.2, 0.8)}
               ${svgBox(35, 125, 175, 110, "go test -v ./...", "84.2 KB stdout", "amber")}
-              ${svgBox(485, 125, 195, 110, "Contexto do Agente", "SATURADO (~21k tok)", "coral")}
+              ${svgBox(485, 125, 195, 110, "Agent Context", "SATURATED (~21k tok)", "coral")}
               <text x="348" y="155" text-anchor="middle" fill="var(--coral)" font-size="11" font-weight="700">=== RUN / --- PASS x 420</text>
             `;
             break;
@@ -1779,10 +1771,10 @@
               <path d="M 445 200 L 535 245" fill="none" stroke="var(--coral)" stroke-width="1.5" stroke-dasharray="4 4"/>
               ${svgPacket("p-b2a", "amber", 1.6, 0)}
               ${svgPacket("p-b2b", "sage", 1.6, 0.3)}
-              ${svgBox(30, 142, 155, 76, "stdout bruto", "84.2 KB", "amber")}
-              ${svgBox(285, 134, 160, 92, "Smart Filter", "remove PASS/RUN", "blue")}
-              ${svgBox(535, 82, 155, 74, "--- FAIL", "preservado 100%", "sage")}
-              ${svgBox(535, 208, 155, 74, "=== RUN / PASS", "descartado (-96%)", "coral")}
+              ${svgBox(30, 142, 155, 76, "raw stdout", "84.2 KB", "amber")}
+              ${svgBox(285, 134, 160, 92, "Smart Filter", "strips PASS/RUN", "blue")}
+              ${svgBox(535, 82, 155, 74, "--- FAIL", "preserved 100%", "sage")}
+              ${svgBox(535, 208, 155, 74, "=== RUN / PASS", "discarded (-96%)", "coral")}
             `;
             break;
           case "bound-3":
@@ -1791,9 +1783,9 @@
               <path id="p-b3b" d="M 450 180 L 535 180" fill="none" stroke="var(--sage)" stroke-width="2" class="flow-dash"/>
               ${svgPacket("p-b3a", "blue", 1.8, 0)}
               ${svgPacket("p-b3b", "sage", 1.8, 0.5)}
-              ${svgBox(30, 142, 155, 76, "Log Filtrado", "3.1 KB", "blue")}
+              ${svgBox(30, 142, 155, 76, "Filtered Log", "3.1 KB", "blue")}
               ${svgBox(280, 128, 170, 104, "BoundOutput()", "max_output_bytes", "lavender")}
-              ${svgBox(535, 118, 160, 124, "JSON Enxuto", "1.0 KB · truncated", "sage")}
+              ${svgBox(535, 118, 160, 124, "Lean JSON", "1.0 KB · truncated", "sage")}
               <text x="615" y="226" text-anchor="middle" fill="var(--text-subtle)" font-size="10">omitted_bytes: 83186</text>
             `;
             break;
@@ -1810,16 +1802,16 @@
               ${svgBox(35, 80, 145, 56, "pipeline-ai sensor", "CLI", "sage")}
               ${svgBox(35, 152, 145, 56, "pipeline-ai run", "Runner", "blue")}
               ${svgBox(35, 224, 145, 56, "MCP Tools", "stdio JSON-RPC", "lavender")}
-              ${svgBox(300, 138, 155, 84, "BoundOutput", "contrato único", "sage")}
-              ${svgBox(535, 140, 155, 80, "Agente IA", "1 KB · foco total", "sage")}
+              ${svgBox(300, 138, 155, 84, "BoundOutput", "single contract", "sage")}
+              ${svgBox(535, 140, 155, 80, "AI Agent", "1 KB · full focus", "sage")}
             `;
             break;
           case "dual-1":
             inner = `
               <path id="p-d1" d="M 190 180 L 495 180" fill="none" stroke="var(--coral)" stroke-width="2" stroke-dasharray="5 5"/>
-              ${svgBox(35, 140, 155, 80, "Agente Autônomo", "sem TTY (stdin EOF)", "amber")}
-              ${svgBox(495, 135, 190, 90, "CLI Interativa", "Esperando input...", "coral")}
-              <text x="342" y="165" text-anchor="middle" fill="var(--coral)" font-size="11.5" font-weight="700">⏳ TIMEOUT / TRAVADO</text>
+              ${svgBox(35, 140, 155, 80, "Autonomous Agent", "no TTY (stdin EOF)", "amber")}
+              ${svgBox(495, 135, 190, 90, "Interactive CLI", "Waiting for input...", "coral")}
+              <text x="342" y="165" text-anchor="middle" fill="var(--coral)" font-size="11.5" font-weight="700">⏳ TIMEOUT / STUCK</text>
             `;
             break;
           case "dual-2":
@@ -1832,11 +1824,11 @@
               ${svgPacket("p-d2b", "sage", 1.8, 0.5)}
               ${svgPacket("p-d2c", "blue", 1.8, 0.3)}
               ${svgPacket("p-d2d", "sage", 1.8, 0.8)}
-              ${svgBox(30, 86, 155, 68, "Humano (TTY)", "terminal interativo", "blue")}
-              ${svgBox(30, 206, 155, 68, "Agente (-agent)", "PIPELINE_AGENT_MODE=1", "sage")}
+              ${svgBox(30, 86, 155, 68, "Human (TTY)", "interactive terminal", "blue")}
+              ${svgBox(30, 206, 155, 68, "Agent (-agent)", "PIPELINE_AGENT_MODE=1", "sage")}
               ${svgBox(295, 136, 150, 88, "isTTY Router", "Dual-Audience", "lavender")}
-              ${svgBox(535, 86, 155, 68, "Texto / Tabela", "ergonomia humana", "blue")}
-              ${svgBox(535, 206, 155, 68, "JSON Estrito", "non-interactive", "sage")}
+              ${svgBox(535, 86, 155, 68, "Text / Table", "human ergonomics", "blue")}
+              ${svgBox(535, 206, 155, 68, "Strict JSON", "non-interactive", "sage")}
             `;
             break;
           case "dual-3":
@@ -1845,8 +1837,8 @@
               <path id="p-d3b" d="M 495 205 L 190 205" fill="none" stroke="var(--sage)" stroke-width="2" class="flow-dash"/>
               ${svgPacket("p-d3a", "lavender", 1.8, 0)}
               ${svgPacket("p-d3b", "sage", 1.8, 0.9)}
-              ${svgBox(35, 135, 155, 90, "Agente IA", "descoberta prévia", "blue")}
-              ${svgBox(495, 135, 190, 90, "pipeline-ai --schema", "0 efeitos colaterais", "lavender")}
+              ${svgBox(35, 135, 155, 90, "AI Agent", "upfront discovery", "blue")}
+              ${svgBox(495, 135, 190, 90, "pipeline-ai --schema", "0 side effects", "lavender")}
               <text x="342" y="143" text-anchor="middle" fill="var(--lavender)" font-size="11">sensor --schema</text>
               <text x="342" y="225" text-anchor="middle" fill="var(--sage)" font-size="11">{ flags, types, defaults }</text>
             `;
@@ -1857,9 +1849,9 @@
               <path id="p-d4b" d="M 455 180 L 535 180" fill="none" stroke="var(--sage)" stroke-width="2" class="flow-dash"/>
               ${svgPacket("p-d4a", "coral", 1.6, 0)}
               ${svgPacket("p-d4b", "sage", 1.6, 0.6)}
-              ${svgBox(30, 142, 155, 76, "Falha de Gate", "delivery ausente", "coral")}
+              ${svgBox(30, 142, 155, 76, "Gate Failure", "missing delivery", "coral")}
               ${svgBox(285, 124, 170, 112, "Helpful Error", "cause · hint · fix", "amber")}
-              ${svgBox(535, 142, 155, 76, "Auto-Recovery", "executa fix_command", "sage")}
+              ${svgBox(535, 142, 155, 76, "Auto-Recovery", "runs fix_command", "sage")}
             `;
             break;
           case "hydro-1":
@@ -1870,10 +1862,10 @@
               ${svgPacket("p-h1a", "coral", 1.7, 0)}
               ${svgPacket("p-h1b", "coral", 1.7, 0.5)}
               ${svgPacket("p-h1c", "coral", 1.7, 1.0)}
-              ${svgBox(35, 78, 145, 54, "docs-update", "simples", "blue")}
-              ${svgBox(35, 153, 145, 54, "dev-impl", "médio", "amber")}
-              ${svgBox(35, 228, 145, 54, "security-review", "crítico", "coral")}
-              ${svgBox(470, 130, 210, 100, "Modelo Único Pesado", "gargalo de custo & latência", "coral")}
+              ${svgBox(35, 78, 145, 54, "docs-update", "simple", "blue")}
+              ${svgBox(35, 153, 145, 54, "dev-impl", "medium", "amber")}
+              ${svgBox(35, 228, 145, 54, "security-review", "critical", "coral")}
+              ${svgBox(470, 130, 210, 100, "Single Heavy Model", "cost & latency bottleneck", "coral")}
             `;
             break;
           case "hydro-2":
@@ -1885,9 +1877,9 @@
               ${svgPacket("p-h2b", "blue", 1.9, 0.3)}
               ${svgPacket("p-h2c", "lavender", 2.2, 0.6)}
               ${svgBox(25, 136, 160, 88, "pipeline://routing", "model_routing", "amber")}
-              ${svgBox(295, 74, 390, 58, "TIER LOW  ·  triage · docs · git", "rápido & econômico", "sage")}
-              ${svgBox(295, 151, 390, 58, "TIER MEDIUM  ·  test · dev · qa", "equilíbrio", "blue")}
-              ${svgBox(295, 228, 390, 58, "TIER HIGH  ·  arch · security", "raciocínio profundo", "lavender")}
+              ${svgBox(295, 74, 390, 58, "TIER LOW  ·  triage · docs · git", "fast & economical", "sage")}
+              ${svgBox(295, 151, 390, 58, "TIER MEDIUM  ·  test · dev · qa", "balanced", "blue")}
+              ${svgBox(295, 228, 390, 58, "TIER HIGH  ·  arch · security", "deep reasoning", "lavender")}
             `;
             break;
           case "hydro-3":
@@ -1896,10 +1888,10 @@
               <path id="p-h3b" d="M 495 205 L 195 205" fill="none" stroke="var(--lavender)" stroke-width="2" class="flow-dash"/>
               ${svgPacket("p-h3a", "blue", 1.8, 0)}
               ${svgPacket("p-h3b", "lavender", 1.8, 0.9)}
-              ${svgBox(30, 130, 165, 100, "internal/sensor/semantic", "Go puro net/http", "blue")}
+              ${svgBox(30, 130, 165, 100, "internal/sensor/semantic", "Pure Go net/http", "blue")}
               ${svgBox(495, 130, 195, 100, "Gemini generateContent", "responseSchema", "lavender")}
               <text x="345" y="142" text-anchor="middle" fill="var(--blue)" font-size="11">x-goog-api-key + prompt</text>
-              <text x="345" y="226" text-anchor="middle" fill="var(--lavender)" font-size="11">JSON calibrado (noul/choice/score)</text>
+              <text x="345" y="226" text-anchor="middle" fill="var(--lavender)" font-size="11">Calibrated JSON (noul/choice/score)</text>
             `;
             break;
           case "hydro-4":
@@ -1908,17 +1900,17 @@
               <path id="p-h4b" d="M 395 180 L 485 180" fill="none" stroke="var(--amber)" stroke-width="2" class="flow-dash"/>
               ${svgPacket("p-h4a", "sage", 1.6, 0)}
               ${svgPacket("p-h4b", "amber", 1.8, 0.5)}
-              ${svgBox(25, 140, 130, 80, "doctor/sensor", "bloqueante", "sage")}
-              ${svgBox(245, 140, 150, 80, "validate", "determinístico", "sage")}
-              ${svgBox(485, 132, 205, 96, "-semantic-gate", "advisory + telemetria", "amber")}
+              ${svgBox(25, 140, 130, 80, "doctor/sensor", "blocking", "sage")}
+              ${svgBox(245, 140, 150, 80, "validate", "deterministic", "sage")}
+              ${svgBox(485, 132, 205, 96, "-semantic-gate", "advisory + telemetry", "amber")}
             `;
             break;
           case "dora-1":
             inner = `
-              ${svgBox(45, 115, 185, 125, "CVEs Transitivas", "fora do fluxo local", "coral")}
-              ${svgBox(267, 115, 185, 125, "Overengineering", "camadas sem uso", "amber")}
-              ${svgBox(490, 115, 185, 125, "DORA Invisível", "sem métricas reais", "coral")}
-              <text x="360" y="285" text-anchor="middle" fill="var(--text-subtle)" font-size="11.5">Testes passam, mas risco operacional cresce em silêncio</text>
+              ${svgBox(45, 115, 185, 125, "Transitive CVEs", "outside local flow", "coral")}
+              ${svgBox(267, 115, 185, 125, "Overengineering", "unused layers", "amber")}
+              ${svgBox(490, 115, 185, 125, "Invisible DORA", "no real metrics", "coral")}
+              <text x="360" y="285" text-anchor="middle" fill="var(--text-subtle)" font-size="11.5">Tests pass, while operational risk grows silently</text>
             `;
             break;
           case "dora-2":
@@ -1930,9 +1922,9 @@
               ${svgPacket("p-s2b", "sage", 1.7, 0.4)}
               ${svgPacket("p-s2c", "amber", 1.7, 0.8)}
               ${svgBox(30, 140, 155, 80, "sensor -vuln", "govulncheck ./...", "blue")}
-              ${svgBox(290, 134, 160, 92, "BoundOutput", "saída limitada", "lavender")}
-              ${svgBox(535, 84, 155, 72, "StatusPass / Fail", "CVEs reportadas", "sage")}
-              ${svgBox(535, 204, 155, 72, "StatusSkip", "binário ausente", "amber")}
+              ${svgBox(290, 134, 160, 92, "BoundOutput", "bounded output", "lavender")}
+              ${svgBox(535, 84, 155, 72, "StatusPass / Fail", "CVEs reported", "sage")}
+              ${svgBox(535, 204, 155, 72, "StatusSkip", "missing binary", "amber")}
             `;
             break;
           case "dora-3":
@@ -1942,8 +1934,8 @@
               ${svgPacket("p-s3a", "lavender", 1.7, 0)}
               ${svgPacket("p-s3b", "amber", 1.7, 0.5)}
               ${svgBox(30, 138, 165, 84, "Decision Ladder", "YAGNI / -preset yagni", "lavender")}
-              ${svgBox(285, 138, 160, 84, "// shortcut:", "limite | upgrade", "amber")}
-              ${svgBox(535, 138, 155, 84, "pipeline-ai debt", "inventário JSON", "sage")}
+              ${svgBox(285, 138, 160, 84, "// shortcut:", "limit | upgrade", "amber")}
+              ${svgBox(535, 138, 155, 84, "pipeline-ai debt", "JSON inventory", "sage")}
             `;
             break;
           case "dora-4":
@@ -1954,14 +1946,14 @@
               ${svgPacket("p-s4a", "sage", 1.7, 0)}
               ${svgPacket("p-s4b", "blue", 1.7, 0.4)}
               ${svgPacket("p-s4c", "lavender", 1.7, 0.8)}
-              ${svgBox(30, 140, 155, 80, "pipeline-ai run", "telemetria passiva", "sage")}
-              ${svgBox(285, 134, 160, 92, "Event Ledger", "JSONL local", "blue")}
-              ${svgBox(530, 84, 160, 72, "4 Métricas DORA", "DF · LT · CFR · MTTR", "sage")}
+              ${svgBox(30, 140, 155, 80, "pipeline-ai run", "passive telemetry", "sage")}
+              ${svgBox(285, 134, 160, 92, "Event Ledger", "local JSONL", "blue")}
+              ${svgBox(530, 84, 160, 72, "4 DORA Metrics", "DF · LT · CFR · MTTR", "sage")}
               ${svgBox(530, 204, 160, 72, "ByProvider/Model", "Hydrogen tiers", "lavender")}
             `;
             break;
         }
-        return `<svg viewBox="0 0 720 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagrama arquitetural">${inner}</svg>`;
+        return `<svg viewBox="0 0 720 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Architectural diagram">${inner}</svg>`;
       }
 
       // State
@@ -2028,9 +2020,9 @@
         const count = state.completedLessons.size;
         const total = LESSONS.length;
         const pct = Math.round((count / total) * 100);
-        document.getElementById("topProgressText").textContent = `Progresso (${count} / ${total})`;
+        document.getElementById("topProgressText").textContent = `Progress (${count} / ${total})`;
         document.getElementById("topProgressBar").style.width = `${pct}%`;
-        document.getElementById("drawerProgressText").textContent = `${count} / ${total} concluídas`;
+        document.getElementById("drawerProgressText").textContent = `${count} / ${total} completed`;
         document.getElementById("drawerProgressBar").style.width = `${pct}%`;
       }
 
@@ -2043,7 +2035,7 @@
             <button class="lesson-item ${active}" data-lesson="${idx}">
               <div class="lesson-item-top">
                 <span>${lesson.module}</span>
-                ${done ? `<span class="done-tag">✓ concluída</span>` : `<span>${lesson.steps.length} steps</span>`}
+                ${done ? `<span class="done-tag">✓ completed</span>` : `<span>${lesson.steps.length} steps</span>`}
               </div>
               <div class="lesson-item-title">${idx + 1}. ${lesson.title}</div>
               <div class="lesson-item-desc">${lesson.subtitle}</div>
@@ -2072,7 +2064,7 @@
         updateProgressUI();
 
         document.getElementById("breadcrumbModule").textContent = lesson.module;
-        document.getElementById("breadcrumbLesson").textContent = `Lição ${state.lessonIdx + 1} de ${LESSONS.length}`;
+        document.getElementById("breadcrumbLesson").textContent = `Lesson ${state.lessonIdx + 1} of ${LESSONS.length}`;
         document.getElementById("lessonTitle").textContent = lesson.title;
         document.getElementById("lessonSubtitle").textContent = lesson.subtitle;
 
@@ -2089,7 +2081,7 @@
         document.getElementById("canvasCaption").textContent = step.caption;
         document.getElementById("svgStage").innerHTML = renderDiagram(step.diagram);
         document.getElementById("canvasCard").classList.toggle("paused", state.paused);
-        document.getElementById("playPauseLabel").textContent = state.paused ? "▶ Retomar" : "⏸ Pausar";
+        document.getElementById("playPauseLabel").textContent = state.paused ? "▶ Resume" : "⏸ Pause";
 
         // Stepper
         document.getElementById("stepper").innerHTML = lesson.steps.map((s, idx) => {
@@ -2142,7 +2134,6 @@
           document.getElementById("articlesList").innerHTML = relArticles.map(a => `
             <div class="article-item">
               <a class="article-link" href="${a.url}" target="_blank" rel="noopener">↗ ${a.title}</a>
-              ${a.enUrl ? `<a class="article-lang" href="${a.enUrl}" target="_blank" rel="noopener" title="Versão em inglês (Dev.to)">EN</a>` : ""}
             </div>
           `).join("");
         } else {
@@ -2157,11 +2148,11 @@
         const isLastStep = state.stepIdx === lesson.steps.length - 1;
         const isLastLesson = state.lessonIdx === LESSONS.length - 1;
         if (isLastStep && !isLastLesson) {
-          nextBtn.textContent = `Próxima lição →`;
+          nextBtn.textContent = `Next lesson →`;
         } else if (isLastStep && isLastLesson) {
-          nextBtn.textContent = `Reiniciar guia ↻`;
+          nextBtn.textContent = `Restart guide ↻`;
         } else {
-          nextBtn.textContent = `Próximo →`;
+          nextBtn.textContent = `Next →`;
         }
 
         renderDrawer();
@@ -2202,7 +2193,7 @@
         const step = lesson.steps[state.stepIdx];
         state.paused = false;
         document.getElementById("canvasCard").classList.remove("paused");
-        document.getElementById("playPauseLabel").textContent = "⏸ Pausar";
+        document.getElementById("playPauseLabel").textContent = "⏸ Pause";
         document.getElementById("svgStage").innerHTML = renderDiagram(step.diagram);
       }
 
@@ -2247,7 +2238,7 @@
 
         const container = document.getElementById("searchResults");
         if (!items.length) {
-          container.innerHTML = `<div class="search-empty">Nenhum resultado para "${query}".</div>`;
+          container.innerHTML = `<div class="search-empty">No results for "${query}".</div>`;
           return;
         }
 
@@ -2288,7 +2279,7 @@
       document.getElementById("playPauseBtn").addEventListener("click", () => {
         state.paused = !state.paused;
         document.getElementById("canvasCard").classList.toggle("paused", state.paused);
-        document.getElementById("playPauseLabel").textContent = state.paused ? "▶ Retomar" : "⏸ Pausar";
+        document.getElementById("playPauseLabel").textContent = state.paused ? "▶ Resume" : "⏸ Pause";
       });
 
       document.getElementById("replayBtn").addEventListener("click", replay);
@@ -2319,7 +2310,7 @@
           e.preventDefault();
           state.paused = !state.paused;
           document.getElementById("canvasCard").classList.toggle("paused", state.paused);
-          document.getElementById("playPauseLabel").textContent = state.paused ? "▶ Retomar" : "⏸ Pausar";
+          document.getElementById("playPauseLabel").textContent = state.paused ? "▶ Resume" : "⏸ Pause";
         } else if (e.key.toLowerCase() === "r") {
           e.preventDefault();
           replay();

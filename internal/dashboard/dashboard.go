@@ -1,5 +1,5 @@
-// Package dashboard coleta métricas, histórico de entregas e governança do pipeline-ai
-// para gerar um dashboard HTML interativo, autocontido e responsivo.
+// Package dashboard collects metrics, delivery history, and pipeline-ai governance data
+// to generate an interactive, self-contained, responsive HTML dashboard.
 package dashboard
 
 import (
@@ -18,11 +18,11 @@ import (
 )
 
 var (
-	ErrNotImplemented = errors.New("não implementado")
-	ErrNilData        = errors.New("dados do dashboard não podem ser nulos")
+	ErrNotImplemented = errors.New("not implemented")
+	ErrNilData        = errors.New("dashboard data cannot be nil")
 )
 
-// DeliverySummary representa uma linha da tabela de entregas no dashboard.
+// DeliverySummary represents a row in the dashboard deliveries table.
 type DeliverySummary struct {
 	ID     string `json:"id"`
 	Task   string `json:"task"`
@@ -32,21 +32,21 @@ type DeliverySummary struct {
 	Status string `json:"status"`
 }
 
-// PillarInfo resume um dos 4 pilares de governança da arquitetura pipeline-ai.
+// PillarInfo summarizes one of the 4 governance pillars of the pipeline-ai architecture.
 type PillarInfo struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Status      string `json:"status"`
 }
 
-// SkillInfo resume uma skill da esteira do pipeline.
+// SkillInfo summarizes a skill in the pipeline workflow.
 type SkillInfo struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Optional    bool   `json:"optional"`
 }
 
-// BreakdownItem representa um item ordenado de distribuição (ex.: por provider ou modelo).
+// BreakdownItem represents a sorted distribution item (e.g., by provider or model).
 type BreakdownItem struct {
 	Name    string  `json:"name"`
 	Count   int     `json:"count"`
@@ -82,7 +82,7 @@ func sortedBreakdown(m map[string]int) []BreakdownItem {
 	return items
 }
 
-// DashboardData agrega todas as informações necessárias para renderizar o dashboard HTML.
+// DashboardData aggregates all information required to render the HTML dashboard.
 type DashboardData struct {
 	ProjectName  string              `json:"project_name"`
 	ProjectType  string              `json:"project_type"`
@@ -95,7 +95,7 @@ type DashboardData struct {
 	TotalDeploys int                 `json:"total_deploys"`
 }
 
-// CollectDashboardData coleta dados de métricas, entregas e configuração a partir de rootDir.
+// CollectDashboardData collects metrics, deliveries, and configuration data starting from rootDir.
 func CollectDashboardData(rootDir string) (*DashboardData, error) {
 	if rootDir == "" {
 		rootDir = "."
@@ -109,22 +109,22 @@ func CollectDashboardData(rootDir string) (*DashboardData, error) {
 		projectType = cfg.ProjectType
 	}
 
-	// 1. Métricas DORA
+	// 1. DORA metrics
 	dora := metrics.DORAMetrics{}
 	if d, err := metrics.GetDORA(rootDir); err == nil && d != nil {
 		dora = *d
 	}
 
-	// 2. Entregas registradas em INDEX.md
+	// 2. Deliveries recorded in INDEX.md
 	deliveries := loadDeliveries(rootDir, cfg)
 
-	// 3. Pilares de governança
+	// 3. Governance pillars
 	pillars := defaultPillars()
 
-	// 4. Catálogo de skills da esteira
+	// 4. Pipeline skills catalog
 	skills := defaultSkills()
 
-	// 5. Atalhos deliberados rastreados (Shortcuts / Debt Ledger)
+	// 5. Tracked deliberate shortcuts (Shortcuts / Debt Ledger)
 	shortcuts := debt.Summary{Total: 0, Items: []debt.ShortcutItem{}}
 	if s, err := debt.ScanDir(rootDir); err == nil && s != nil {
 		shortcuts = *s
@@ -168,45 +168,45 @@ func defaultPillars() []PillarInfo {
 	return []PillarInfo{
 		{
 			Name:        "PreToolUse Fail-Closed",
-			Description: "Bloqueio determinístico de edição direta sem agente autorizado",
-			Status:      "Ativo",
+			Description: "Deterministic blocking of direct edits without an authorized agent",
+			Status:      "Active",
 		},
 		{
-			Name:        "Invariantes Globais",
-			Description: "Go 1.24+, stdlib testing, zero CGO desktop e governança estrita",
-			Status:      "Ativo",
+			Name:        "Global Invariants",
+			Description: "Go 1.24+, stdlib testing, zero CGO for desktop, and strict governance",
+			Status:      "Active",
 		},
 		{
-			Name:        "Gates Determinísticos",
-			Description: "Suíte integrada de validação doctor, sensor e pipeline runner",
-			Status:      "Ativo",
+			Name:        "Deterministic Gates",
+			Description: "Integrated validation suite with doctor, sensor, and pipeline runner",
+			Status:      "Active",
 		},
 		{
-			Name:        "Rastreabilidade e Segurança",
-			Description: "Contratos de handoff rastreáveis e shift-left security no PRE e POST",
-			Status:      "Ativo",
+			Name:        "Traceability and Security",
+			Description: "Traceable handoff contracts and shift-left security in PRE and POST stages",
+			Status:      "Active",
 		},
 	}
 }
 
 func defaultSkills() []SkillInfo {
 	return []SkillInfo{
-		{Name: "pm-triage", Description: "Ponto de entrada, triagem e delimitação do escopo", Optional: false},
-		{Name: "architecture-guardrails", Description: "Limites de arquitetura e requisitos de segurança", Optional: false},
-		{Name: "data-model", Description: "Modelagem de dados e esquemas relacionais/NoSQL", Optional: true},
-		{Name: "test-writer", Description: "Testes Red phase automatizados antes da implementação", Optional: false},
-		{Name: "dev-implementation", Description: "Implementação Green phase estritamente dentro do escopo", Optional: false},
-		{Name: "code-reviewer", Description: "Revisão estática de código e contratos de qualidade", Optional: false},
-		{Name: "migration-reviewer", Description: "Revisão de scripts DDL de migração de banco", Optional: true},
-		{Name: "query-performance", Description: "Análise de performance de queries e índices", Optional: true},
-		{Name: "security-review", Description: "Auditoria de segurança shift-left da superfície", Optional: false},
-		{Name: "supply-chain-review", Description: "Auditoria de dependências externas e go.mod", Optional: false},
-		{Name: "qa-validation", Description: "Validação comportamental e execução de gates", Optional: false},
-		{Name: "release-ops", Description: "Versionamento semântico e empacotamento operacional", Optional: true},
-		{Name: "agent-auditor", Description: "Auditoria de qualidade e conformidade de handoffs", Optional: true},
-		{Name: "context-loader", Description: "Carga contextual e síntese de documentações", Optional: true},
-		{Name: "docs-update", Description: "Atualização documental e relatório de delivery", Optional: false},
-		{Name: "git-delivery", Description: "Formalização de branch, commit e Pull Request", Optional: false},
+		{Name: "pm-triage", Description: "Entry point, triage, and scope definition", Optional: false},
+		{Name: "architecture-guardrails", Description: "Architecture boundaries and security requirements", Optional: false},
+		{Name: "data-model", Description: "Data modeling and relational/NoSQL schemas", Optional: true},
+		{Name: "test-writer", Description: "Automated Red-phase tests before implementation", Optional: false},
+		{Name: "dev-implementation", Description: "Green-phase implementation strictly within scope", Optional: false},
+		{Name: "code-reviewer", Description: "Static code review and quality contracts", Optional: false},
+		{Name: "migration-reviewer", Description: "Database migration DDL script review", Optional: true},
+		{Name: "query-performance", Description: "Query performance and index analysis", Optional: true},
+		{Name: "security-review", Description: "Shift-left security surface audit", Optional: false},
+		{Name: "supply-chain-review", Description: "External dependency and go.mod audit", Optional: false},
+		{Name: "qa-validation", Description: "Behavioral validation and gate execution", Optional: false},
+		{Name: "release-ops", Description: "Semantic versioning and operational packaging", Optional: true},
+		{Name: "agent-auditor", Description: "Handoff quality and compliance audit", Optional: true},
+		{Name: "context-loader", Description: "On-demand context loading and documentation synthesis", Optional: true},
+		{Name: "docs-update", Description: "Documentation updates and delivery report generation", Optional: false},
+		{Name: "git-delivery", Description: "Branch, commit, and Pull Request formalization", Optional: false},
 	}
 }
 
@@ -273,7 +273,7 @@ func loadDeliveries(rootDir string, cfg *config.Config) []DeliverySummary {
 }
 
 const dashboardHTMLTemplate = `<!DOCTYPE html>
-<html lang="pt-BR" class="dark">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -294,42 +294,42 @@ const dashboardHTMLTemplate = `<!DOCTYPE html>
               {{.ProjectType}}
             </span>
           </div>
-          <p class="text-xs text-slate-400">Dashboard de Governança e Métricas de Engenharia</p>
+          <p class="text-xs text-slate-400">Engineering Governance and Metrics Dashboard</p>
         </div>
       </div>
       <div class="flex items-center gap-4 text-xs text-slate-400">
         <div>
-          Total de Deploys: <span class="font-semibold text-slate-200">{{.TotalDeploys}}</span>
+          Total Deploys: <span class="font-semibold text-slate-200">{{.TotalDeploys}}</span>
         </div>
         <div class="border-l border-slate-800 pl-4">
-          Gerado em: <span class="font-mono text-slate-300">{{.GeneratedAt.Format "2006-01-02 15:04:05 UTC"}}</span>
+          Generated at: <span class="font-mono text-slate-300">{{.GeneratedAt.Format "2006-01-02 15:04:05 UTC"}}</span>
         </div>
       </div>
     </div>
   </header>
 
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-    <!-- Navegação em Abas -->
+    <!-- Tab Navigation -->
     <div class="border-b border-slate-800 flex gap-2">
       <button id="btn-tab-dora" onclick="showTab('tab-dora')" class="tab-btn px-4 py-2 text-sm font-medium rounded-t-lg bg-indigo-600 text-white transition-colors">
-        Métricas DORA
+        DORA Metrics
       </button>
       <button id="btn-tab-pipeline" onclick="showTab('tab-pipeline')" class="tab-btn px-4 py-2 text-sm font-medium rounded-t-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900 transition-colors">
-        Esteira de Skills
+        Skills Pipeline
       </button>
       <button id="btn-tab-deliveries" onclick="showTab('tab-deliveries')" class="tab-btn px-4 py-2 text-sm font-medium rounded-t-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900 transition-colors">
-        Entregas Recentes ({{len .Deliveries}})
+        Recent Deliveries ({{len .Deliveries}})
       </button>
       <button id="btn-tab-pillars" onclick="showTab('tab-pillars')" class="tab-btn px-4 py-2 text-sm font-medium rounded-t-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900 transition-colors">
-        Pilares de Governança
+        Governance Pillars
       </button>
     </div>
 
-    <!-- Aba 1: Métricas DORA -->
+    <!-- Tab 1: DORA Metrics -->
     <section id="tab-dora" class="tab-content space-y-6">
       <div>
-        <h2 class="text-lg font-bold text-white">Quatro Métricas-Chave DORA (DevOps Research and Assessment)</h2>
-        <p class="text-sm text-slate-400">Indicadores objetivos de velocidade de entrega e estabilidade operacional.</p>
+        <h2 class="text-lg font-bold text-white">Four Key DORA Metrics (DevOps Research and Assessment)</h2>
+        <p class="text-sm text-slate-400">Objective indicators of delivery velocity and operational stability.</p>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -337,115 +337,115 @@ const dashboardHTMLTemplate = `<!DOCTYPE html>
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-2">
           <div class="flex items-center justify-between">
             <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Deployment Frequency</span>
-            <span class="px-2 py-0.5 text-xs rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 font-medium">Cadência</span>
+            <span class="px-2 py-0.5 text-xs rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 font-medium">Cadence</span>
           </div>
           <div class="text-2xl font-black text-white">
-            {{printf "%.2f" .DORA.DeploymentFrequency}} <span class="text-sm font-normal text-slate-400">deploys/dia</span>
+            {{printf "%.2f" .DORA.DeploymentFrequency}} <span class="text-sm font-normal text-slate-400">deploys/day</span>
           </div>
-          <p class="text-xs text-slate-400">Total de {{.DORA.DeploymentsTotal}} deploys na janela</p>
+          <p class="text-xs text-slate-400">Total of {{.DORA.DeploymentsTotal}} deploys in window</p>
         </div>
 
         <!-- Lead Time for Changes -->
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-2">
           <div class="flex items-center justify-between">
             <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Lead Time for Changes</span>
-            <span class="px-2 py-0.5 text-xs rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-medium">Velocidade</span>
+            <span class="px-2 py-0.5 text-xs rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-medium">Velocity</span>
           </div>
           <div class="text-2xl font-black text-white">
             {{if eq .DORA.LeadTimeForChanges 0}}0s{{else}}{{.DORA.LeadTimeForChanges}}{{end}}
           </div>
-          <p class="text-xs text-slate-400">Tempo médio de ciclo por entrega</p>
+          <p class="text-xs text-slate-400">Average cycle time per delivery</p>
         </div>
 
         <!-- Change Failure Rate -->
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-2">
           <div class="flex items-center justify-between">
             <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Change Failure Rate</span>
-            <span class="px-2 py-0.5 text-xs rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 font-medium">Estabilidade</span>
+            <span class="px-2 py-0.5 text-xs rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 font-medium">Stability</span>
           </div>
           <div class="text-2xl font-black text-white">
             {{printf "%.1f" .DORA.ChangeFailureRate}}%
           </div>
-          <p class="text-xs text-slate-400">{{.DORA.FailedDeployments}} falhas registradas</p>
+          <p class="text-xs text-slate-400">{{.DORA.FailedDeployments}} recorded failures</p>
         </div>
 
         <!-- Time to Restore -->
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-2">
           <div class="flex items-center justify-between">
             <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Time to Restore</span>
-            <span class="px-2 py-0.5 text-xs rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">Recuperação</span>
+            <span class="px-2 py-0.5 text-xs rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">Recovery</span>
           </div>
           <div class="text-2xl font-black text-white">
             {{if eq .DORA.TimeToRestore 0}}0s{{else}}{{.DORA.TimeToRestore}}{{end}}
           </div>
-          <p class="text-xs text-slate-400">{{.DORA.RestoresTotal}} restaurações realizadas</p>
+          <p class="text-xs text-slate-400">{{.DORA.RestoresTotal}} restores completed</p>
         </div>
       </div>
 
-      <!-- Sensor Semântico Calibrado (System 1 / Jev) -->
+      <!-- Calibrated Semantic Sensor (System 1 / Jev) -->
       <div class="pt-4 border-t border-slate-800/80 space-y-4">
         <div>
-          <h3 class="text-base font-bold text-white">Sensor Semântico Calibrado (System 1 / Jev)</h3>
-          <p class="text-xs text-slate-400">Telemetria das avaliações semânticas executadas nos modos noul, choice e score.</p>
+          <h3 class="text-base font-bold text-white">Calibrated Semantic Sensor (System 1 / Jev)</h3>
+          <p class="text-xs text-slate-400">Telemetry for semantic evaluations executed in noul, choice, and score modes.</p>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <!-- Total de Avaliações -->
+          <!-- Total Evaluations -->
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total de Avaliações</span>
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Evaluations</span>
               <span class="px-2 py-0.5 text-xs rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-medium">Volume</span>
             </div>
             <div class="text-2xl font-black text-white">
               {{.DORA.Semantic.TotalEvaluations}}
             </div>
-            <p class="text-xs text-slate-400">{{.DORA.Semantic.ApprovedTotal}} aprovadas • {{.DORA.Semantic.RejectedTotal}} reprovadas</p>
+            <p class="text-xs text-slate-400">{{.DORA.Semantic.ApprovedTotal}} approved • {{.DORA.Semantic.RejectedTotal}} rejected</p>
           </div>
 
-          <!-- Taxa de Aprovação -->
+          <!-- Approval Rate -->
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Taxa de Aprovação</span>
-              <span class="px-2 py-0.5 text-xs rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">Acurácia</span>
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Approval Rate</span>
+              <span class="px-2 py-0.5 text-xs rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">Accuracy</span>
             </div>
             <div class="text-2xl font-black text-white">
               {{printf "%.1f" .DORA.Semantic.ApprovalRate}}%
             </div>
-            <p class="text-xs text-slate-400">Conformidade contra threshold configurado</p>
+            <p class="text-xs text-slate-400">Compliance against configured threshold</p>
           </div>
 
-          <!-- Confiança Média -->
+          <!-- Average Confidence -->
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Confiança Média</span>
-              <span class="px-2 py-0.5 text-xs rounded bg-purple-500/10 text-purple-400 border border-purple-500/20 font-medium">Calibração</span>
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Average Confidence</span>
+              <span class="px-2 py-0.5 text-xs rounded bg-purple-500/10 text-purple-400 border border-purple-500/20 font-medium">Calibration</span>
             </div>
             <div class="text-2xl font-black text-white">
               {{printf "%.1f" (mul100 .DORA.Semantic.AverageConfidence)}}%
             </div>
-            <p class="text-xs text-slate-400">Latência média: {{if eq .DORA.Semantic.AverageDuration 0}}0s{{else}}{{.DORA.Semantic.AverageDuration}}{{end}}</p>
+            <p class="text-xs text-slate-400">Average latency: {{if eq .DORA.Semantic.AverageDuration 0}}0s{{else}}{{.DORA.Semantic.AverageDuration}}{{end}}</p>
           </div>
 
-          <!-- Distribuição por Modo -->
+          <!-- Distribution by Mode -->
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Distribuição por Modo</span>
-              <span class="px-2 py-0.5 text-xs rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 font-medium">Modos</span>
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Distribution by Mode</span>
+              <span class="px-2 py-0.5 text-xs rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 font-medium">Modes</span>
             </div>
             <div class="flex items-center gap-3 text-sm font-mono text-slate-200 pt-1">
               <span>noul: <strong>{{modeCount .DORA.Semantic.ByMode "noul"}}</strong></span>
               <span>choice: <strong>{{modeCount .DORA.Semantic.ByMode "choice"}}</strong></span>
               <span>score: <strong>{{modeCount .DORA.Semantic.ByMode "score"}}</strong></span>
             </div>
-            <p class="text-xs text-slate-400">Contagem acumulada por primitiva</p>
+            <p class="text-xs text-slate-400">Cumulative count by primitive</p>
           </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <!-- Distribuição por Provider -->
+          <!-- Distribution by Provider -->
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-3">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Distribuição por Provider</span>
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Distribution by Provider</span>
               <span class="px-2 py-0.5 text-xs rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-medium">Providers</span>
             </div>
             {{$providers := sortedBreakdown .DORA.Semantic.ByProvider}}
@@ -464,15 +464,15 @@ const dashboardHTMLTemplate = `<!DOCTYPE html>
               {{end}}
             </div>
             {{else}}
-            <p class="text-xs text-slate-500">Nenhum provider registrado</p>
+            <p class="text-xs text-slate-500">No providers recorded</p>
             {{end}}
           </div>
 
-          <!-- Distribuição por Modelo -->
+          <!-- Distribution by Model -->
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-3">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Distribuição por Modelo</span>
-              <span class="px-2 py-0.5 text-xs rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">Modelos</span>
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Distribution by Model</span>
+              <span class="px-2 py-0.5 text-xs rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">Models</span>
             </div>
             {{$models := sortedBreakdown .DORA.Semantic.ByModel}}
             {{if $models}}
@@ -490,18 +490,18 @@ const dashboardHTMLTemplate = `<!DOCTYPE html>
               {{end}}
             </div>
             {{else}}
-            <p class="text-xs text-slate-500">Nenhum modelo registrado</p>
+            <p class="text-xs text-slate-500">No models recorded</p>
             {{end}}
           </div>
         </div>
       </div>
 
-      <!-- Atalhos Deliberados (Shortcuts / Debt Ledger) -->
+      <!-- Deliberate Shortcuts (Shortcuts / Debt Ledger) -->
       <div class="pt-4 border-t border-slate-800/80 space-y-4">
         <div class="flex items-center justify-between">
           <div>
-            <h3 class="text-base font-bold text-white">Atalhos Deliberados (Debt Ledger)</h3>
-            <p class="text-xs text-slate-400">Inventário de simplificações conscientes (// shortcut:) com limites conhecidos e gatilhos de evolução.</p>
+            <h3 class="text-base font-bold text-white">Deliberate Shortcuts (Debt Ledger)</h3>
+            <p class="text-xs text-slate-400">Inventory of intentional simplifications (// shortcut:) with known limits and upgrade triggers.</p>
           </div>
           <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
             Total: {{.Shortcuts.Total}}
@@ -514,9 +514,9 @@ const dashboardHTMLTemplate = `<!DOCTYPE html>
             <table class="w-full text-left border-collapse text-sm">
               <thead>
                 <tr class="border-b border-slate-800 bg-slate-900/80 text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                  <th class="px-4 py-3">Arquivo:Linha</th>
-                  <th class="px-4 py-3">Limite Conhecido</th>
-                  <th class="px-4 py-3">Gatilho de Evolução (Upgrade)</th>
+                  <th class="px-4 py-3">File:Line</th>
+                  <th class="px-4 py-3">Known Limit</th>
+                  <th class="px-4 py-3">Upgrade Trigger</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-800/60">
@@ -533,26 +533,26 @@ const dashboardHTMLTemplate = `<!DOCTYPE html>
         </div>
         {{else}}
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-xs text-slate-500">
-          Nenhum atalho deliberado registrado no código-fonte.
+          No deliberate shortcuts recorded in the source code.
         </div>
         {{end}}
       </div>
     </section>
 
-    <!-- Aba 2: Esteira de Skills -->
+    <!-- Tab 2: Skills Pipeline -->
     <section id="tab-pipeline" class="tab-content hidden space-y-6">
       <div>
-        <h2 class="text-lg font-bold text-white">Esteira de Execução e Catálogo de Skills Nativas</h2>
-        <p class="text-sm text-slate-400">Fluxo determinístico com gates e transição automatizada entre agentes.</p>
+        <h2 class="text-lg font-bold text-white">Execution Pipeline and Native Skills Catalog</h2>
+        <p class="text-sm text-slate-400">Deterministic workflow with gates and automated agent transitions.</p>
       </div>
 
-      <!-- Steps da Esteira Visual -->
+      <!-- Visual Pipeline Steps -->
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 overflow-x-auto shadow-sm">
-        <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-4">Fluxo Principal da Esteira</div>
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-4">Main Pipeline Flow</div>
         <div class="flex items-center gap-2 min-w-[900px]">
           <div class="flex-1 bg-slate-800/80 border border-slate-700/60 rounded-lg p-3 text-center">
             <div class="text-xs font-bold text-indigo-400">1. pm-triage</div>
-            <div class="text-xs text-slate-400 mt-1">Triagem &amp; Escopo</div>
+            <div class="text-xs text-slate-400 mt-1">Triage &amp; Scope</div>
           </div>
           <div class="text-slate-500 font-bold">→</div>
           <div class="flex-1 bg-slate-800/80 border border-slate-700/60 rounded-lg p-3 text-center">
@@ -562,7 +562,7 @@ const dashboardHTMLTemplate = `<!DOCTYPE html>
           <div class="text-slate-500 font-bold">→</div>
           <div class="flex-1 bg-slate-800/80 border border-slate-700/60 rounded-lg p-3 text-center">
             <div class="text-xs font-bold text-indigo-400">3. test-writer</div>
-            <div class="text-xs text-slate-400 mt-1">Testes Red Phase</div>
+            <div class="text-xs text-slate-400 mt-1">Red-Phase Tests</div>
           </div>
           <div class="text-slate-500 font-bold">→</div>
           <div class="flex-1 bg-slate-800/80 border border-slate-700/60 rounded-lg p-3 text-center">
@@ -572,22 +572,22 @@ const dashboardHTMLTemplate = `<!DOCTYPE html>
           <div class="text-slate-500 font-bold">→</div>
           <div class="flex-1 bg-slate-800/80 border border-slate-700/60 rounded-lg p-3 text-center">
             <div class="text-xs font-bold text-indigo-400">5. code-reviewer</div>
-            <div class="text-xs text-slate-400 mt-1">Revisão Estática</div>
+            <div class="text-xs text-slate-400 mt-1">Static Review</div>
           </div>
           <div class="text-slate-500 font-bold">→</div>
           <div class="flex-1 bg-slate-800/80 border border-slate-700/60 rounded-lg p-3 text-center">
             <div class="text-xs font-bold text-indigo-400">6. security-review</div>
-            <div class="text-xs text-slate-400 mt-1">Auditoria Shift-Left</div>
+            <div class="text-xs text-slate-400 mt-1">Shift-Left Audit</div>
           </div>
           <div class="text-slate-500 font-bold">→</div>
           <div class="flex-1 bg-slate-800/80 border border-slate-700/60 rounded-lg p-3 text-center">
             <div class="text-xs font-bold text-indigo-400">7. qa-validation</div>
-            <div class="text-xs text-slate-400 mt-1">Validação dos Gates</div>
+            <div class="text-xs text-slate-400 mt-1">Gate Validation</div>
           </div>
           <div class="text-slate-500 font-bold">→</div>
           <div class="flex-1 bg-slate-800/80 border border-slate-700/60 rounded-lg p-3 text-center">
             <div class="text-xs font-bold text-indigo-400">8. docs-update</div>
-            <div class="text-xs text-slate-400 mt-1">Relatório &amp; Doc</div>
+            <div class="text-xs text-slate-400 mt-1">Report &amp; Docs</div>
           </div>
           <div class="text-slate-500 font-bold">→</div>
           <div class="flex-1 bg-slate-800/80 border border-slate-700/60 rounded-lg p-3 text-center">
@@ -597,16 +597,16 @@ const dashboardHTMLTemplate = `<!DOCTYPE html>
         </div>
       </div>
 
-      <!-- Catálogo das 16 Skills -->
+      <!-- Catalog of 16 Skills -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {{range .Skills}}
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm space-y-2">
           <div class="flex items-center justify-between">
             <span class="font-mono text-sm font-semibold text-white">{{.Name}}</span>
             {{if .Optional}}
-            <span class="px-2 py-0.5 text-xs rounded bg-slate-800 text-slate-400 border border-slate-700">Opcional</span>
+            <span class="px-2 py-0.5 text-xs rounded bg-slate-800 text-slate-400 border border-slate-700">Optional</span>
             {{else}}
-            <span class="px-2 py-0.5 text-xs rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-semibold">Obrigatória</span>
+            <span class="px-2 py-0.5 text-xs rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-semibold">Required</span>
             {{end}}
           </div>
           <p class="text-xs text-slate-400 leading-relaxed">{{.Description}}</p>
@@ -615,12 +615,12 @@ const dashboardHTMLTemplate = `<!DOCTYPE html>
       </div>
     </section>
 
-    <!-- Aba 3: Entregas Recentes -->
+    <!-- Tab 3: Recent Deliveries -->
     <section id="tab-deliveries" class="tab-content hidden space-y-6">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-lg font-bold text-white">Histórico e Status de Deliveries</h2>
-          <p class="text-sm text-slate-400">Entregas formalizadas registradas no arquivo de índice do pipeline.</p>
+          <h2 class="text-lg font-bold text-white">Delivery History and Status</h2>
+          <p class="text-sm text-slate-400">Formalized deliveries recorded in the pipeline index file.</p>
         </div>
       </div>
 
@@ -631,9 +631,9 @@ const dashboardHTMLTemplate = `<!DOCTYPE html>
               <tr class="border-b border-slate-800 bg-slate-900/80 text-xs font-semibold text-slate-400 uppercase tracking-wider">
                 <th class="px-4 py-3">ID</th>
                 <th class="px-4 py-3">Task</th>
-                <th class="px-4 py-3">Título</th>
-                <th class="px-4 py-3">Tipo</th>
-                <th class="px-4 py-3">Data</th>
+                <th class="px-4 py-3">Title</th>
+                <th class="px-4 py-3">Type</th>
+                <th class="px-4 py-3">Date</th>
                 <th class="px-4 py-3">Status</th>
               </tr>
             </thead>
@@ -661,7 +661,7 @@ const dashboardHTMLTemplate = `<!DOCTYPE html>
               {{else}}
               <tr>
                 <td colspan="6" class="px-4 py-8 text-center text-sm text-slate-500">
-                  Nenhuma delivery registrada no momento.
+                  No deliveries recorded yet.
                 </td>
               </tr>
               {{end}}
@@ -671,11 +671,11 @@ const dashboardHTMLTemplate = `<!DOCTYPE html>
       </div>
     </section>
 
-    <!-- Aba 4: Pilares de Governança -->
+    <!-- Tab 4: Governance Pillars -->
     <section id="tab-pillars" class="tab-content hidden space-y-6">
       <div>
-        <h2 class="text-lg font-bold text-white">Quatro Pilares Fundamentais de Governança</h2>
-        <p class="text-sm text-slate-400">Salvaguardas que garantem autonomia sem alucinação e conformidade determinística.</p>
+        <h2 class="text-lg font-bold text-white">Four Core Governance Pillars</h2>
+        <p class="text-sm text-slate-400">Safeguards ensuring hallucination-free autonomy and deterministic compliance.</p>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -695,7 +695,7 @@ const dashboardHTMLTemplate = `<!DOCTYPE html>
   </main>
 
   <footer class="border-t border-slate-800 bg-slate-950 py-6 text-center text-xs text-slate-500">
-    pipeline-ai • Toolkit de Governança Determinística para Agentes de IA
+    pipeline-ai • Deterministic Governance Toolkit for AI Agents
   </footer>
 
   <script>
@@ -731,7 +731,7 @@ var parsedTemplate = template.Must(template.New("dashboard").Funcs(template.Func
 	"sortedBreakdown": sortedBreakdown,
 }).Parse(dashboardHTMLTemplate))
 
-// RenderHTML renderiza a página HTML interativa autocontida com TailwindCSS a partir dos dados agregados.
+// RenderHTML renders the self-contained interactive HTML page with TailwindCSS from the aggregated data.
 func RenderHTML(data *DashboardData) (string, error) {
 	if data == nil {
 		return "", ErrNilData
@@ -745,7 +745,7 @@ func RenderHTML(data *DashboardData) (string, error) {
 	return buf.String(), nil
 }
 
-// GenerateDashboardHTML é um alias para RenderHTML.
+// GenerateDashboardHTML is an alias for RenderHTML.
 func GenerateDashboardHTML(data *DashboardData) (string, error) {
 	return RenderHTML(data)
 }
