@@ -1,8 +1,8 @@
-# {{PROJECT_NAME}}
+# pipeline-ai
 
-{{ONE_SENTENCE_ABOUT_WHAT_THE_PROJECT_DOES}}
+Deterministic governance, multi-agent orchestration, MCP server, calibrated semantic sensing, and DORA telemetry toolkit in pure Go 1.24+.
 
-**Format:** {{desktop | api}} · **Database:** {{PostgreSQL | MongoDB | DynamoDB}}
+**Format:** CLI / MCP Toolkit (Pure Go stdlib) · **State:** Local JSON (`.pipeline-state/`)
 
 ---
 

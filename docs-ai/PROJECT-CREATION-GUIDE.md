@@ -14,13 +14,13 @@
 
 ## 2. How to Create a New Project (1 Command)
 
-Create the new project directory and run `pipeline-init` directly via `go run`:
+Create the new project directory and run `pipeline-ai init` directly via `go run` (the legacy `cmd/pipeline-init` alias also remains available):
 
 ```bash
 mkdir ~/workspace/my-new-app
 cd ~/workspace/my-new-app
 
-go run github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-init@latest
+go run github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-ai@latest init
 ```
 
 The utility starts in **interactive mode**, prompting for:
@@ -37,9 +37,9 @@ The utility starts in **interactive mode**, prompting for:
 
 ---
 
-## 3. Non-Interactive Creation (Via Flags)
+## 3. Non-Interactive Creation & Dry-Run (Via Flags)
 
-For automation scripts or quick initialization without prompts:
+For automation scripts, CI pipelines, or AI agents without interactive prompts (supports `-non-interactive`, `-dry-run`, and `-json`):
 
 ### CLI / Terminal Example (Pure Go):
 ```bash
@@ -47,25 +47,28 @@ go run github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-ai@latest ini
   -name=my-cli \
   -type=cli \
   -db=postgres \
-  -module=github.com/rodrigodosanjosoliveira/my-cli
+  -module=github.com/rodrigodosanjosoliveira/my-cli \
+  -non-interactive -json
 ```
 
 ### Desktop Example (Wails v3 + PostgreSQL):
 ```bash
-go run github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-init@latest \
+go run github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-ai@latest init \
   -name=desktop-manager \
   -type=desktop \
   -db=postgres \
-  -module=github.com/rodrigodosanjosoliveira/desktop-manager
+  -module=github.com/rodrigodosanjosoliveira/desktop-manager \
+  -non-interactive
 ```
 
-### API Example (Go API + MongoDB):
+### API Example (Go API + MongoDB) with `-dry-run` Preview:
 ```bash
-go run github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-init@latest \
+go run github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-ai@latest init \
   -name=catalog-api \
   -type=api \
   -db=mongo \
-  -module=github.com/rodrigodosanjosoliveira/catalog-api
+  -module=github.com/rodrigodosanjosoliveira/catalog-api \
+  -non-interactive -dry-run -json
 ```
 
 ---
@@ -79,10 +82,10 @@ Running the command scaffolds a ready-to-use project:
 | **Git & Hooks** | `git init` executed, `.githooks/pre-push` hook installed (blocking direct pushes to `main`), and `.gitignore` configured for Go and credentials. |
 | **Go & Toolchain** | `go.mod` initialized with `tool` directives pointing to `pipeline-hook` and `pipeline-validate`. |
 | **Antigravity Hooks** | `.agents/hooks.json` configured with `PreToolUse` (active blocking of protected paths) and `PostToolUse` (`gofmt -w .`). |
-| **Native Skills** | All pipeline skills installed under `.agents/skills/` (`pm-triage`, `architecture-guardrails`, `test-writer`, `dev-implementation`, `code-reviewer`, `security-review`, `supply-chain-review`, `qa-validation`, `release-ops`, `docs-update`, `git-delivery`, `agent-auditor`). |
-| **Governance Rules** | `AGENTS.md` and `GEMINI.md` populated from templates; contextual rules under `.agents/rules/`. |
+| **Native Skills (17)** | All 17 pipeline skills installed under `.agents/skills/` (`pm-triage`, `architecture-guardrails`, `data-model`, `test-writer`, `dev-implementation`, `code-reviewer`, `migration-reviewer`, `query-performance`, `security-review`, `supply-chain-review`, `qa-validation`, `release-ops`, `docs-update`, `git-delivery`, `pr-resolver`, `context-loader`, `agent-auditor`). |
+| **Governance Rules** | `AGENTS.md`, `GEMINI.md`, and `CLAUDE.md` populated from templates; contextual rules under `.agents/rules/`. |
 | **Go Governance** | `.pipeline-ai.json` configured according to the chosen format (`desktop`, `api`, or `cli`). |
-| **Root Documentation** | `docs-ai/01-GLOBAL-INVARIANTS.md`, `docs-ai/03-MODULE-QUICK-MAP.md`, `docs-ai/DECISIONS.md`, and deliveries structure with `INDEX.md`. |
+| **Root Documentation** | `docs-ai/01-GLOBAL-INVARIANTS.md`, `docs-ai/03-MODULE-QUICK-MAP.md`, `docs-ai/DECISIONS.md`, `docs-ai/agents/08-HANDOFF-CONTRACT.md`, and deliveries structure with `INDEX.md`. |
 | **Taskfile & Starter Code** | `Taskfile.yml` with deterministic tasks (`build`, `test`, `vet`, `validate`) and initial Go entrypoint (`main.go`). |
 
 ---
