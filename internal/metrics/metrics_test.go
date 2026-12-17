@@ -17,53 +17,53 @@ func TestLoad_Tolerance(t *testing.T) {
 		check      func(t *testing.T, data *MetricsData)
 	}{
 		{
-			name: "arquivo ausente deve retornar estrutura inicializada sem erro",
+			name: "missing file returns initialized struct without error",
 			setup: func(t *testing.T, dir string) {
-				// não cria nada
+				// create nothing
 			},
 			wantNilErr: true,
 			check: func(t *testing.T, data *MetricsData) {
 				if data == nil {
-					t.Fatal("esperava estrutura de métricas não-nula para arquivo ausente")
+					t.Fatal("expected non-nil metrics struct for missing file")
 				}
 				if len(data.Events) != 0 || len(data.Deliveries) != 0 || len(data.Stages) != 0 {
-					t.Errorf("esperava dados vazios, obteve %+v", data)
+					t.Errorf("expected empty data, got %+v", data)
 				}
 			},
 		},
 		{
-			name: "arquivo vazio deve retornar estrutura inicializada sem erro",
+			name: "empty file returns initialized struct without error",
 			setup: func(t *testing.T, dir string) {
 				stateDir := filepath.Join(dir, DirName)
 				if err := os.MkdirAll(stateDir, 0o755); err != nil {
-					t.Fatalf("erro ao criar dir: %v", err)
+					t.Fatalf("failed to create dir: %v", err)
 				}
 				if err := os.WriteFile(filepath.Join(stateDir, FileName), []byte("   \n"), 0o644); err != nil {
-					t.Fatalf("erro ao escrever arquivo vazio: %v", err)
+					t.Fatalf("failed to write empty file: %v", err)
 				}
 			},
 			wantNilErr: true,
 			check: func(t *testing.T, data *MetricsData) {
 				if data == nil {
-					t.Fatal("esperava estrutura não-nula para arquivo vazio")
+					t.Fatal("expected non-nil struct for empty file")
 				}
 			},
 		},
 		{
-			name: "arquivo corrompido deve retornar erro",
+			name: "corrupted file returns error",
 			setup: func(t *testing.T, dir string) {
 				stateDir := filepath.Join(dir, DirName)
 				if err := os.MkdirAll(stateDir, 0o755); err != nil {
-					t.Fatalf("erro ao criar dir: %v", err)
+					t.Fatalf("failed to create dir: %v", err)
 				}
 				if err := os.WriteFile(filepath.Join(stateDir, FileName), []byte("{invalid-json"), 0o644); err != nil {
-					t.Fatalf("erro ao escrever arquivo corrompido: %v", err)
+					t.Fatalf("failed to write corrupted file: %v", err)
 				}
 			},
 			wantNilErr: false,
 			check: func(t *testing.T, data *MetricsData) {
 				if data != nil {
-					t.Errorf("esperava data nil ao falhar por corrupção, obteve %+v", data)
+					t.Errorf("expected nil data on corruption failure, got %+v", data)
 				}
 			},
 		},
@@ -76,10 +76,10 @@ func TestLoad_Tolerance(t *testing.T) {
 
 			data, err := Load(dir)
 			if tt.wantNilErr && err != nil {
-				t.Fatalf("esperava erro nil, obteve: %v", err)
+				t.Fatalf("expected nil error, got: %v", err)
 			}
 			if !tt.wantNilErr && err == nil {
-				t.Fatal("esperava erro, mas obteve nil")
+				t.Fatal("expected error, got nil")
 			}
 			if tt.check != nil {
 				tt.check(t, data)
@@ -97,14 +97,14 @@ func TestSaveAndLoad(t *testing.T) {
 		data *MetricsData
 	}{
 		{
-			name: "dados vazios com versão",
+			name: "empty data with version",
 			data: &MetricsData{
 				Version:   1,
 				UpdatedAt: now,
 			},
 		},
 		{
-			name: "dados completos com eventos, stages e deliveries",
+			name: "full data with events, stages, and deliveries",
 			data: &MetricsData{
 				Version:   1,
 				UpdatedAt: now,
@@ -116,7 +116,7 @@ func TestSaveAndLoad(t *testing.T) {
 						Timestamp:  now,
 						Duration:   15 * time.Minute,
 						Success:    true,
-						Message:    "deploy sucesso",
+						Message:    "deploy succeeded",
 					},
 					{
 						ID:         "evt-2",
@@ -166,25 +166,25 @@ func TestSaveAndLoad(t *testing.T) {
 			dir := t.TempDir()
 
 			if err := Save(dir, tt.data); err != nil {
-				t.Fatalf("Save falhou: %v", err)
+				t.Fatalf("Save failed: %v", err)
 			}
 
 			loaded, err := Load(dir)
 			if err != nil {
-				t.Fatalf("Load falhou: %v", err)
+				t.Fatalf("Load failed: %v", err)
 			}
 
 			if loaded.Version != tt.data.Version {
-				t.Errorf("Version: esperado %d, obtido %d", tt.data.Version, loaded.Version)
+				t.Errorf("Version: want %d, got %d", tt.data.Version, loaded.Version)
 			}
 			if len(loaded.Events) != len(tt.data.Events) {
-				t.Errorf("Events: esperado %d, obtido %d", len(tt.data.Events), len(loaded.Events))
+				t.Errorf("Events: want %d, got %d", len(tt.data.Events), len(loaded.Events))
 			}
 			if len(loaded.Stages) != len(tt.data.Stages) {
-				t.Errorf("Stages: esperado %d, obtido %d", len(tt.data.Stages), len(loaded.Stages))
+				t.Errorf("Stages: want %d, got %d", len(tt.data.Stages), len(loaded.Stages))
 			}
 			if len(loaded.Deliveries) != len(tt.data.Deliveries) {
-				t.Errorf("Deliveries: esperado %d, obtido %d", len(tt.data.Deliveries), len(loaded.Deliveries))
+				t.Errorf("Deliveries: want %d, got %d", len(tt.data.Deliveries), len(loaded.Deliveries))
 			}
 		})
 	}
@@ -197,7 +197,7 @@ func TestRecordEvent(t *testing.T) {
 		wantEvents int
 	}{
 		{
-			name: "gravação de um evento",
+			name: "recording a single event",
 			events: []Event{
 				{
 					Type:       EventDeployment,
@@ -209,7 +209,7 @@ func TestRecordEvent(t *testing.T) {
 			wantEvents: 1,
 		},
 		{
-			name: "gravação sequencial de múltiplos eventos",
+			name: "sequential recording of multiple events",
 			events: []Event{
 				{
 					Type:       EventGate,
@@ -221,7 +221,7 @@ func TestRecordEvent(t *testing.T) {
 					Type:       EventDeployment,
 					DeliveryID: "DEL-010",
 					Success:    false,
-					Message:    "falha de validação",
+					Message:    "validation failed",
 				},
 				{
 					Type:       EventRestore,
@@ -239,24 +239,24 @@ func TestRecordEvent(t *testing.T) {
 
 			for _, evt := range tt.events {
 				if err := RecordEvent(dir, evt); err != nil {
-					t.Fatalf("RecordEvent falhou: %v", err)
+					t.Fatalf("RecordEvent failed: %v", err)
 				}
 			}
 
 			loaded, err := Load(dir)
 			if err != nil {
-				t.Fatalf("Load falhou: %v", err)
+				t.Fatalf("Load failed: %v", err)
 			}
 			if len(loaded.Events) != tt.wantEvents {
-				t.Fatalf("esperado %d eventos, obtido %d", tt.wantEvents, len(loaded.Events))
+				t.Fatalf("want %d events, got %d", tt.wantEvents, len(loaded.Events))
 			}
 			lastEvt := loaded.Events[len(loaded.Events)-1]
 			wantLast := tt.events[len(tt.events)-1]
 			if lastEvt.Type != wantLast.Type {
-				t.Errorf("Type do último evento: esperado %s, obtido %s", wantLast.Type, lastEvt.Type)
+				t.Errorf("last event Type: want %s, got %s", wantLast.Type, lastEvt.Type)
 			}
 			if lastEvt.Success != wantLast.Success {
-				t.Errorf("Success do último evento: esperado %v, obtido %v", wantLast.Success, lastEvt.Success)
+				t.Errorf("last event Success: want %v, got %v", wantLast.Success, lastEvt.Success)
 			}
 		})
 	}
@@ -274,7 +274,7 @@ func TestRecordStageDuration(t *testing.T) {
 		wantStages int
 	}{
 		{
-			name: "gravação de stages individuais",
+			name: "recording individual stages",
 			stages: []struct {
 				deliveryID string
 				stage      string
@@ -295,19 +295,19 @@ func TestRecordStageDuration(t *testing.T) {
 
 			for _, s := range tt.stages {
 				if err := RecordStageDuration(dir, s.deliveryID, s.stage, s.duration, s.success); err != nil {
-					t.Fatalf("RecordStageDuration falhou: %v", err)
+					t.Fatalf("RecordStageDuration failed: %v", err)
 				}
 			}
 
 			loaded, err := Load(dir)
 			if err != nil {
-				t.Fatalf("Load falhou: %v", err)
+				t.Fatalf("Load failed: %v", err)
 			}
 			if len(loaded.Stages) != tt.wantStages {
-				t.Fatalf("esperado %d stages, obtido %d", tt.wantStages, len(loaded.Stages))
+				t.Fatalf("want %d stages, got %d", tt.wantStages, len(loaded.Stages))
 			}
 			if loaded.Stages[0].Stage != "doctor" {
-				t.Errorf("primeiro stage: esperado 'doctor', obtido %s", loaded.Stages[0].Stage)
+				t.Errorf("first stage: want 'doctor', got %s", loaded.Stages[0].Stage)
 			}
 		})
 	}
@@ -333,7 +333,7 @@ func TestCalculateDORA(t *testing.T) {
 		wantErr bool
 	}{
 		{
-			name: "histórico vazio não causa divisão por zero ou pânico",
+			name: "empty history does not cause division by zero or panic",
 			data: &MetricsData{},
 			want: DORAMetrics{
 				DeploymentFrequency: 0,
@@ -346,7 +346,7 @@ func TestCalculateDORA(t *testing.T) {
 			},
 		},
 		{
-			name: "múltiplas entregas todas com sucesso",
+			name: "multiple deliveries all succeeding",
 			data: &MetricsData{
 				Deliveries: []DeliveryMetric{
 					{DeliveryID: "DEL-1", StartedAt: t1, CompletedAt: &c1, Success: true, LeadTime: 1 * time.Hour},
@@ -362,20 +362,20 @@ func TestCalculateDORA(t *testing.T) {
 				},
 			},
 			opts: []DORAOptions{
-				{Window: 4 * 24 * time.Hour}, // 4 dias
+				{Window: 4 * 24 * time.Hour}, // 4 days
 			},
 			want: DORAMetrics{
-				DeploymentFrequency: 1.0, // 4 deploys / 4 dias = 1 deploy/dia
+				DeploymentFrequency: 1.0, // 4 deploys / 4 days = 1 deploy/day
 				DeploymentsTotal:    4,
 				LeadTimeForChanges:  2*time.Hour + 30*time.Minute, // (1h + 2h + 3h + 4h) / 4 = 2.5h
-				ChangeFailureRate:   0.0,                          // 0 falhas em 4 deploys = 0%
+				ChangeFailureRate:   0.0,                          // 0 failures in 4 deploys = 0%
 				FailedDeployments:   0,
 				TimeToRestore:       0,
 				RestoresTotal:       0,
 			},
 		},
 		{
-			name: "histórico misto com falha e restauração (CFR e MTTR)",
+			name: "mixed history with failure and restore (CFR and MTTR)",
 			data: &MetricsData{
 				Deliveries: []DeliveryMetric{
 					{DeliveryID: "DEL-1", StartedAt: t1, CompletedAt: &c1, Success: true, LeadTime: 2 * time.Hour},
@@ -388,7 +388,7 @@ func TestCalculateDORA(t *testing.T) {
 					{Type: EventDeployment, Timestamp: c2, Success: true},
 					{Type: EventDeployment, Timestamp: c3, Success: true},
 					{Type: EventDeployment, Timestamp: c4, Success: false},
-					// Incidente e restauração
+					// Incident and restore
 					{Type: EventRestore, Timestamp: c4.Add(30 * time.Minute), Duration: 30 * time.Minute, Success: true},
 				},
 			},
@@ -399,7 +399,7 @@ func TestCalculateDORA(t *testing.T) {
 				DeploymentFrequency: 1.0,
 				DeploymentsTotal:    4,
 				LeadTimeForChanges:  2 * time.Hour,
-				ChangeFailureRate:   25.0, // 1 falha em 4 = 25%
+				ChangeFailureRate:   25.0, // 1 failure in 4 = 25%
 				FailedDeployments:   1,
 				TimeToRestore:       30 * time.Minute,
 				RestoresTotal:       1,
@@ -412,25 +412,25 @@ func TestCalculateDORA(t *testing.T) {
 			got := CalculateDORA(tt.data, tt.opts...)
 
 			if got.DeploymentsTotal != tt.want.DeploymentsTotal {
-				t.Errorf("DeploymentsTotal: esperado %d, obtido %d", tt.want.DeploymentsTotal, got.DeploymentsTotal)
+				t.Errorf("DeploymentsTotal: want %d, got %d", tt.want.DeploymentsTotal, got.DeploymentsTotal)
 			}
 			if got.DeploymentFrequency != tt.want.DeploymentFrequency {
-				t.Errorf("DeploymentFrequency: esperado %v, obtido %v", tt.want.DeploymentFrequency, got.DeploymentFrequency)
+				t.Errorf("DeploymentFrequency: want %v, got %v", tt.want.DeploymentFrequency, got.DeploymentFrequency)
 			}
 			if got.LeadTimeForChanges != tt.want.LeadTimeForChanges {
-				t.Errorf("LeadTimeForChanges: esperado %v, obtido %v", tt.want.LeadTimeForChanges, got.LeadTimeForChanges)
+				t.Errorf("LeadTimeForChanges: want %v, got %v", tt.want.LeadTimeForChanges, got.LeadTimeForChanges)
 			}
 			if got.ChangeFailureRate != tt.want.ChangeFailureRate {
-				t.Errorf("ChangeFailureRate: esperado %v, obtido %v", tt.want.ChangeFailureRate, got.ChangeFailureRate)
+				t.Errorf("ChangeFailureRate: want %v, got %v", tt.want.ChangeFailureRate, got.ChangeFailureRate)
 			}
 			if got.FailedDeployments != tt.want.FailedDeployments {
-				t.Errorf("FailedDeployments: esperado %d, obtido %d", tt.want.FailedDeployments, got.FailedDeployments)
+				t.Errorf("FailedDeployments: want %d, got %d", tt.want.FailedDeployments, got.FailedDeployments)
 			}
 			if got.TimeToRestore != tt.want.TimeToRestore {
-				t.Errorf("TimeToRestore: esperado %v, obtido %v", tt.want.TimeToRestore, got.TimeToRestore)
+				t.Errorf("TimeToRestore: want %v, got %v", tt.want.TimeToRestore, got.TimeToRestore)
 			}
 			if got.RestoresTotal != tt.want.RestoresTotal {
-				t.Errorf("RestoresTotal: esperado %d, obtido %d", tt.want.RestoresTotal, got.RestoresTotal)
+				t.Errorf("RestoresTotal: want %d, got %d", tt.want.RestoresTotal, got.RestoresTotal)
 			}
 		})
 	}
@@ -452,15 +452,15 @@ func TestGetDORA(t *testing.T) {
 	}
 
 	if err := Save(dir, data); err != nil {
-		t.Fatalf("Save falhou: %v", err)
+		t.Fatalf("Save failed: %v", err)
 	}
 
 	dora, err := GetDORA(dir)
 	if err != nil {
-		t.Fatalf("GetDORA falhou: %v", err)
+		t.Fatalf("GetDORA failed: %v", err)
 	}
 	if dora.DeploymentsTotal != 1 {
-		t.Errorf("DeploymentsTotal: esperado 1, obtido %d", dora.DeploymentsTotal)
+		t.Errorf("DeploymentsTotal: want 1, got %d", dora.DeploymentsTotal)
 	}
 }
 
@@ -474,7 +474,7 @@ func TestRecordSemanticEval(t *testing.T) {
 		confidence float64
 	}{
 		{
-			name:       "registro de avaliação noul com sucesso",
+			name:       "record successful noul evaluation",
 			deliveryID: "DEL-029",
 			mode:       "noul",
 			duration:   45 * time.Millisecond,
@@ -482,7 +482,7 @@ func TestRecordSemanticEval(t *testing.T) {
 			confidence: 0.95,
 		},
 		{
-			name:       "registro de avaliação choice com falha",
+			name:       "record failed choice evaluation",
 			deliveryID: "DEL-029",
 			mode:       "choice",
 			duration:   120 * time.Millisecond,
@@ -490,7 +490,7 @@ func TestRecordSemanticEval(t *testing.T) {
 			confidence: 0.62,
 		},
 		{
-			name:       "registro de avaliação score sem delivery ativa",
+			name:       "record score evaluation without active delivery",
 			deliveryID: "",
 			mode:       "score",
 			duration:   80 * time.Millisecond,
@@ -503,32 +503,32 @@ func TestRecordSemanticEval(t *testing.T) {
 	for i, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if err := RecordSemanticEval(dir, tt.deliveryID, tt.mode, tt.duration, tt.success, tt.confidence); err != nil {
-				t.Fatalf("RecordSemanticEval falhou: %v", err)
+				t.Fatalf("RecordSemanticEval failed: %v", err)
 			}
 
 			loaded, err := Load(dir)
 			if err != nil {
-				t.Fatalf("Load falhou: %v", err)
+				t.Fatalf("Load failed: %v", err)
 			}
 			if len(loaded.Events) != i+1 {
-				t.Fatalf("esperado %d eventos, obtido %d", i+1, len(loaded.Events))
+				t.Fatalf("want %d events, got %d", i+1, len(loaded.Events))
 			}
 
 			evt := loaded.Events[i]
 			if evt.Type != EventSemanticEval {
-				t.Errorf("evt.Type = %q, esperado %q", evt.Type, EventSemanticEval)
+				t.Errorf("evt.Type = %q, want %q", evt.Type, EventSemanticEval)
 			}
 			if evt.DeliveryID != tt.deliveryID {
-				t.Errorf("evt.DeliveryID = %q, esperado %q", evt.DeliveryID, tt.deliveryID)
+				t.Errorf("evt.DeliveryID = %q, want %q", evt.DeliveryID, tt.deliveryID)
 			}
 			if evt.Duration != tt.duration {
-				t.Errorf("evt.Duration = %v, esperado %v", evt.Duration, tt.duration)
+				t.Errorf("evt.Duration = %v, want %v", evt.Duration, tt.duration)
 			}
 			if evt.Success != tt.success {
-				t.Errorf("evt.Success = %v, esperado %v", evt.Success, tt.success)
+				t.Errorf("evt.Success = %v, want %v", evt.Success, tt.success)
 			}
 			if evt.Metadata["mode"] != tt.mode && evt.Stage != tt.mode {
-				t.Errorf("esperava mode %q em Metadata[\"mode\"] ou Stage, obteve Metadata=%v Stage=%q", tt.mode, evt.Metadata, evt.Stage)
+				t.Errorf("expected mode %q in Metadata[\"mode\"] or Stage, got Metadata=%v Stage=%q", tt.mode, evt.Metadata, evt.Stage)
 			}
 		})
 	}
@@ -544,7 +544,7 @@ func TestCalculateDORASemanticSummary(t *testing.T) {
 		want SemanticSummary
 	}{
 		{
-			name: "workspace sem eventos semânticos inicializa ByMode zerado",
+			name: "workspace without semantic events initializes zeroed ByMode",
 			data: &MetricsData{
 				Events: []Event{
 					{Type: EventDeployment, Timestamp: baseTime, Success: true},
@@ -565,7 +565,7 @@ func TestCalculateDORASemanticSummary(t *testing.T) {
 			},
 		},
 		{
-			name: "múltiplos eventos EventSemanticEval nos 3 modos (noul, choice, score)",
+			name: "multiple EventSemanticEval events across all 3 modes (noul, choice, score)",
 			data: &MetricsData{
 				Events: []Event{
 					{
@@ -617,12 +617,12 @@ func TestCalculateDORASemanticSummary(t *testing.T) {
 			},
 		},
 		{
-			name: "resiliência contra confidence malformado nos metadados e filtro de janela",
+			name: "resilience against malformed confidence metadata and window filtering",
 			data: &MetricsData{
 				Events: []Event{
 					{
 						Type:      EventSemanticEval,
-						Timestamp: baseTime.Add(-48 * time.Hour), // fora da janela Since
+						Timestamp: baseTime.Add(-48 * time.Hour), // outside Since window
 						Duration:  100 * time.Millisecond,
 						Success:   false,
 						Metadata:  map[string]string{"mode": "noul", "confidence": "0.10"},
@@ -651,7 +651,7 @@ func TestCalculateDORASemanticSummary(t *testing.T) {
 				ApprovedTotal:     2,
 				RejectedTotal:     0,
 				ApprovalRate:      100.0,
-				AverageConfidence: 0.45, // (0.0 + 0.90) / 2 ou apenas válidos; validaremos tolerância
+				AverageConfidence: 0.45, // (0.0 + 0.90) / 2 or valid-only; validated within tolerance
 				AverageDuration:   40 * time.Millisecond,
 				ByMode: map[string]int{
 					"noul":   0,
@@ -667,32 +667,32 @@ func TestCalculateDORASemanticSummary(t *testing.T) {
 			got := CalculateDORA(tt.data, tt.opts...).Semantic
 
 			if got.TotalEvaluations != tt.want.TotalEvaluations {
-				t.Errorf("TotalEvaluations = %d, esperado %d", got.TotalEvaluations, tt.want.TotalEvaluations)
+				t.Errorf("TotalEvaluations = %d, want %d", got.TotalEvaluations, tt.want.TotalEvaluations)
 			}
 			if got.ApprovedTotal != tt.want.ApprovedTotal {
-				t.Errorf("ApprovedTotal = %d, esperado %d", got.ApprovedTotal, tt.want.ApprovedTotal)
+				t.Errorf("ApprovedTotal = %d, want %d", got.ApprovedTotal, tt.want.ApprovedTotal)
 			}
 			if got.RejectedTotal != tt.want.RejectedTotal {
-				t.Errorf("RejectedTotal = %d, esperado %d", got.RejectedTotal, tt.want.RejectedTotal)
+				t.Errorf("RejectedTotal = %d, want %d", got.RejectedTotal, tt.want.RejectedTotal)
 			}
 			if got.ApprovalRate != tt.want.ApprovalRate {
-				t.Errorf("ApprovalRate = %v, esperado %v", got.ApprovalRate, tt.want.ApprovalRate)
+				t.Errorf("ApprovalRate = %v, want %v", got.ApprovalRate, tt.want.ApprovalRate)
 			}
 			if got.AverageDuration != tt.want.AverageDuration {
-				t.Errorf("AverageDuration = %v, esperado %v", got.AverageDuration, tt.want.AverageDuration)
+				t.Errorf("AverageDuration = %v, want %v", got.AverageDuration, tt.want.AverageDuration)
 			}
 			if got.ByMode == nil {
-				t.Fatalf("ByMode não deve ser nil")
+				t.Fatalf("ByMode must not be nil")
 			}
 			for mode, wantCount := range tt.want.ByMode {
 				if got.ByMode[mode] != wantCount {
-					t.Errorf("ByMode[%q] = %d, esperado %d", mode, got.ByMode[mode], wantCount)
+					t.Errorf("ByMode[%q] = %d, want %d", mode, got.ByMode[mode], wantCount)
 				}
 			}
 			if tt.want.TotalEvaluations == 4 {
 				diff := got.AverageConfidence - tt.want.AverageConfidence
 				if diff < -0.001 || diff > 0.001 {
-					t.Errorf("AverageConfidence = %v, esperado %v", got.AverageConfidence, tt.want.AverageConfidence)
+					t.Errorf("AverageConfidence = %v, want %v", got.AverageConfidence, tt.want.AverageConfidence)
 				}
 			}
 		})
@@ -715,7 +715,7 @@ func TestCalculateDORAFromGateEventsAndAutoMTTR(t *testing.T) {
 		wantMTTR          time.Duration
 	}{
 		{
-			name: "fallback EventGate com 1 falha e 2 sucessos calcula DORA e MTTR automático",
+			name: "EventGate fallback with 1 failure and 2 successes calculates DORA and automatic MTTR",
 			data: &MetricsData{
 				Events: []Event{
 					{
@@ -753,7 +753,7 @@ func TestCalculateDORAFromGateEventsAndAutoMTTR(t *testing.T) {
 			wantMTTR:          10 * time.Minute,
 		},
 		{
-			name: "múltiplos ciclos de falha e recuperação em EventDeployment sem EventRestore explícito",
+			name: "multiple failure and recovery cycles in EventDeployment without explicit EventRestore",
 			data: &MetricsData{
 				Events: []Event{
 					{
@@ -766,7 +766,7 @@ func TestCalculateDORAFromGateEventsAndAutoMTTR(t *testing.T) {
 						Type:      EventDeployment,
 						Timestamp: baseTime.Add(-40 * time.Minute),
 						Duration:  10 * time.Minute,
-						Success:   true, // restauração 1: 20m
+						Success:   true, // restore 1: 20m
 					},
 					{
 						Type:      EventDeployment,
@@ -778,13 +778,13 @@ func TestCalculateDORAFromGateEventsAndAutoMTTR(t *testing.T) {
 						Type:      EventDeployment,
 						Timestamp: baseTime.Add(-20 * time.Minute),
 						Duration:  10 * time.Minute,
-						Success:   false, // continua em estado de falha desde -30m
+						Success:   false, // remains in failed state since -30m
 					},
 					{
 						Type:      EventDeployment,
 						Timestamp: baseTime,
 						Duration:  10 * time.Minute,
-						Success:   true, // restauração 2: 30m (desde -30m)
+						Success:   true, // restore 2: 30m (since -30m)
 					},
 				},
 			},
@@ -803,22 +803,22 @@ func TestCalculateDORAFromGateEventsAndAutoMTTR(t *testing.T) {
 			got := CalculateDORA(tt.data, tt.opts...)
 
 			if got.DeploymentsTotal != tt.wantDeployments {
-				t.Errorf("DeploymentsTotal = %d, esperado %d", got.DeploymentsTotal, tt.wantDeployments)
+				t.Errorf("DeploymentsTotal = %d, want %d", got.DeploymentsTotal, tt.wantDeployments)
 			}
 			if got.FailedDeployments != tt.wantFailed {
-				t.Errorf("FailedDeployments = %d, esperado %d", got.FailedDeployments, tt.wantFailed)
+				t.Errorf("FailedDeployments = %d, want %d", got.FailedDeployments, tt.wantFailed)
 			}
 			if got.ChangeFailureRate < tt.wantCFRMin || got.ChangeFailureRate > tt.wantCFRMax {
-				t.Errorf("ChangeFailureRate = %.2f, esperado entre %.2f e %.2f", got.ChangeFailureRate, tt.wantCFRMin, tt.wantCFRMax)
+				t.Errorf("ChangeFailureRate = %.2f, want between %.2f and %.2f", got.ChangeFailureRate, tt.wantCFRMin, tt.wantCFRMax)
 			}
 			if got.LeadTimeForChanges != tt.wantLeadTime {
-				t.Errorf("LeadTimeForChanges = %v, esperado %v", got.LeadTimeForChanges, tt.wantLeadTime)
+				t.Errorf("LeadTimeForChanges = %v, want %v", got.LeadTimeForChanges, tt.wantLeadTime)
 			}
 			if got.RestoresTotal != tt.wantRestoresTotal {
-				t.Errorf("RestoresTotal = %d, esperado %d", got.RestoresTotal, tt.wantRestoresTotal)
+				t.Errorf("RestoresTotal = %d, want %d", got.RestoresTotal, tt.wantRestoresTotal)
 			}
 			if got.TimeToRestore != tt.wantMTTR {
-				t.Errorf("TimeToRestore = %v, esperado %v", got.TimeToRestore, tt.wantMTTR)
+				t.Errorf("TimeToRestore = %v, want %v", got.TimeToRestore, tt.wantMTTR)
 			}
 		})
 	}
@@ -830,39 +830,39 @@ func TestRecordDeliveryClose(t *testing.T) {
 	completedAt := openedAt.Add(45 * time.Minute)
 
 	if err := RecordDeliveryClose(dir, "DEL-033", "TASK-033", openedAt, completedAt); err != nil {
-		t.Fatalf("RecordDeliveryClose falhou: %v", err)
+		t.Fatalf("RecordDeliveryClose failed: %v", err)
 	}
 
 	data, err := Load(dir)
 	if err != nil {
-		t.Fatalf("Load falhou: %v", err)
+		t.Fatalf("Load failed: %v", err)
 	}
 
 	if len(data.Deliveries) != 1 {
-		t.Fatalf("len(Deliveries) = %d, esperado 1", len(data.Deliveries))
+		t.Fatalf("len(Deliveries) = %d, want 1", len(data.Deliveries))
 	}
 	dm := data.Deliveries[0]
 	if dm.DeliveryID != "DEL-033" || dm.TaskCode != "TASK-033" || !dm.Success {
-		t.Errorf("DeliveryMetric inesperado: %+v", dm)
+		t.Errorf("unexpected DeliveryMetric: %+v", dm)
 	}
 	if dm.LeadTime != 45*time.Minute {
-		t.Errorf("LeadTime = %v, esperado 45m", dm.LeadTime)
+		t.Errorf("LeadTime = %v, want 45m", dm.LeadTime)
 	}
 
 	if len(data.Events) != 1 {
-		t.Fatalf("len(Events) = %d, esperado 1", len(data.Events))
+		t.Fatalf("len(Events) = %d, want 1", len(data.Events))
 	}
 	evt := data.Events[0]
 	if evt.Type != EventDeployment || evt.DeliveryID != "DEL-033" || !evt.Success || evt.Stage != "delivery_close" {
-		t.Errorf("Event inesperado: %+v", evt)
+		t.Errorf("unexpected Event: %+v", evt)
 	}
 
 	dora := CalculateDORA(data)
 	if dora.DeploymentsTotal != 1 {
-		t.Errorf("dora.DeploymentsTotal = %d, esperado 1", dora.DeploymentsTotal)
+		t.Errorf("dora.DeploymentsTotal = %d, want 1", dora.DeploymentsTotal)
 	}
 	if dora.LeadTimeForChanges != 45*time.Minute {
-		t.Errorf("dora.LeadTimeForChanges = %v, esperado 45m", dora.LeadTimeForChanges)
+		t.Errorf("dora.LeadTimeForChanges = %v, want 45m", dora.LeadTimeForChanges)
 	}
 }
 
@@ -872,42 +872,42 @@ func TestRecordSemanticEvalWithProviderAndDORA(t *testing.T) {
 	t.Setenv("JEV_API_KEY", "jev-secret-api-key")
 
 	if err := RecordSemanticEvalWithProvider(dir, "DEL-043", "noul", "gemini", "gemini-4-hydrogen-low", 120*time.Millisecond, true, 0.95); err != nil {
-		t.Fatalf("RecordSemanticEvalWithProvider (gemini) falhou: %v", err)
+		t.Fatalf("RecordSemanticEvalWithProvider (gemini) failed: %v", err)
 	}
 	if err := RecordSemanticEvalWithProvider(dir, "DEL-043", "choice", "jev", "jev-v1", 80*time.Millisecond, false, 0.70); err != nil {
-		t.Fatalf("RecordSemanticEvalWithProvider (jev) falhou: %v", err)
+		t.Fatalf("RecordSemanticEvalWithProvider (jev) failed: %v", err)
 	}
 
 	dora, err := CalculateDORAWithOptions(dir, DORAOptions{})
 	if err != nil {
-		t.Fatalf("CalculateDORAWithOptions falhou: %v", err)
+		t.Fatalf("CalculateDORAWithOptions failed: %v", err)
 	}
 
 	if dora.Semantic.TotalEvaluations != 2 {
-		t.Errorf("dora.Semantic.TotalEvaluations = %d, esperado 2", dora.Semantic.TotalEvaluations)
+		t.Errorf("dora.Semantic.TotalEvaluations = %d, want 2", dora.Semantic.TotalEvaluations)
 	}
 	if dora.Semantic.ByProvider["gemini"] != 1 {
-		t.Errorf("dora.Semantic.ByProvider[\"gemini\"] = %d, esperado 1", dora.Semantic.ByProvider["gemini"])
+		t.Errorf("dora.Semantic.ByProvider[\"gemini\"] = %d, want 1", dora.Semantic.ByProvider["gemini"])
 	}
 	if dora.Semantic.ByProvider["jev"] != 1 {
-		t.Errorf("dora.Semantic.ByProvider[\"jev\"] = %d, esperado 1", dora.Semantic.ByProvider["jev"])
+		t.Errorf("dora.Semantic.ByProvider[\"jev\"] = %d, want 1", dora.Semantic.ByProvider["jev"])
 	}
 	if dora.Semantic.ByModel["gemini-4-hydrogen-low"] != 1 {
-		t.Errorf("dora.Semantic.ByModel[\"gemini-4-hydrogen-low\"] = %d, esperado 1", dora.Semantic.ByModel["gemini-4-hydrogen-low"])
+		t.Errorf("dora.Semantic.ByModel[\"gemini-4-hydrogen-low\"] = %d, want 1", dora.Semantic.ByModel["gemini-4-hydrogen-low"])
 	}
 	if dora.Semantic.ByModel["jev-v1"] != 1 {
-		t.Errorf("dora.Semantic.ByModel[\"jev-v1\"] = %d, esperado 1", dora.Semantic.ByModel["jev-v1"])
+		t.Errorf("dora.Semantic.ByModel[\"jev-v1\"] = %d, want 1", dora.Semantic.ByModel["jev-v1"])
 	}
 
-	// SEC-03: nenhuma API key pode ser persistida em .pipeline-state/metrics.json
+	// SEC-03: no API key may be persisted in .pipeline-state/metrics.json
 	rawBytes, err := os.ReadFile(filepath.Join(dir, DirName, FileName))
 	if err != nil {
-		t.Fatalf("erro ao ler metrics.json: %v", err)
+		t.Fatalf("failed to read metrics.json: %v", err)
 	}
 	raw := string(rawBytes)
 	for _, forbidden := range []string{"AIza-secret-gemini-key", "jev-secret-api-key", "api_key"} {
 		if strings.Contains(raw, forbidden) {
-			t.Errorf("metrics.json não deve conter %q (SEC-03)", forbidden)
+			t.Errorf("metrics.json must not contain %q (SEC-03)", forbidden)
 		}
 	}
 }

@@ -17,70 +17,70 @@ func TestParseComment(t *testing.T) {
 		wantOK      bool
 	}{
 		{
-			name:        "formato pipe com upgrade explicito",
-			line:        "// shortcut: armazenamento em memória | upgrade: quando exceder 10k registros",
-			wantLimit:   "armazenamento em memória",
-			wantTrigger: "quando exceder 10k registros",
+			name:        "pipe format with explicit upgrade",
+			line:        "// shortcut: in-memory storage | upgrade: when exceeding 10k records",
+			wantLimit:   "in-memory storage",
+			wantTrigger: "when exceeding 10k records",
 			wantOK:      true,
 		},
 		{
-			name:        "formato virgula simples",
-			line:        "// shortcut: buffer fixo de 512KB, migrar para streaming acima de 1MB",
-			wantLimit:   "buffer fixo de 512KB",
-			wantTrigger: "migrar para streaming acima de 1MB",
+			name:        "simple comma format",
+			line:        "// shortcut: fixed 512KB buffer, migrate to streaming above 1MB",
+			wantLimit:   "fixed 512KB buffer",
+			wantTrigger: "migrate to streaming above 1MB",
 			wantOK:      true,
 		},
 		{
-			name:        "formato com espacos extras e tabulacao",
-			line:        "\t//   shortcut:   locks locais em processo   |   upgrade:   distribuir via Redis em multi-node  ",
-			wantLimit:   "locks locais em processo",
-			wantTrigger: "distribuir via Redis em multi-node",
+			name:        "format with extra spaces and tabs",
+			line:        "\t//   shortcut:   in-process local locks   |   upgrade:   distribute via Redis in multi-node  ",
+			wantLimit:   "in-process local locks",
+			wantTrigger: "distribute via Redis in multi-node",
 			wantOK:      true,
 		},
 		{
-			name:        "formato case-insensitive SHORTCUT e UPGRADE",
-			line:        "// SHORTCUT: polling a cada 5s | UPGRADE: usar webhook quando latência < 1s for exigida",
-			wantLimit:   "polling a cada 5s",
-			wantTrigger: "usar webhook quando latência < 1s for exigida",
+			name:        "case-insensitive SHORTCUT and UPGRADE",
+			line:        "// SHORTCUT: polling every 5s | UPGRADE: use webhook when latency < 1s is required",
+			wantLimit:   "polling every 5s",
+			wantTrigger: "use webhook when latency < 1s is required",
 			wantOK:      true,
 		},
 		{
-			name:        "comentario inline apos codigo Go",
-			line:        "var cache = map[string]string{} // shortcut: mapa sem expiração | upgrade: adicionar TTL quando memória > 100MB",
-			wantLimit:   "mapa sem expiração",
-			wantTrigger: "adicionar TTL quando memória > 100MB",
+			name:        "inline comment after Go code",
+			line:        "var cache = map[string]string{} // shortcut: map without expiration | upgrade: add TTL when memory > 100MB",
+			wantLimit:   "map without expiration",
+			wantTrigger: "add TTL when memory > 100MB",
 			wantOK:      true,
 		},
 		{
-			name:        "comentario comum sem marcador shortcut",
-			line:        "// Carrega configuração do disco",
+			name:        "regular comment without shortcut marker",
+			line:        "// Load configuration from disk",
 			wantLimit:   "",
 			wantTrigger: "",
 			wantOK:      false,
 		},
 		{
-			name:        "comentario TODO tradicional ignorado",
-			line:        "// TODO: refatorar isso depois",
+			name:        "traditional TODO comment ignored",
+			line:        "// TODO: refactor this later",
 			wantLimit:   "",
 			wantTrigger: "",
 			wantOK:      false,
 		},
 		{
-			name:        "shortcut sem gatilho de evolucao (incompleto)",
-			line:        "// shortcut: apenas um limite sem gatilho",
+			name:        "shortcut without upgrade trigger (incomplete)",
+			line:        "// shortcut: only a limit without a trigger",
 			wantLimit:   "",
 			wantTrigger: "",
 			wantOK:      false,
 		},
 		{
-			name:        "shortcut vazio",
+			name:        "empty shortcut",
 			line:        "// shortcut: | upgrade: ",
 			wantLimit:   "",
 			wantTrigger: "",
 			wantOK:      false,
 		},
 		{
-			name:        "linha vazia",
+			name:        "empty line",
 			line:        "",
 			wantLimit:   "",
 			wantTrigger: "",
@@ -92,20 +92,20 @@ func TestParseComment(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			gotLimit, gotTrigger, gotOK := debt.ParseComment(tt.line)
 			if gotOK != tt.wantOK {
-				t.Fatalf("ParseComment(%q) ok = %v, esperado %v", tt.line, gotOK, tt.wantOK)
+				t.Fatalf("ParseComment(%q) ok = %v, want %v", tt.line, gotOK, tt.wantOK)
 			}
 			if gotLimit != tt.wantLimit {
-				t.Errorf("ParseComment(%q) limit = %q, esperado %q", tt.line, gotLimit, tt.wantLimit)
+				t.Errorf("ParseComment(%q) limit = %q, want %q", tt.line, gotLimit, tt.wantLimit)
 			}
 			if gotTrigger != tt.wantTrigger {
-				t.Errorf("ParseComment(%q) trigger = %q, esperado %q", tt.line, gotTrigger, tt.wantTrigger)
+				t.Errorf("ParseComment(%q) trigger = %q, want %q", tt.line, gotTrigger, tt.wantTrigger)
 			}
 		})
 	}
 }
 
 func TestScanDir(t *testing.T) {
-	t.Run("diretorio com multiplos arquivos Go, ignorando testes e pastas ocultas/vendor", func(t *testing.T) {
+	t.Run("directory with multiple Go files ignoring tests and hidden/vendor dirs", func(t *testing.T) {
 		tmpDir := t.TempDir()
 
 		writeFile := func(relPath, content string) {
@@ -121,94 +121,94 @@ func TestScanDir(t *testing.T) {
 
 		writeFile("internal/store/memory.go", `package store
 
-// TODO: comentário comum não deve entrar
-// shortcut: armazenamento JSON em arquivo único | upgrade: migrar para SQLite quando > 50MB
+// TODO: regular comment should not be included
+// shortcut: single-file JSON storage | upgrade: migrate to SQLite when > 50MB
 type MemoryStore struct{}
 
 func (m *MemoryStore) Save() {
-	// shortcut: lock global por processo, usar lock por chave acima de 100 req/s
+	// shortcut: process-wide global lock, use per-key lock above 100 req/s
 }
 `)
 
 		writeFile("cmd/app/main.go", `package main
 
-// shortcut: configuração fixa em flags | upgrade: suportar arquivo YAML se passar de 10 opções
+// shortcut: fixed CLI flags config | upgrade: support YAML file if options exceed 10
 func main() {}
 `)
 
-		// Arquivos que DEVEM ser ignorados:
+		// Files that MUST be ignored:
 		writeFile("internal/store/memory_test.go", `package store
-// shortcut: falso positivo em arquivo de teste | upgrade: nunca deve aparecer
+// shortcut: false positive in test file | upgrade: must never appear
 `)
 		writeFile(".git/hooks/hook.go", `package hooks
-// shortcut: falso positivo em .git | upgrade: nunca deve aparecer
+// shortcut: false positive in .git | upgrade: must never appear
 `)
 		writeFile(".hidden/secret.go", `package hidden
-// shortcut: falso positivo em pasta oculta | upgrade: nunca deve aparecer
+// shortcut: false positive in hidden dir | upgrade: must never appear
 `)
 		writeFile("vendor/pkg/dep.go", `package dep
-// shortcut: falso positivo em vendor | upgrade: nunca deve aparecer
+// shortcut: false positive in vendor | upgrade: must never appear
 `)
 		writeFile("node_modules/pkg/index.go", `package idx
-// shortcut: falso positivo em node_modules | upgrade: nunca deve aparecer
+// shortcut: false positive in node_modules | upgrade: must never appear
 `)
 		writeFile("README.md", `# Docs
-// shortcut: falso positivo em markdown | upgrade: nunca deve aparecer
+// shortcut: false positive in markdown | upgrade: must never appear
 `)
 
 		summary, err := debt.ScanDir(tmpDir)
 		if err != nil {
-			t.Fatalf("ScanDir retornou erro inesperado: %v", err)
+			t.Fatalf("ScanDir returned unexpected error: %v", err)
 		}
 		if summary == nil {
-			t.Fatalf("ScanDir retornou summary nil")
+			t.Fatalf("ScanDir returned nil summary")
 		}
 		if summary.Total != 3 {
-			t.Fatalf("summary.Total = %d, esperado 3; items: %+v", summary.Total, summary.Items)
+			t.Fatalf("summary.Total = %d, want 3; items: %+v", summary.Total, summary.Items)
 		}
 		if len(summary.Items) != 3 {
-			t.Fatalf("len(summary.Items) = %d, esperado 3", len(summary.Items))
+			t.Fatalf("len(summary.Items) = %d, want 3", len(summary.Items))
 		}
 
-		// Verifica ordenação determinística por File e Line
+		// Verify deterministic sorting by File and Line
 		if summary.Items[0].File != "cmd/app/main.go" || summary.Items[0].Line != 3 {
-			t.Errorf("Items[0] = %+v, esperado File=cmd/app/main.go Line=3", summary.Items[0])
+			t.Errorf("Items[0] = %+v, want File=cmd/app/main.go Line=3", summary.Items[0])
 		}
-		if summary.Items[0].Limit != "configuração fixa em flags" || summary.Items[0].UpgradeTrigger != "suportar arquivo YAML se passar de 10 opções" {
-			t.Errorf("Items[0] limit/trigger incorretos: %+v", summary.Items[0])
+		if summary.Items[0].Limit != "fixed CLI flags config" || summary.Items[0].UpgradeTrigger != "support YAML file if options exceed 10" {
+			t.Errorf("Items[0] unexpected limit/trigger: %+v", summary.Items[0])
 		}
 
 		if summary.Items[1].File != "internal/store/memory.go" || summary.Items[1].Line != 4 {
-			t.Errorf("Items[1] = %+v, esperado File=internal/store/memory.go Line=4", summary.Items[1])
+			t.Errorf("Items[1] = %+v, want File=internal/store/memory.go Line=4", summary.Items[1])
 		}
 		if summary.Items[2].File != "internal/store/memory.go" || summary.Items[2].Line != 8 {
-			t.Errorf("Items[2] = %+v, esperado File=internal/store/memory.go Line=8", summary.Items[2])
+			t.Errorf("Items[2] = %+v, want File=internal/store/memory.go Line=8", summary.Items[2])
 		}
 	})
 
-	t.Run("diretorio sem atalhos retorna Total 0 e slice vazio nao-nil", func(t *testing.T) {
+	t.Run("directory without shortcuts returns Total 0 and non-nil empty slice", func(t *testing.T) {
 		tmpDir := t.TempDir()
-		if err := os.WriteFile(filepath.Join(tmpDir, "clean.go"), []byte("package clean\n\n// código limpo\nfunc OK() {}\n"), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(tmpDir, "clean.go"), []byte("package clean\n\n// clean code\nfunc OK() {}\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 
 		summary, err := debt.ScanDir(tmpDir)
 		if err != nil {
-			t.Fatalf("ScanDir falhou: %v", err)
+			t.Fatalf("ScanDir failed: %v", err)
 		}
 		if summary.Total != 0 {
-			t.Errorf("summary.Total = %d, esperado 0", summary.Total)
+			t.Errorf("summary.Total = %d, want 0", summary.Total)
 		}
 		if summary.Items == nil || len(summary.Items) != 0 {
-			t.Errorf("summary.Items = %v, esperado slice vazio não-nil", summary.Items)
+			t.Errorf("summary.Items = %v, want non-nil empty slice", summary.Items)
 		}
 	})
 }
 
 func FuzzParseComment(f *testing.F) {
-	f.Add("// shortcut: armazenamento em memória | upgrade: quando exceder 10k registros")
-	f.Add("// shortcut: buffer fixo de 512KB, migrar para streaming acima de 1MB")
-	f.Add("// TODO: ajustar depois")
+	f.Add("// shortcut: in-memory storage | upgrade: when exceeding 10k records")
+	f.Add("// shortcut: fixed 512KB buffer, migrate to streaming above 1MB")
+	f.Add("// TODO: adjust later")
 	f.Add("// shortcut: | upgrade:")
 	f.Add("")
 
@@ -216,11 +216,11 @@ func FuzzParseComment(f *testing.F) {
 		limit, trigger, ok := debt.ParseComment(line)
 		if ok {
 			if limit == "" || trigger == "" {
-				t.Errorf("ParseComment(%q) retornou ok=true com limit=%q ou trigger=%q vazios", line, limit, trigger)
+				t.Errorf("ParseComment(%q) returned ok=true with empty limit=%q or trigger=%q", line, limit, trigger)
 			}
 		} else {
 			if limit != "" || trigger != "" {
-				t.Errorf("ParseComment(%q) retornou ok=false mas limit=%q, trigger=%q não vazios", line, limit, trigger)
+				t.Errorf("ParseComment(%q) returned ok=false with non-empty limit=%q, trigger=%q", line, limit, trigger)
 			}
 		}
 	})

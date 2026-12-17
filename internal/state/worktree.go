@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// WorktreesDirName é o diretório padrão onde os git worktrees isolados são criados.
+// WorktreesDirName is the default directory where isolated git worktrees are created.
 const WorktreesDirName = ".pipeline-worktrees"
 
 const gitWorktreeTimeout = 15 * time.Second
@@ -43,20 +43,20 @@ func runGitCommand(dir string, args ...string) (string, error) {
 	return strings.TrimSpace(string(out)), err
 }
 
-// CreateWorktree cria um git worktree isolado para a delivery sob .pipeline-worktrees/.
+// CreateWorktree creates an isolated git worktree for the delivery under .pipeline-worktrees/.
 func CreateWorktree(rootDir, deliveryID, taskCode string) (worktreePath, branch string, err error) {
 	sanitizedDelivery := sanitizeWorktreeToken(deliveryID)
 	if sanitizedDelivery == "" {
-		return "", "", fmt.Errorf("%w: delivery_id é obrigatório para criar worktree", ErrInvalidParams)
+		return "", "", fmt.Errorf("%w: delivery_id is required to create a worktree", ErrInvalidParams)
 	}
 
 	absRoot, err := filepath.Abs(rootDir)
 	if err != nil {
-		return "", "", fmt.Errorf("state: falha ao resolver caminho absoluto de %q: %w", rootDir, err)
+		return "", "", fmt.Errorf("state: failed to resolve absolute path for %q: %w", rootDir, err)
 	}
 
 	if out, gitErr := runGitCommand(absRoot, "rev-parse", "--is-inside-work-tree"); gitErr != nil || out != "true" {
-		return "", "", fmt.Errorf("state: %q não é um repositório git válido (%v: %s)", absRoot, gitErr, out)
+		return "", "", fmt.Errorf("state: %q is not a valid git repository (%v: %s)", absRoot, gitErr, out)
 	}
 
 	if sanitizedTask := sanitizeWorktreeToken(taskCode); sanitizedTask != "" {
@@ -67,7 +67,7 @@ func CreateWorktree(rootDir, deliveryID, taskCode string) (worktreePath, branch 
 
 	worktreesParent := filepath.Join(absRoot, WorktreesDirName)
 	if err := os.MkdirAll(worktreesParent, 0o755); err != nil {
-		return "", "", fmt.Errorf("state: falha ao criar diretório %s: %w", worktreesParent, err)
+		return "", "", fmt.Errorf("state: failed to create directory %s: %w", worktreesParent, err)
 	}
 
 	worktreePath = filepath.Join(worktreesParent, sanitizedDelivery)
@@ -77,25 +77,25 @@ func CreateWorktree(rootDir, deliveryID, taskCode string) (worktreePath, branch 
 		if strings.Contains(strings.ToLower(out), "already exists") {
 			fallbackOut, fallbackErr := runGitCommand(absRoot, "worktree", "add", worktreePath, branch)
 			if fallbackErr != nil {
-				return "", "", fmt.Errorf("state: falha ao adicionar worktree na branch existente %q: %w (%s)", branch, fallbackErr, fallbackOut)
+				return "", "", fmt.Errorf("state: failed to add worktree on existing branch %q: %w (%s)", branch, fallbackErr, fallbackOut)
 			}
 			return worktreePath, branch, nil
 		}
-		return "", "", fmt.Errorf("state: falha ao criar worktree em %s (branch %s): %w (%s)", worktreePath, branch, err, out)
+		return "", "", fmt.Errorf("state: failed to create worktree at %s (branch %s): %w (%s)", worktreePath, branch, err, out)
 	}
 
 	return worktreePath, branch, nil
 }
 
-// RemoveWorktree remove um git worktree isolado com --force.
+// RemoveWorktree removes an isolated git worktree with --force.
 func RemoveWorktree(rootDir, worktreePath string) error {
 	if strings.TrimSpace(worktreePath) == "" {
-		return fmt.Errorf("%w: worktree_path é obrigatório para remover worktree", ErrInvalidParams)
+		return fmt.Errorf("%w: worktree_path is required to remove a worktree", ErrInvalidParams)
 	}
 
 	out, err := runGitCommand(rootDir, "worktree", "remove", "--force", worktreePath)
 	if err != nil {
-		return fmt.Errorf("state: falha ao remover worktree %s: %w (%s)", worktreePath, err, out)
+		return fmt.Errorf("state: failed to remove worktree %s: %w (%s)", worktreePath, err, out)
 	}
 	return nil
 }

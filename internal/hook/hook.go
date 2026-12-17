@@ -1,4 +1,4 @@
-// Package hook implementa a lógica do PreToolUse hook para o Antigravity e compatibilidade legada.
+// Package hook implements the PreToolUse hook logic for Antigravity and legacy compatibility.
 package hook
 
 import (
@@ -108,18 +108,18 @@ func (in *hookInput) startDir() string {
 	return "."
 }
 
-// Run executa a validação de escrita do PreToolUse hook.
+// Run executes the write validation for the PreToolUse hook.
 func Run(stdin io.Reader, stdout, stderr io.Writer) int {
 	raw, err := io.ReadAll(stdin)
 	if err != nil {
-		msg := fmt.Sprintf("BLOQUEADO pelo pipeline-ai: falha ao ler stdin do hook: %v\nExecute 'pipeline-ai doctor' para verificar o ambiente.\n", err)
+		msg := fmt.Sprintf("BLOCKED by pipeline-ai: failed to read hook stdin: %v\nRun 'pipeline-ai doctor' to check the environment.\n", err)
 		fmt.Fprint(stderr, msg)
 		return replyDeny(false, msg, stdout)
 	}
 
 	var in hookInput
 	if err := json.Unmarshal(raw, &in); err != nil {
-		msg := fmt.Sprintf("BLOQUEADO pelo pipeline-ai: payload de hook ilegível ou JSON inválido: %v\nExecute 'pipeline-ai doctor' para verificar a integridade da IDE ou do ambiente.\n", err)
+		msg := fmt.Sprintf("BLOCKED by pipeline-ai: unreadable hook payload or invalid JSON: %v\nRun 'pipeline-ai doctor' to check the IDE or environment integrity.\n", err)
 		fmt.Fprint(stderr, msg)
 		isAnti := strings.Contains(string(raw), "toolCall")
 		return replyDeny(isAnti, msg, stdout)
@@ -136,7 +136,7 @@ func Run(stdin io.Reader, stdout, stderr io.Writer) int {
 
 	path := in.filePath()
 	if path == "" {
-		msg := fmt.Sprintf("BLOQUEADO pelo pipeline-ai: ferramenta de edição %q invocada com caminho de arquivo ausente ou vazio.\n", tool)
+		msg := fmt.Sprintf("BLOCKED by pipeline-ai: edit tool %q invoked with missing or empty file path.\n", tool)
 		fmt.Fprint(stderr, msg)
 		return replyDeny(in.isAntigravity(), msg, stdout)
 	}
@@ -147,13 +147,13 @@ func Run(stdin io.Reader, stdout, stderr io.Writer) int {
 		if err == config.ErrNotFound {
 			return replyAllow(in.isAntigravity(), stdout)
 		}
-		msg := fmt.Sprintf("pipeline-hook: %v\nCorrija o %s antes de editar arquivos.\n", err, config.FileName)
+		msg := fmt.Sprintf("pipeline-hook: %v\nFix %s before editing files.\n", err, config.FileName)
 		fmt.Fprint(stderr, msg)
 		return replyDeny(in.isAntigravity(), msg, stdout)
 	}
 
 	if cfg.IsImmutable(path) {
-		msg := fmt.Sprintf("BLOQUEADO pelo pipeline-ai: caminho %q é estritamente imutável (nenhum agente tem permissão de escrita direta).\n", path)
+		msg := fmt.Sprintf("BLOCKED by pipeline-ai: path %q is strictly immutable (no agent is allowed to write to it directly).\n", path)
 		fmt.Fprint(stderr, msg)
 		return replyDeny(in.isAntigravity(), msg, stdout)
 	}
@@ -176,7 +176,7 @@ func Run(stdin io.Reader, stdout, stderr io.Writer) int {
 			delID = activeDel.DeliveryID
 			expStr = activeDel.ExpiresAt.Format(time.RFC3339)
 		}
-		msg := fmt.Sprintf("BLOQUEADO pelo pipeline-ai: a delivery ativa %s expirou em %s. Renove com 'pipeline-ai delivery open %s' ou finalize com 'pipeline-ai delivery close'.\n", delID, expStr, delID)
+		msg := fmt.Sprintf("BLOCKED by pipeline-ai: active delivery %s expired at %s. Renew with 'pipeline-ai delivery open %s' or finalize with 'pipeline-ai delivery close'.\n", delID, expStr, delID)
 		fmt.Fprint(stderr, msg)
 		return replyDeny(in.isAntigravity(), msg, stdout)
 	}
@@ -207,26 +207,26 @@ func replyDeny(isAntigravity bool, reason string, stdout io.Writer) int {
 func blockMessage(path, agentType string, cfg *config.Config) string {
 	var b strings.Builder
 
-	b.WriteString("BLOQUEADO pelo pipeline-ai: edição direta em caminho protegido.\n\n")
-	fmt.Fprintf(&b, "  arquivo: %s\n", path)
+	b.WriteString("BLOCKED by pipeline-ai: direct edit to a protected path.\n\n")
+	fmt.Fprintf(&b, "  file:   %s\n", path)
 	if agentType == "" {
-		b.WriteString("  origem:  sessão principal\n")
+		b.WriteString("  source: main session\n")
 	} else {
-		fmt.Fprintf(&b, "  origem:  agent %q (sem permissão de escrita)\n", agentType)
+		fmt.Fprintf(&b, "  source: agent %q (no write permission)\n", agentType)
 	}
 
-	b.WriteString("\nCódigo só é alterado por agents do pipeline ou com uma delivery ativa.\n")
-	b.WriteString("Para liberar edições na sessão principal, abra uma delivery com 'pipeline-ai delivery open <DEL-ID>'.\n")
-	b.WriteString("Agents autorizados:\n")
+	b.WriteString("\nCode can only be modified by pipeline agents or while a delivery is active.\n")
+	b.WriteString("To allow edits in the main session, open a delivery with 'pipeline-ai delivery open <DEL-ID>'.\n")
+	b.WriteString("Authorized agents:\n")
 	if len(cfg.EditorAgents) == 0 {
-		b.WriteString("  (nenhum configurado em editor_agents)\n")
+		b.WriteString("  (none configured in editor_agents)\n")
 	}
 	for _, a := range cfg.EditorAgents {
 		fmt.Fprintf(&b, "  - %s\n", a)
 	}
 
-	b.WriteString("\nPróximo passo: abra a demanda com /triage, que roteia para o agent correto.\n")
-	b.WriteString("Para alterar o escopo protegido, edite protected_paths em " + config.FileName + ".\n")
+	b.WriteString("\nNext step: start the task with /triage to route it to the right agent.\n")
+	b.WriteString("To change the protected scope, edit protected_paths in " + config.FileName + ".\n")
 
 	return b.String()
 }

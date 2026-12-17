@@ -1,9 +1,9 @@
-// Package config carrega a configuração do pipeline a partir do arquivo
-// .pipeline-ai.json na raiz do projeto.
+// Package config loads the pipeline configuration from the .pipeline-ai.json
+// file at the project root.
 //
-// A configuração fica no projeto, e não no binário, porque o padrão suporta
-// dois formatos de projeto (desktop e API+UI separadas) com estruturas de
-// diretório diferentes. Um binário único atende aos dois (ver D-03 e D-11).
+// Configuration lives in the project rather than the binary because the pattern
+// supports multiple project formats (desktop, separate API+UI, and CLI) with
+// different directory layouts. A single binary serves all of them (see D-03 and D-11).
 package config
 
 import (
@@ -16,85 +16,85 @@ import (
 	"strings"
 )
 
-// FileName é o nome do arquivo de configuração, procurado na raiz do projeto.
+// FileName is the configuration filename searched for at the project root.
 const FileName = ".pipeline-ai.json"
 
-// ErrNotFound indica que nenhum arquivo de configuração foi encontrado a partir
-// do diretório informado até a raiz do filesystem. Não é um erro fatal: projetos
-// que não adotam o pipeline simplesmente não têm o arquivo.
-var ErrNotFound = errors.New("config: " + FileName + " não encontrado")
+// ErrNotFound indicates that no configuration file was found walking up from
+// the given directory to the filesystem root. This is not a fatal error:
+// projects that do not adopt the pipeline simply do not have the file.
+var ErrNotFound = errors.New("config: " + FileName + " not found")
 
-// Config é o conteúdo de .pipeline-ai.json.
+// Config represents the contents of .pipeline-ai.json.
 type Config struct {
-	// Version permite evoluir o formato sem quebrar projetos antigos.
+	// Version allows evolving the schema without breaking older projects.
 	Version int `json:"version"`
 
-	// ProjectType é "desktop" (Go + Wails + React), "api" (API Go + UI React
-	// separadas) ou "cli" (linha de comando / terminal). Ver D-03.
+	// ProjectType is "desktop" (Go + Wails + React), "api" (separate Go API +
+	// React UI), or "cli" (command-line / terminal). See D-03.
 	ProjectType string `json:"project_type"`
 
-	// ProtectedPaths são os diretórios que a sessão principal não pode editar
-	// diretamente. Caminhos relativos à raiz do projeto, com "/" como separador.
-	// Um caminho terminado em "/" casa com o diretório e tudo abaixo dele.
+	// ProtectedPaths are directories that the main session cannot edit directly.
+	// Paths are relative to the project root using "/" as separator.
+	// A path ending with "/" matches the directory and everything beneath it.
 	ProtectedPaths []string `json:"protected_paths"`
 
-	// ImmutablePaths são os caminhos estritamente imutáveis que nenhum agente
-	// ou delivery ativa pode alterar diretamente.
+	// ImmutablePaths are strictly immutable paths that no agent or active
+	// delivery may modify directly.
 	ImmutablePaths []string `json:"immutable_paths"`
 
-	// EditorAgents são os agents autorizados a editar código (D-11).
+	// EditorAgents are agents authorized to edit code (D-11).
 	EditorAgents []string `json:"editor_agents"`
 
-	// SecuritySurfacePaths são os caminhos cuja alteração liga require_security
-	// automaticamente, mesmo que o triage tenha esquecido (D-14).
+	// SecuritySurfacePaths are paths whose modification automatically enables
+	// require_security, even if triage omitted it (D-14).
 	SecuritySurfacePaths []string `json:"security_surface_paths"`
 
-	// EnabledModules são os módulos opcionais ativados pelo projeto (D-15).
+	// EnabledModules are optional modules enabled by the project (D-15).
 	EnabledModules []string `json:"enabled_modules"`
 
-	// DeliveriesDir é onde ficam os relatórios de entrega.
+	// DeliveriesDir is where delivery reports are stored.
 	DeliveriesDir string `json:"deliveries_dir"`
 
-	// IndexFile é o índice onde toda delivery precisa estar registrada.
+	// IndexFile is the index file where every delivery must be registered.
 	IndexFile string `json:"index_file"`
 
-	// BaseRef é a referência git usada para calcular o diff da delivery.
+	// BaseRef is the git reference used to compute the delivery diff.
 	BaseRef string `json:"base_ref"`
 
-	// DeliveryIDPattern é a regex para validar identificadores de delivery.
+	// DeliveryIDPattern is the regex used to validate delivery identifiers.
 	DeliveryIDPattern string `json:"delivery_id_pattern"`
 
-	// TaskCodePattern é a regex para validar códigos de tarefas vinculadas.
+	// TaskCodePattern is the regex used to validate linked task codes.
 	TaskCodePattern string `json:"task_code_pattern"`
 
-	// CustomSections são seções obrigatórias adicionais no relatório de delivery.
+	// CustomSections are additional required sections in the delivery report.
 	CustomSections []string `json:"custom_sections"`
 
-	// RequireIndex define se o arquivo INDEX.md é obrigatório. Padrão: true.
+	// RequireIndex controls whether INDEX.md is required. Default: true.
 	RequireIndex *bool `json:"require_index"`
 
-	// RequireRollback indica se a política de rollback é mandatória em deliveries (C16).
+	// RequireRollback indicates whether a rollback plan is mandatory in deliveries (C16).
 	RequireRollback *bool `json:"require_rollback,omitempty"`
 
-	// RoutingProfile define o perfil de roteamento de modelos (ex: "hydrogen", "neon", "carbon").
+	// RoutingProfile sets the model routing profile (e.g., "hydrogen", "neon", "carbon").
 	RoutingProfile string `json:"routing_profile,omitempty"`
 
-	// ModelRouting mapeia skill -> modelo recomendado.
+	// ModelRouting maps skill -> recommended model.
 	ModelRouting map[string]string `json:"model_routing,omitempty"`
 
-	// root é a raiz do projeto, preenchida no carregamento.
+	// root is the project root directory, populated on load.
 	root string
 }
 
-// Root devolve o diretório raiz do projeto (onde o arquivo foi encontrado).
+// Root returns the project root directory (where the config file was found).
 func (c *Config) Root() string { return c.root }
 
-// Find sobe a partir de start procurando FileName, até a raiz do filesystem.
-// Devolve o caminho do arquivo encontrado.
+// Find walks upward from start looking for FileName until the filesystem root.
+// It returns the path to the discovered file.
 func Find(start string) (string, error) {
 	dir, err := filepath.Abs(start)
 	if err != nil {
-		return "", fmt.Errorf("config: caminho inicial inválido: %w", err)
+		return "", fmt.Errorf("config: invalid start path: %w", err)
 	}
 	for {
 		candidate := filepath.Join(dir, FileName)
@@ -109,7 +109,7 @@ func Find(start string) (string, error) {
 	}
 }
 
-// Load procura e carrega a configuração a partir de start.
+// Load locates and loads the configuration starting from start.
 func Load(start string) (*Config, error) {
 	path, err := Find(start)
 	if err != nil {
@@ -117,16 +117,16 @@ func Load(start string) (*Config, error) {
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("config: falha ao ler %s: %w", path, err)
+		return nil, fmt.Errorf("config: failed to read %s: %w", path, err)
 	}
 	var c Config
 	if err := json.Unmarshal(data, &c); err != nil {
-		return nil, fmt.Errorf("config: %s tem JSON inválido: %w", path, err)
+		return nil, fmt.Errorf("config: %s contains invalid JSON: %w", path, err)
 	}
 	c.root = filepath.Dir(path)
 	c.applyDefaults()
 	if err := c.validate(); err != nil {
-		return nil, fmt.Errorf("config: %s inválido: %w", path, err)
+		return nil, fmt.Errorf("config: invalid %s: %w", path, err)
 	}
 	return &c, nil
 }
@@ -146,7 +146,7 @@ func (c *Config) applyDefaults() {
 	}
 }
 
-// AllowedModules lista os módulos opcionais válidos reconhecidos pelo padrão (D-15).
+// AllowedModules lists the valid optional modules recognized by the pattern (D-15).
 var AllowedModules = map[string]bool{
 	"data-model":         true,
 	"migration-reviewer": true,
@@ -158,50 +158,50 @@ var AllowedModules = map[string]bool{
 
 func (c *Config) validate() error {
 	if c.Version != 1 {
-		return fmt.Errorf("version %d não suportada por este binário (esperado 1)", c.Version)
+		return fmt.Errorf("version %d is not supported by this binary (expected 1)", c.Version)
 	}
 	switch c.ProjectType {
 	case "desktop", "api", "cli":
 	case "":
-		return errors.New(`project_type é obrigatório ("desktop", "api" ou "cli")`)
+		return errors.New(`project_type is required ("desktop", "api", or "cli")`)
 	default:
-		return fmt.Errorf(`project_type %q inválido (use "desktop", "api" ou "cli")`, c.ProjectType)
+		return fmt.Errorf(`invalid project_type %q (use "desktop", "api", or "cli")`, c.ProjectType)
 	}
 	if len(c.ProtectedPaths) == 0 {
-		return errors.New("protected_paths está vazio: o hook não protegeria nada")
+		return errors.New("protected_paths is empty: the hook would not protect anything")
 	}
 	for _, m := range c.EnabledModules {
 		mod := strings.ToLower(strings.TrimSpace(m))
 		if !AllowedModules[mod] {
-			return fmt.Errorf("módulo %q inválido em enabled_modules", m)
+			return fmt.Errorf("invalid module %q in enabled_modules", m)
 		}
 	}
 	if c.DeliveryIDPattern != "" {
 		if _, err := regexp.Compile(c.DeliveryIDPattern); err != nil {
-			return fmt.Errorf("delivery_id_pattern %q inválido: %w", c.DeliveryIDPattern, err)
+			return fmt.Errorf("invalid delivery_id_pattern %q: %w", c.DeliveryIDPattern, err)
 		}
 	}
 	if c.TaskCodePattern != "" {
 		if _, err := regexp.Compile(c.TaskCodePattern); err != nil {
-			return fmt.Errorf("task_code_pattern %q inválido: %w", c.TaskCodePattern, err)
+			return fmt.Errorf("invalid task_code_pattern %q: %w", c.TaskCodePattern, err)
 		}
 	}
 	for k, v := range c.ModelRouting {
 		if strings.TrimSpace(k) == "" || strings.TrimSpace(v) == "" {
-			return errors.New("model_routing não pode conter chaves ou valores vazios")
+			return errors.New("model_routing must not contain empty keys or values")
 		}
 	}
 	return nil
 }
 
-// Padrões default para identificadores de delivery e códigos de tarefa.
+// Default patterns for delivery identifiers and task codes.
 const (
 	DefaultDeliveryIDPattern = `^DEL-[0-9]{3,}$`
 	DefaultTaskCodePattern   = `^[A-Z0-9]+-[0-9]+$`
 )
 
-// IsIndexRequired informa se o arquivo INDEX.md é obrigatório para registrar deliveries.
-// Se omitido na configuração (nil), o padrão é true.
+// IsIndexRequired reports whether INDEX.md is required for registering deliveries.
+// When omitted from configuration (nil), the default is true.
 func (c *Config) IsIndexRequired() bool {
 	if c == nil || c.RequireIndex == nil {
 		return true
@@ -209,8 +209,8 @@ func (c *Config) IsIndexRequired() bool {
 	return *c.RequireIndex
 }
 
-// IsRollbackRequired informa se o plano de rollback é mandatório em relatórios de delivery (C16).
-// Se omitido na configuração (nil), o padrão é false.
+// IsRollbackRequired reports whether a rollback plan is mandatory in delivery reports (C16).
+// When omitted from configuration (nil), the default is false.
 func (c *Config) IsRollbackRequired() bool {
 	if c == nil || c.RequireRollback == nil {
 		return false
@@ -218,14 +218,14 @@ func (c *Config) IsRollbackRequired() bool {
 	return *c.RequireRollback
 }
 
-// EnableModule adiciona um módulo opcional a EnabledModules de forma idempotente e valida a configuração.
+// EnableModule idempotently adds an optional module to EnabledModules and validates the config.
 func (c *Config) EnableModule(mod string) error {
 	if c == nil {
-		return errors.New("config: config nula")
+		return errors.New("config: nil config")
 	}
 	normalized := strings.ToLower(strings.TrimSpace(mod))
 	if normalized == "" || !AllowedModules[normalized] {
-		return fmt.Errorf("config: módulo inválido ou desconhecido: %q", mod)
+		return fmt.Errorf("config: invalid or unknown module: %q", mod)
 	}
 	if c.IsModuleEnabled(normalized) {
 		return nil
@@ -237,10 +237,10 @@ func (c *Config) EnableModule(mod string) error {
 	return nil
 }
 
-// DisableModule remove um módulo de EnabledModules de forma idempotente.
+// DisableModule idempotently removes a module from EnabledModules.
 func (c *Config) DisableModule(mod string) error {
 	if c == nil {
-		return errors.New("config: config nula")
+		return errors.New("config: nil config")
 	}
 	normalized := strings.ToLower(strings.TrimSpace(mod))
 	if normalized == "" {
@@ -256,32 +256,33 @@ func (c *Config) DisableModule(mod string) error {
 	return nil
 }
 
-// Save serializa a configuração em JSON formatado e grava no arquivo especificado ou no arquivo raiz padrão.
+// Save marshals the configuration as formatted JSON and writes it to the given
+// targetPath or to the default project root file.
 func (c *Config) Save(targetPath ...string) error {
 	if c == nil {
-		return errors.New("config: config nula")
+		return errors.New("config: nil config")
 	}
 	var dest string
 	if len(targetPath) > 0 && targetPath[0] != "" {
 		dest = targetPath[0]
 	} else {
 		if c.root == "" {
-			return errors.New("config: root não definido para salvar configuração")
+			return errors.New("config: root is not set for saving configuration")
 		}
 		dest = filepath.Join(c.root, FileName)
 	}
 	data, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {
-		return fmt.Errorf("config: falha ao serializar json: %w", err)
+		return fmt.Errorf("config: failed to marshal JSON: %w", err)
 	}
 	data = append(data, '\n')
 	if err := os.WriteFile(dest, data, 0644); err != nil {
-		return fmt.Errorf("config: falha ao escrever %s: %w", dest, err)
+		return fmt.Errorf("config: failed to write %s: %w", dest, err)
 	}
 	return nil
 }
 
-// ValidateDeliveryID valida se o deliveryID atende ao padrão configurado (ou ao padrão default).
+// ValidateDeliveryID validates whether id matches the configured (or default) pattern.
 func (c *Config) ValidateDeliveryID(id string) error {
 	pattern := DefaultDeliveryIDPattern
 	if c != nil && c.DeliveryIDPattern != "" {
@@ -289,15 +290,15 @@ func (c *Config) ValidateDeliveryID(id string) error {
 	}
 	re, err := regexp.Compile(pattern)
 	if err != nil {
-		return fmt.Errorf("delivery_id_pattern %q inválido: %w", pattern, err)
+		return fmt.Errorf("invalid delivery_id_pattern %q: %w", pattern, err)
 	}
 	if !re.MatchString(id) {
-		return fmt.Errorf("delivery_id %q inválido (não atende ao padrão %q)", id, pattern)
+		return fmt.Errorf("invalid delivery_id %q (does not match pattern %q)", id, pattern)
 	}
 	return nil
 }
 
-// ValidateTaskCode valida se o taskCode atende ao padrão configurado (ou ao padrão default).
+// ValidateTaskCode validates whether code matches the configured (or default) pattern.
 func (c *Config) ValidateTaskCode(code string) error {
 	pattern := DefaultTaskCodePattern
 	if c != nil && c.TaskCodePattern != "" {
@@ -305,15 +306,15 @@ func (c *Config) ValidateTaskCode(code string) error {
 	}
 	re, err := regexp.Compile(pattern)
 	if err != nil {
-		return fmt.Errorf("task_code_pattern %q inválido: %w", pattern, err)
+		return fmt.Errorf("invalid task_code_pattern %q: %w", pattern, err)
 	}
 	if !re.MatchString(code) {
-		return fmt.Errorf("task_code %q inválido (não atende ao padrão %q)", code, pattern)
+		return fmt.Errorf("invalid task_code %q (does not match pattern %q)", code, pattern)
 	}
 	return nil
 }
 
-// IsModuleEnabled informa se o módulo opcional name está habilitado no projeto (D-15).
+// IsModuleEnabled reports whether the optional module name is enabled in the project (D-15).
 func (c *Config) IsModuleEnabled(name string) bool {
 	if name == "" {
 		return false
@@ -326,8 +327,8 @@ func (c *Config) IsModuleEnabled(name string) bool {
 	return false
 }
 
-// IsEditorAgent informa se agentType pode editar código.
-// Um agentType vazio significa sessão principal, que nunca pode.
+// IsEditorAgent reports whether agentType is authorized to edit code.
+// An empty agentType represents the main session, which is never authorized.
 func (c *Config) IsEditorAgent(agentType string) bool {
 	if agentType == "" {
 		return false
@@ -340,8 +341,8 @@ func (c *Config) IsEditorAgent(agentType string) bool {
 	return false
 }
 
-// IsProtected informa se o caminho absoluto absPath cai dentro de algum
-// protected_path. Caminhos fora da raiz do projeto nunca são protegidos.
+// IsProtected reports whether the absolute path absPath falls under any
+// protected_path. Paths outside the project root are never protected.
 func (c *Config) IsProtected(absPath string) bool {
 	rel, ok := c.relToRoot(absPath)
 	if !ok {
@@ -350,8 +351,8 @@ func (c *Config) IsProtected(absPath string) bool {
 	return matchesAny(rel, c.ProtectedPaths)
 }
 
-// IsImmutable informa se o caminho absoluto absPath cai dentro de algum
-// immutable_path. Caminhos fora da raiz do projeto nunca são imutáveis.
+// IsImmutable reports whether the absolute path absPath falls under any
+// immutable_path. Paths outside the project root are never immutable.
 func (c *Config) IsImmutable(absPath string) bool {
 	rel, ok := c.relToRoot(absPath)
 	if !ok {
@@ -360,14 +361,14 @@ func (c *Config) IsImmutable(absPath string) bool {
 	return matchesAny(rel, c.ImmutablePaths)
 }
 
-// IsSecuritySurface informa se o caminho relativo relPath toca superfície de
-// segurança. Recebe caminho relativo porque a origem é `git diff --name-only`.
+// IsSecuritySurface reports whether the relative path relPath touches the
+// security surface. It takes a relative path because the source is `git diff --name-only`.
 func (c *Config) IsSecuritySurface(relPath string) bool {
 	return matchesAny(filepath.ToSlash(relPath), c.SecuritySurfacePaths)
 }
 
-// relToRoot converte um caminho absoluto em relativo à raiz do projeto.
-// Devolve ok=false se o caminho estiver fora da raiz.
+// relToRoot converts an absolute path to a path relative to the project root.
+// It returns ok=false if the path is outside the root.
 func (c *Config) relToRoot(absPath string) (string, bool) {
 	canonicalRoot := resolveSymlinkAncestors(c.root)
 
@@ -388,8 +389,8 @@ func (c *Config) relToRoot(absPath string) (string, bool) {
 	return rel, true
 }
 
-// resolveSymlinkAncestors resolve symlinks no caminho absPath ou no ancestral
-// existente mais próximo quando subdiretórios/arquivos finais ainda não existem.
+// resolveSymlinkAncestors resolves symlinks in absPath or in its nearest
+// existing ancestor when trailing subdirectories or files do not yet exist.
 func resolveSymlinkAncestors(absPath string) string {
 	current := filepath.Clean(absPath)
 	var tail []string
@@ -409,11 +410,11 @@ func resolveSymlinkAncestors(absPath string) string {
 	}
 }
 
-// matchesAny aplica as regras de casamento de padrão a rel.
+// matchesAny applies path pattern matching rules to rel.
 //
-// Regras:
-//   - padrão terminado em "/" casa com o diretório e tudo abaixo
-//   - padrão sem "/" final casa com o caminho exato ou como prefixo de diretório
+// Rules:
+//   - a pattern ending with "/" matches the directory and everything beneath it
+//   - a pattern without a trailing "/" matches the exact path or as a directory prefix
 func matchesAny(rel string, patterns []string) bool {
 	for _, p := range patterns {
 		p = strings.TrimSpace(filepath.ToSlash(p))
@@ -433,7 +434,7 @@ func matchesAny(rel string, patterns []string) bool {
 	return false
 }
 
-// DefaultModelRouting retorna uma cópia do mapeamento padrão de skills para modelos Gemini recomendados.
+// DefaultModelRouting returns a copy of the default mapping of skills to recommended Gemini models.
 func DefaultModelRouting() map[string]string {
 	return map[string]string{
 		"docs-update":             "gemini-4-hydrogen-low",
@@ -456,9 +457,9 @@ func DefaultModelRouting() map[string]string {
 	}
 }
 
-// ModelRoutingForProfile retorna uma cópia do mapeamento de skills para modelos
-// de acordo com o perfil informado ("hydrogen", "neon", "carbon").
-// Perfis vazios ou desconhecidos usam DefaultModelRouting ("hydrogen").
+// ModelRoutingForProfile returns a copy of the skill-to-model mapping for the
+// specified profile ("hydrogen", "neon", "carbon").
+// Empty or unknown profiles fall back to DefaultModelRouting ("hydrogen").
 func ModelRoutingForProfile(profile string) map[string]string {
 	switch strings.ToLower(strings.TrimSpace(profile)) {
 	case "neon":
@@ -506,11 +507,11 @@ func ModelRoutingForProfile(profile string) map[string]string {
 	}
 }
 
-// ResolveSkillModel retorna o modelo configurado para a skill informada.
-// Primeiro verifica sobrescritas explícitas em ModelRouting; depois usa o perfil
-// configurado em RoutingProfile via ModelRoutingForProfile.
-// Para skills desconhecidas, retorna "gemini-4-neon" nos perfis "neon"/"carbon"
-// e "gemini-4-hydrogen-medium" nos demais casos.
+// ResolveSkillModel returns the configured model for the given skill.
+// It first checks explicit overrides in ModelRouting, then falls back to the
+// profile configured in RoutingProfile via ModelRoutingForProfile.
+// For unknown skills, it returns "gemini-4-neon" for "neon"/"carbon" profiles
+// and "gemini-4-hydrogen-medium" otherwise.
 func (c *Config) ResolveSkillModel(skill string) string {
 	trimmed := strings.TrimSpace(skill)
 	if c != nil && c.ModelRouting != nil {

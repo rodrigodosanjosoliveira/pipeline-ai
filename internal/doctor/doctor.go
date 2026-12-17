@@ -28,7 +28,7 @@ type CheckResult struct {
 	Message string      `json:"message"`
 }
 
-// Report representa o diagnóstico estruturado do ambiente para serialização JSON.
+// Report represents the structured environment diagnostic for JSON serialization.
 type Report struct {
 	OK      bool          `json:"ok"`
 	Results []CheckResult `json:"results"`
@@ -36,7 +36,7 @@ type Report struct {
 
 var goVersionRegex = regexp.MustCompile(`go version go(\d+)\.(\d+)`)
 
-// ParseGoVersion extrai as versões major e minor da saída de "go version".
+// ParseGoVersion extracts the major and minor versions from the output of "go version".
 func ParseGoVersion(output string) (int, int, bool) {
 	matches := goVersionRegex.FindStringSubmatch(output)
 	if len(matches) < 3 {
@@ -50,7 +50,7 @@ func ParseGoVersion(output string) (int, int, bool) {
 	return major, minor, true
 }
 
-// CheckGo valida se a versão instalada do Go é >= 1.24.
+// CheckGo verifies that the installed Go version is >= 1.24.
 func CheckGo() CheckResult {
 	cmd := exec.Command("go", "version")
 	out, err := cmd.Output()
@@ -58,7 +58,7 @@ func CheckGo() CheckResult {
 		return CheckResult{
 			Name:    "Go Runtime",
 			Status:  StatusFail,
-			Message: "comando 'go' não encontrado no PATH",
+			Message: "'go' command not found in PATH",
 		}
 	}
 	raw := strings.TrimSpace(string(out))
@@ -67,14 +67,14 @@ func CheckGo() CheckResult {
 		return CheckResult{
 			Name:    "Go Runtime",
 			Status:  StatusFail,
-			Message: fmt.Sprintf("versão do Go não reconhecida: %s", raw),
+			Message: fmt.Sprintf("unrecognized Go version: %s", raw),
 		}
 	}
 	if major < 1 || (major == 1 && minor < 24) {
 		return CheckResult{
 			Name:    "Go Runtime",
 			Status:  StatusFail,
-			Message: fmt.Sprintf("versão %d.%d incompatível: requer Go 1.24+ para diretiva tool (instalada: %s)", major, minor, raw),
+			Message: fmt.Sprintf("incompatible version %d.%d: requires Go 1.24+ for the tool directive (installed: %s)", major, minor, raw),
 		}
 	}
 	return CheckResult{
@@ -84,7 +84,7 @@ func CheckGo() CheckResult {
 	}
 }
 
-// CheckToolchain valida utilitários essenciais da toolchain.
+// CheckToolchain verifies essential toolchain utilities.
 func CheckToolchain() []CheckResult {
 	var results []CheckResult
 	tools := []struct {
@@ -92,9 +92,9 @@ func CheckToolchain() []CheckResult {
 		required bool
 		purpose  string
 	}{
-		{"gofmt", true, "formatação determinística (PostToolUse hook)"},
-		{"git", true, "controle de versão e pre-push hook"},
-		{"gh", false, "abertura de Pull Requests via CLI"},
+		{"gofmt", true, "deterministic formatting (PostToolUse hook)"},
+		{"git", true, "version control and pre-push hook"},
+		{"gh", false, "creating Pull Requests via CLI"},
 	}
 
 	for _, t := range tools {
@@ -107,7 +107,7 @@ func CheckToolchain() []CheckResult {
 			results = append(results, CheckResult{
 				Name:    fmt.Sprintf("Toolchain: %s", t.bin),
 				Status:  status,
-				Message: fmt.Sprintf("não encontrado no PATH (%s)", t.purpose),
+				Message: fmt.Sprintf("not found in PATH (%s)", t.purpose),
 			})
 		} else {
 			results = append(results, CheckResult{
@@ -120,40 +120,40 @@ func CheckToolchain() []CheckResult {
 	return results
 }
 
-// CheckConfig valida a existência e integridade do .pipeline-ai.json.
+// CheckConfig verifies the existence and integrity of .pipeline-ai.json.
 func CheckConfig(rootDir string) CheckResult {
 	cfg, err := config.Load(rootDir)
 	if err != nil {
 		return CheckResult{
-			Name:    "Configuração (.pipeline-ai.json)",
+			Name:    "Configuration (.pipeline-ai.json)",
 			Status:  StatusFail,
 			Message: err.Error(),
 		}
 	}
 
-	details := fmt.Sprintf("tipo=%s, %d caminhos protegidos, %d agentes editores",
+	details := fmt.Sprintf("type=%s, %d protected paths, %d editor agents",
 		cfg.ProjectType, len(cfg.ProtectedPaths), len(cfg.EditorAgents))
 	if len(cfg.EnabledModules) > 0 {
-		details += fmt.Sprintf(", %d módulos habilitados (%s)", len(cfg.EnabledModules), strings.Join(cfg.EnabledModules, ", "))
+		details += fmt.Sprintf(", %d enabled modules (%s)", len(cfg.EnabledModules), strings.Join(cfg.EnabledModules, ", "))
 	}
 	if cfg.IsRollbackRequired() {
-		details += ", política de rollback mandatória"
+		details += ", mandatory rollback policy"
 	}
 	return CheckResult{
-		Name:    "Configuração (.pipeline-ai.json)",
+		Name:    "Configuration (.pipeline-ai.json)",
 		Status:  StatusPass,
 		Message: details,
 	}
 }
 
-// CheckGit valida o repositório git e a instalação de hooks locais.
+// CheckGit verifies the git repository and local hook installation.
 func CheckGit(rootDir string) CheckResult {
 	gitDir := filepath.Join(rootDir, ".git")
 	if _, err := os.Stat(gitDir); os.IsNotExist(err) {
 		return CheckResult{
-			Name:    "Git e Hooks",
+			Name:    "Git & Hooks",
 			Status:  StatusWarn,
-			Message: "diretório .git não encontrado",
+			Message: ".git directory not found",
 		}
 	}
 
@@ -166,15 +166,15 @@ func CheckGit(rootDir string) CheckResult {
 			prePush := filepath.Join(resolvedHooksPath, "pre-push")
 			if info, statErr := os.Stat(prePush); statErr == nil && !info.IsDir() {
 				return CheckResult{
-					Name:    "Git e Hooks",
+					Name:    "Git & Hooks",
 					Status:  StatusPass,
-					Message: fmt.Sprintf("repositório git inicializado e hook pre-push ativo via core.hooksPath (%s)", hooksPath),
+					Message: fmt.Sprintf("git repository initialized and pre-push hook active via core.hooksPath (%s)", hooksPath),
 				}
 			}
 			return CheckResult{
-				Name:    "Git e Hooks",
+				Name:    "Git & Hooks",
 				Status:  StatusWarn,
-				Message: fmt.Sprintf("core.hooksPath configurado (%s), mas hook pre-push não encontrado em %s", hooksPath, filepath.Join(hooksPath, "pre-push")),
+				Message: fmt.Sprintf("core.hooksPath configured (%s), but pre-push hook not found at %s", hooksPath, filepath.Join(hooksPath, "pre-push")),
 			}
 		}
 	}
@@ -182,36 +182,36 @@ func CheckGit(rootDir string) CheckResult {
 	gitHookPrePush := filepath.Join(gitDir, "hooks", "pre-push")
 	if info, err := os.Stat(gitHookPrePush); err == nil && !info.IsDir() {
 		return CheckResult{
-			Name:    "Git e Hooks",
+			Name:    "Git & Hooks",
 			Status:  StatusPass,
-			Message: "repositório git inicializado e hook pre-push configurado em .git/hooks/pre-push",
+			Message: "git repository initialized and pre-push hook configured at .git/hooks/pre-push",
 		}
 	}
 
 	githooksPrePush := filepath.Join(rootDir, ".githooks", "pre-push")
 	if info, err := os.Stat(githooksPrePush); err == nil && !info.IsDir() {
 		return CheckResult{
-			Name:    "Git e Hooks",
+			Name:    "Git & Hooks",
 			Status:  StatusWarn,
-			Message: "hook pre-push encontrado em .githooks/pre-push, mas core.hooksPath não está ativo (execute: git config core.hooksPath .githooks)",
+			Message: "pre-push hook found at .githooks/pre-push, but core.hooksPath is not active (run: git config core.hooksPath .githooks)",
 		}
 	}
 
 	return CheckResult{
-		Name:    "Git e Hooks",
+		Name:    "Git & Hooks",
 		Status:  StatusWarn,
-		Message: "hook pre-push não encontrado em .git/hooks/pre-push ou core.hooksPath",
+		Message: "pre-push hook not found in .git/hooks/pre-push or core.hooksPath",
 	}
 }
 
-// CheckAgents valida a integridade do diretório .agents.
+// CheckAgents verifies the integrity of the .agents directory.
 func CheckAgents(rootDir string) CheckResult {
 	agentsDir := filepath.Join(rootDir, ".agents")
 	if _, err := os.Stat(agentsDir); os.IsNotExist(err) {
 		return CheckResult{
 			Name:    "Antigravity (.agents)",
 			Status:  StatusWarn,
-			Message: "diretório .agents não encontrado (execute 'pipeline-ai sync' para instalar)",
+			Message: ".agents directory not found (run 'pipeline-ai sync' to install)",
 		}
 	}
 
@@ -220,7 +220,7 @@ func CheckAgents(rootDir string) CheckResult {
 		return CheckResult{
 			Name:    "Antigravity (.agents)",
 			Status:  StatusWarn,
-			Message: ".agents/hooks.json não encontrado",
+			Message: ".agents/hooks.json not found",
 		}
 	}
 
@@ -230,18 +230,18 @@ func CheckAgents(rootDir string) CheckResult {
 		return CheckResult{
 			Name:    "Antigravity (.agents)",
 			Status:  StatusWarn,
-			Message: ".agents/skills está vazio ou inacessível",
+			Message: ".agents/skills is empty or inaccessible",
 		}
 	}
 
 	return CheckResult{
 		Name:    "Antigravity (.agents)",
 		Status:  StatusPass,
-		Message: fmt.Sprintf(".agents/hooks.json presente, %d skills instaladas", len(entries)),
+		Message: fmt.Sprintf(".agents/hooks.json present, %d skills installed", len(entries)),
 	}
 }
 
-// Collect executa todas as verificações do doctor e retorna os resultados e se o ambiente está aprovado.
+// Collect runs all doctor checks and returns the results and whether the environment passed.
 func Collect(rootDir string) ([]CheckResult, bool) {
 	var results []CheckResult
 	results = append(results, CheckGo())
@@ -259,8 +259,8 @@ func Collect(rootDir string) ([]CheckResult, bool) {
 	return results, !hasFail
 }
 
-// Run executa todas as verificações do doctor e imprime o relatório em stdout.
-// Retorna 0 se tudo passar (ou avisos), 1 se houver falhas críticas.
+// Run executes all doctor checks and prints the report to stdout.
+// Returns 0 if all checks pass (or only warn), and 1 if there are critical failures.
 func Run(rootDir string, stdout, stderr io.Writer) int {
 	fmt.Fprintln(stdout, "=== pipeline-ai doctor ===")
 	fmt.Fprintln(stdout)
@@ -281,15 +281,15 @@ func Run(rootDir string, stdout, stderr io.Writer) int {
 
 	fmt.Fprintln(stdout)
 	if !ok {
-		fmt.Fprintln(stdout, "Resultado: Uma ou mais verificações críticas falharam.")
+		fmt.Fprintln(stdout, "Result: One or more critical checks failed.")
 		return 1
 	}
-	fmt.Fprintln(stdout, "Resultado: Ambiente validado com sucesso!")
+	fmt.Fprintln(stdout, "Result: Environment validated successfully!")
 	return 0
 }
 
-// RunJSON executa todas as verificações do doctor e emite o diagnóstico estruturado em formato JSON no stdout.
-// Retorna 0 se aprovado (ou avisos), 1 se houver falhas críticas.
+// RunJSON executes all doctor checks and writes the structured diagnostic as JSON to stdout.
+// Returns 0 if passed (or warnings only), and 1 if there are critical failures.
 func RunJSON(rootDir string, stdout io.Writer) int {
 	results, ok := Collect(rootDir)
 	rep := Report{

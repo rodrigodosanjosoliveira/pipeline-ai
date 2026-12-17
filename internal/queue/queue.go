@@ -24,7 +24,7 @@ const (
 	DefaultMaxAttempts = 3
 )
 
-// Task representa uma tarefa na fila local de execução de agentes.
+// Task represents a task in the local agent execution queue.
 type Task struct {
 	ID          string    `json:"id"`
 	Title       string    `json:"title"`
@@ -37,7 +37,7 @@ type Task struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
-// Stats consolida contadores por status da fila.
+// Stats aggregates queue counters by status.
 type Stats struct {
 	Total      int `json:"total"`
 	Pending    int `json:"pending"`
@@ -46,7 +46,7 @@ type Stats struct {
 	Blocked    int `json:"blocked"`
 }
 
-// QueueFile representa o formato persistido em .pipeline-state/queue.json.
+// QueueFile represents the persisted format in .pipeline-state/queue.json.
 type QueueFile struct {
 	Version int    `json:"version"`
 	Tasks   []Task `json:"tasks"`
@@ -88,12 +88,12 @@ func load(rootDir string) (*QueueFile, error) {
 				Tasks:   []Task{},
 			}, nil
 		}
-		return nil, fmt.Errorf("queue: erro ao ler %s: %w", path, err)
+		return nil, fmt.Errorf("queue: failed to read %s: %w", path, err)
 	}
 
 	var qf QueueFile
 	if err := json.Unmarshal(data, &qf); err != nil {
-		return nil, fmt.Errorf("queue: erro ao decodificar %s: %w", path, err)
+		return nil, fmt.Errorf("queue: failed to decode %s: %w", path, err)
 	}
 	if qf.Version == 0 {
 		qf.Version = 1
@@ -107,7 +107,7 @@ func load(rootDir string) (*QueueFile, error) {
 func save(rootDir string, qf *QueueFile) error {
 	stateDir := filepath.Join(rootDir, ".pipeline-state")
 	if err := os.MkdirAll(stateDir, 0o755); err != nil {
-		return fmt.Errorf("queue: erro ao criar diretório %s: %w", stateDir, err)
+		return fmt.Errorf("queue: failed to create directory %s: %w", stateDir, err)
 	}
 
 	if qf.Version == 0 {
@@ -119,51 +119,51 @@ func save(rootDir string, qf *QueueFile) error {
 
 	data, err := json.MarshalIndent(qf, "", "  ")
 	if err != nil {
-		return fmt.Errorf("queue: erro ao serializar fila: %w", err)
+		return fmt.Errorf("queue: failed to marshal queue: %w", err)
 	}
 	data = append(data, '\n')
 
 	tmp, err := os.CreateTemp(stateDir, "queue-*.tmp")
 	if err != nil {
-		return fmt.Errorf("queue: erro ao criar arquivo temporário: %w", err)
+		return fmt.Errorf("queue: failed to create temporary file: %w", err)
 	}
 	tmpPath := tmp.Name()
 
 	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(tmpPath)
-		return fmt.Errorf("queue: erro ao gravar arquivo temporário: %w", err)
+		return fmt.Errorf("queue: failed to write temporary file: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
 		_ = os.Remove(tmpPath)
-		return fmt.Errorf("queue: erro ao fechar arquivo temporário: %w", err)
+		return fmt.Errorf("queue: failed to close temporary file: %w", err)
 	}
 
 	targetPath := queueFilePath(rootDir)
 	if err := os.Rename(tmpPath, targetPath); err != nil {
 		_ = os.Remove(tmpPath)
-		return fmt.Errorf("queue: erro ao substituir %s: %w", targetPath, err)
+		return fmt.Errorf("queue: failed to replace %s: %w", targetPath, err)
 	}
 	return nil
 }
 
-// Add adiciona uma nova tarefa à fila persistida.
+// Add appends a new task to the persisted queue.
 func Add(rootDir, id, title, kind string, maxAttempts int) (*Task, error) {
 	id = strings.TrimSpace(id)
 	title = strings.TrimSpace(title)
 	kind = strings.TrimSpace(kind)
 
 	if id == "" {
-		return nil, errors.New("queue: id da tarefa é obrigatório")
+		return nil, errors.New("queue: task id is required")
 	}
 	if title == "" {
-		return nil, errors.New("queue: title da tarefa é obrigatório")
+		return nil, errors.New("queue: task title is required")
 	}
 	if kind == "" {
 		kind = KindImplement
 	}
 	if !isValidKind(kind) {
-		return nil, fmt.Errorf("queue: kind inválido %q (esperado: %s, %s ou %s)", kind, KindResolvePR, KindFinalize, KindImplement)
+		return nil, fmt.Errorf("queue: invalid kind %q (expected: %s, %s, or %s)", kind, KindResolvePR, KindFinalize, KindImplement)
 	}
 	if maxAttempts <= 0 {
 		maxAttempts = DefaultMaxAttempts
@@ -176,7 +176,7 @@ func Add(rootDir, id, title, kind string, maxAttempts int) (*Task, error) {
 
 	for _, existing := range qf.Tasks {
 		if existing.ID == id {
-			return nil, fmt.Errorf("queue: já existe uma tarefa com id %q", id)
+			return nil, fmt.Errorf("queue: a task with id %q already exists", id)
 		}
 	}
 
@@ -201,8 +201,8 @@ func Add(rootDir, id, title, kind string, maxAttempts int) (*Task, error) {
 	return &res, nil
 }
 
-// Next retorna a próxima tarefa pendente de maior prioridade (desempate FIFO por CreatedAt).
-// Se claim for true, marca a tarefa como in_progress e persiste a fila.
+// Next returns the highest-priority pending task (FIFO tie-breaker by CreatedAt).
+// If claim is true, marks the task as in_progress and persists the queue.
 func Next(rootDir string, claim bool) (*Task, error) {
 	qf, err := load(rootDir)
 	if err != nil {
@@ -243,11 +243,11 @@ func Next(rootDir string, claim bool) (*Task, error) {
 	return &res, nil
 }
 
-// MarkDone marca uma tarefa como concluída e persiste a fila.
+// MarkDone marks a task as done and persists the queue.
 func MarkDone(rootDir, id string) (*Task, error) {
 	id = strings.TrimSpace(id)
 	if id == "" {
-		return nil, errors.New("queue: id da tarefa é obrigatório")
+		return nil, errors.New("queue: task id is required")
 	}
 
 	qf, err := load(rootDir)
@@ -267,14 +267,14 @@ func MarkDone(rootDir, id string) (*Task, error) {
 		}
 	}
 
-	return nil, fmt.Errorf("queue: tarefa %q não encontrada", id)
+	return nil, fmt.Errorf("queue: task %q not found", id)
 }
 
-// MarkFailed registra uma falha na tarefa e aciona o circuit breaker (blocked) ao atingir MaxAttempts.
+// MarkFailed records a task failure and trips the circuit breaker (blocked) once MaxAttempts is reached.
 func MarkFailed(rootDir, id, reason string) (*Task, error) {
 	id = strings.TrimSpace(id)
 	if id == "" {
-		return nil, errors.New("queue: id da tarefa é obrigatório")
+		return nil, errors.New("queue: task id is required")
 	}
 
 	qf, err := load(rootDir)
@@ -306,10 +306,10 @@ func MarkFailed(rootDir, id, reason string) (*Task, error) {
 		}
 	}
 
-	return nil, fmt.Errorf("queue: tarefa %q não encontrada", id)
+	return nil, fmt.Errorf("queue: task %q not found", id)
 }
 
-// List retorna uma cópia ordenada das tarefas (por prioridade e CreatedAt) e estatísticas consolidadas.
+// List returns a sorted copy of the tasks (by priority and CreatedAt) and aggregated statistics.
 func List(rootDir string) ([]Task, Stats, error) {
 	qf, err := load(rootDir)
 	if err != nil {

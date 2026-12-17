@@ -27,12 +27,12 @@ import (
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/validate"
 )
 
-// Server representa o servidor MCP do pipeline-ai sobre transporte stdio JSON-RPC 2.0.
+// Server represents the pipeline-ai MCP server over JSON-RPC 2.0 stdio transport.
 type Server struct {
 	RootDir string
 }
 
-// NewServer inicializa um novo servidor MCP.
+// NewServer initializes a new MCP server.
 func NewServer(rootDir string) *Server {
 	if rootDir == "" {
 		rootDir = "."
@@ -40,7 +40,7 @@ func NewServer(rootDir string) *Server {
 	return &Server{RootDir: rootDir}
 }
 
-// ServeStream processa requisições JSON-RPC linha a linha até encontrar EOF.
+// ServeStream processes JSON-RPC requests line by line until EOF.
 func (s *Server) ServeStream(in io.Reader, out, errOut io.Writer) error {
 	scanner := bufio.NewScanner(in)
 	buf := make([]byte, 1024*1024)
@@ -54,7 +54,7 @@ func (s *Server) ServeStream(in io.Reader, out, errOut io.Writer) error {
 
 		var req Request
 		if err := json.Unmarshal([]byte(line), &req); err != nil {
-			s.sendError(out, nil, CodeParseError, "erro ao decodificar JSON")
+			s.sendError(out, nil, CodeParseError, "failed to decode JSON")
 			continue
 		}
 
@@ -102,7 +102,7 @@ func (s *Server) handleRequest(req *Request, out, errOut io.Writer) {
 
 	default:
 		if !isNotification {
-			s.sendError(out, req.ID, CodeMethodNotFound, fmt.Sprintf("método não encontrado: %s", req.Method))
+			s.sendError(out, req.ID, CodeMethodNotFound, fmt.Sprintf("method not found: %s", req.Method))
 		}
 	}
 }
@@ -111,32 +111,32 @@ func (s *Server) handleResourcesList(req *Request, out io.Writer) {
 	resources := []Resource{
 		{
 			URI:         "pipeline://invariants",
-			Name:        "Invariantes Globais do Projeto",
-			Description: "Regras inegociáveis de arquitetura e governança do projeto",
+			Name:        "Global Project Invariants",
+			Description: "Non-negotiable architecture and governance rules for the project",
 			MimeType:    "text/markdown",
 		},
 		{
 			URI:         "pipeline://active-delivery",
-			Name:        "Delivery Ativa",
-			Description: "Status da delivery mais recente registrada no INDEX.md",
+			Name:        "Active Delivery",
+			Description: "Status of the most recent delivery registered in INDEX.md",
 			MimeType:    "text/markdown",
 		},
 		{
 			URI:         "pipeline://catalog",
-			Name:        "Catálogo de Skills",
-			Description: "Lista de skills nativas em .agents/skills",
+			Name:        "Skills Catalog",
+			Description: "List of native skills in .agents/skills",
 			MimeType:    "text/markdown",
 		},
 		{
 			URI:         "pipeline://delivery/active",
-			Name:        "Delivery Ativa (Estado)",
-			Description: "Metadados e expiração da delivery atualmente ativa",
+			Name:        "Active Delivery (State)",
+			Description: "Metadata and expiration of the currently active delivery",
 			MimeType:    "application/json",
 		},
 		{
 			URI:         "pipeline://routing",
-			Name:        "Roteamento de Modelos por Skill",
-			Description: "Mapeamento de skills para modelos Gemini recomendados",
+			Name:        "Model Routing by Skill",
+			Description: "Mapping of skills to recommended Gemini models",
 			MimeType:    "application/json",
 		},
 	}
@@ -153,6 +153,7 @@ func (s *Server) handleResourcesRead(req *Request, out io.Writer) {
 	case "pipeline://invariants":
 		var text string
 		candidates := []string{
+			filepath.Join(s.RootDir, "docs-ai", "01-GLOBAL-INVARIANTS.md"),
 			filepath.Join(s.RootDir, "docs-ai", "01-INVARIANTES-GLOBAIS.md"),
 			filepath.Join(s.RootDir, ".agents", "rules", "invariants.md"),
 			filepath.Join(s.RootDir, "AGENTS.md"),
@@ -177,7 +178,7 @@ func (s *Server) handleResourcesRead(req *Request, out io.Writer) {
 		var text strings.Builder
 		indexFile := filepath.Join(s.RootDir, "docs-ai", "deliveries", "INDEX.md")
 		if data, err := os.ReadFile(indexFile); err == nil {
-			text.WriteString("# Índice de Deliveries\n\n")
+			text.WriteString("# Delivery Index\n\n")
 			text.WriteString(string(data))
 		}
 		s.sendResult(out, req.ID, ReadResourceResult{
@@ -192,7 +193,7 @@ func (s *Server) handleResourcesRead(req *Request, out io.Writer) {
 
 	case "pipeline://catalog":
 		var text strings.Builder
-		text.WriteString("# Catálogo de Skills Nativas (.agents/skills)\n\n")
+		text.WriteString("# Native Skills Catalog (.agents/skills)\n\n")
 		skillsDir := filepath.Join(s.RootDir, ".agents", "skills")
 		cfg, _ := config.Load(s.RootDir)
 		if entries, err := os.ReadDir(skillsDir); err == nil {
@@ -217,7 +218,7 @@ func (s *Server) handleResourcesRead(req *Request, out io.Writer) {
 		del, err := state.Get(s.RootDir)
 		var text string
 		if err != nil || del == nil {
-			text = `{"active":false,"status":"inativa","message":"nenhuma delivery ativa no momento"}`
+			text = `{"active":false,"status":"inactive","message":"no active delivery at the moment"}`
 		} else {
 			active, _ := state.IsActive(s.RootDir)
 			status := "active"
@@ -287,7 +288,7 @@ func (s *Server) handleResourcesRead(req *Request, out io.Writer) {
 		})
 
 	default:
-		s.sendError(out, req.ID, CodeInvalidParams, fmt.Sprintf("recurso não encontrado: %s", params.URI))
+		s.sendError(out, req.ID, CodeInvalidParams, fmt.Sprintf("resource not found: %s", params.URI))
 	}
 }
 
@@ -295,34 +296,34 @@ func (s *Server) handleToolsList(req *Request, out io.Writer) {
 	tools := []Tool{
 		{
 			Name:        "pipeline_doctor",
-			Description: "Executa o diagnóstico completo do ambiente local e integridade do projeto (.pipeline-ai.json, Go 1.24+, git, gh, hooks, skills).",
+			Description: "Runs a full diagnostic of the local environment and project integrity (.pipeline-ai.json, Go 1.24+, git, gh, hooks, skills).",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"dir": map[string]any{
 						"type":        "string",
-						"description": "Diretório raiz do projeto a ser verificado (padrão: raiz atual)",
+						"description": "Project root directory to inspect (default: current root)",
 					},
 				},
 			},
 		},
 		{
 			Name:        "pipeline_validate",
-			Description: "Valida o relatório de entrega (report.md) e as salvaguardas de git e segurança antes do commit ou PR.",
+			Description: "Validates the delivery report (report.md) along with git and security safeguards before commit or PR.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"report_path": map[string]any{
 						"type":        "string",
-						"description": "Caminho do arquivo report.md da delivery a ser validado",
+						"description": "Path to the delivery report.md file to validate",
 					},
 					"no_git": map[string]any{
 						"type":        "boolean",
-						"description": "Se verdadeiro, desativa a validação do git diff contra a base_ref",
+						"description": "When true, skips git diff validation against base_ref",
 					},
 					"base_ref": map[string]any{
 						"type":        "string",
-						"description": "Referência base do git para comparação (ex: origin/main)",
+						"description": "Base git reference for comparison (e.g., origin/main)",
 					},
 				},
 				"required": []string{"report_path"},
@@ -330,22 +331,22 @@ func (s *Server) handleToolsList(req *Request, out io.Writer) {
 		},
 		{
 			Name:        "pipeline_scaffold_delivery",
-			Description: "Inicializa o esqueleto de uma nova entrega: cria docs-ai/deliveries/DEL-NNN/report.md com seções obrigatórias e registra no INDEX.md.",
+			Description: "Initializes the scaffold for a new delivery: creates docs-ai/deliveries/DEL-NNN/report.md with required sections and registers it in INDEX.md.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"title": map[string]any{
 						"type":        "string",
-						"description": "Título descritivo da nova delivery",
+						"description": "Descriptive title for the new delivery",
 					},
 					"type": map[string]any{
 						"type":        "string",
-						"description": "Tipo da entrega (feat, bugfix, refactor, chore, docs)",
+						"description": "Delivery type (feat, bugfix, refactor, chore, docs)",
 						"enum":        []string{"feat", "bugfix", "refactor", "chore", "docs"},
 					},
 					"task_code": map[string]any{
 						"type":        "string",
-						"description": "Código da tarefa (opcional, padrão: TASK-NNN)",
+						"description": "Task code (optional, default: TASK-NNN)",
 					},
 				},
 				"required": []string{"title", "type"},
@@ -353,20 +354,20 @@ func (s *Server) handleToolsList(req *Request, out io.Writer) {
 		},
 		{
 			Name:        "pipeline_sync_skills",
-			Description: "Sincroniza skills, regras e hooks em .agents/ a partir dos templates embutidos da CLI.",
+			Description: "Synchronizes skills, rules, and hooks under .agents/ from the embedded CLI templates.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"dir": map[string]any{
 						"type":        "string",
-						"description": "Diretório raiz do projeto a ser sincronizado (padrão: raiz atual)",
+						"description": "Project root directory to synchronize (default: current root)",
 					},
 				},
 			},
 		},
 		{
 			Name:        "pipeline_close_delivery",
-			Description: "Fecha a delivery ativa no repositório",
+			Description: "Closes the active delivery in the repository.",
 			InputSchema: map[string]any{
 				"type":       "object",
 				"properties": map[string]any{},
@@ -374,43 +375,43 @@ func (s *Server) handleToolsList(req *Request, out io.Writer) {
 		},
 		{
 			Name:        "pipeline_run_sensors",
-			Description: "Executa os sensores de qualidade (fmt, vet, test) com saída estruturada e salvaguarda contra falsos positivos.",
+			Description: "Runs quality sensors (fmt, vet, test) with structured output and safeguards against false positives.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"dir": map[string]any{
 						"type":        "string",
-						"description": "Diretório raiz do projeto a ser analisado (padrão: raiz atual)",
+						"description": "Project root directory to analyze (default: current root)",
 					},
 					"max_output_bytes": map[string]any{
 						"type":        "integer",
-						"description": "Limite máximo de bytes da saída por sensor (padrão: 8192)",
+						"description": "Maximum output size in bytes per sensor (default: 8192)",
 					},
 					"include_vuln": map[string]any{
 						"type":        "boolean",
-						"description": "Executa auditoria de vulnerabilidades (govulncheck ./...) como 4º sensor",
+						"description": "Runs vulnerability audit (govulncheck ./...) as a 4th sensor",
 					},
 				},
 			},
 		},
 		{
 			Name:        "pipeline_manage_modules",
-			Description: "Gerencia módulos opcionais do pipeline-ai (.pipeline-ai.json): listar, ativar ou desativar.",
+			Description: "Manages optional pipeline-ai modules (.pipeline-ai.json): list, enable, or disable.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"action": map[string]any{
 						"type":        "string",
-						"description": "Ação a executar: 'list', 'enable' ou 'disable'",
+						"description": "Action to perform: 'list', 'enable', or 'disable'",
 						"enum":        []string{"list", "enable", "disable"},
 					},
 					"module": map[string]any{
 						"type":        "string",
-						"description": "Nome do módulo opcional a ativar ou desativar",
+						"description": "Name of the optional module to enable or disable",
 					},
 					"dir": map[string]any{
 						"type":        "string",
-						"description": "Diretório raiz do projeto (padrão: raiz atual)",
+						"description": "Project root directory (default: current root)",
 					},
 				},
 				"required": []string{"action"},
@@ -418,150 +419,150 @@ func (s *Server) handleToolsList(req *Request, out io.Writer) {
 		},
 		{
 			Name:        "pipeline_run_pipeline",
-			Description: "Executa a suíte integrada de gates de governança e qualidade (doctor, sensor, validate).",
+			Description: "Runs the integrated governance and quality gate suite (doctor, sensor, validate).",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"dir": map[string]any{
 						"type":        "string",
-						"description": "Diretório raiz do projeto a ser analisado (padrão: raiz atual)",
+						"description": "Project root directory to analyze (default: current root)",
 					},
 					"delivery": map[string]any{
 						"type":        "string",
-						"description": "ID da delivery a validar (ex: DEL-001)",
+						"description": "Delivery ID to validate (e.g., DEL-001)",
 					},
 					"report": map[string]any{
 						"type":        "string",
-						"description": "Caminho do relatório de delivery a validar",
+						"description": "Path to the delivery report to validate",
 					},
 					"no_git": map[string]any{
 						"type":        "boolean",
-						"description": "Pula verificações dependentes do git",
+						"description": "Skips git-dependent checks",
 					},
 					"base_ref": map[string]any{
 						"type":        "string",
-						"description": "Referência git base para validação de diff",
+						"description": "Base git reference for diff validation",
 					},
 					"max_output_bytes": map[string]any{
 						"type":        "integer",
-						"description": "Limite máximo de bytes da saída dos sensores (padrão: 8192)",
+						"description": "Maximum sensor output size in bytes (default: 8192)",
 					},
 					"include_vuln": map[string]any{
 						"type":        "boolean",
-						"description": "Inclui auditoria govulncheck no estágio de sensores",
+						"description": "Includes govulncheck audit in the sensors stage",
 					},
 					"semantic_gate": map[string]any{
 						"type":        "boolean",
-						"description": "Executa gate semântico opcional (YAGNI) após validação",
+						"description": "Runs optional semantic gate (YAGNI) after validation",
 					},
 				},
 			},
 		},
 		{
 			Name:        "pipeline_validate_handoff",
-			Description: "Valida a integridade, presença de evidências reais e regras de contrato de um bloco de handoff entre agentes/skills.",
+			Description: "Validates integrity, real evidence, and contract rules for an agent/skill handoff block.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"content": map[string]any{
 						"type":        "string",
-						"description": "Conteúdo textual bruto do handoff a ser validado",
+						"description": "Raw text content of the handoff block to validate",
 					},
 					"file": map[string]any{
 						"type":        "string",
-						"description": "Caminho do arquivo contendo o bloco de handoff",
+						"description": "Path to the file containing the handoff block",
 					},
 				},
 			},
 		},
 		{
 			Name:        "pipeline_get_metrics",
-			Description: "Obtém as métricas de engenharia e governança DORA e o resumo de entregas do projeto.",
+			Description: "Retrieves DORA engineering and governance metrics along with the project delivery summary.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"dir": map[string]any{
 						"type":        "string",
-						"description": "Diretório raiz do projeto a ser analisado (padrão: raiz atual)",
+						"description": "Project root directory to analyze (default: current root)",
 					},
 					"window_days": map[string]any{
 						"type":        "number",
-						"description": "Janela temporal de cálculo em dias (opcional)",
+						"description": "Calculation time window in days (optional)",
 					},
 				},
 			},
 		},
 		{
 			Name:        "pipeline_get_dashboard_html",
-			Description: "Gera o dashboard HTML interativo, autocontido e responsivo com métricas DORA, histórico de entregas e governança do pipeline.",
+			Description: "Generates a self-contained, responsive, interactive HTML dashboard with DORA metrics, delivery history, and pipeline governance.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"dir": map[string]any{
 						"type":        "string",
-						"description": "Diretório raiz do projeto a ser analisado (padrão: raiz atual)",
+						"description": "Project root directory to analyze (default: current root)",
 					},
 				},
 			},
 		},
 		{
 			Name:        "pipeline_eval_semantic",
-			Description: "Submete uma avaliação semântica calibrada para o modelo System One (Jev), suportando modos noul (booleano), choice (múltipla escolha) e score (pontuação contínua).",
+			Description: "Submits a calibrated semantic evaluation to the System One model (Jev), supporting noul (boolean), choice (multiple choice), and score (continuous score) modes.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"state": map[string]any{
 						"type":        "string",
-						"description": "Conteúdo de código ou estado semântico a ser avaliado",
+						"description": "Code content or semantic state to evaluate",
 					},
 					"question": map[string]any{
 						"type":        "string",
-						"description": "Pergunta ou critério de verificação semântica",
+						"description": "Question or semantic verification criterion",
 					},
 					"preset": map[string]any{
 						"type":        "string",
-						"description": "Preset semântico calibrado opcional (ex: 'yagni', 'minimalism', 'ponytail')",
+						"description": "Optional calibrated semantic preset (e.g., 'yagni', 'minimalism', 'ponytail')",
 					},
 					"threshold": map[string]any{
 						"type":        "number",
-						"description": "Score mínimo de confiança requerido (0.0 a 1.0, padrão 0.8)",
+						"description": "Minimum required confidence score (0.0 to 1.0, default 0.8)",
 					},
 					"mode": map[string]any{
 						"type":        "string",
-						"description": "Modo de avaliação: 'noul', 'choice' ou 'score' (padrão 'noul')",
+						"description": "Evaluation mode: 'noul', 'choice', or 'score' (default 'noul')",
 						"enum":        []string{"noul", "choice", "score"},
 					},
 					"choices": map[string]any{
 						"type":        "array",
-						"description": "Lista de opções permitidas quando mode='choice' (mínimo 2 opções)",
+						"description": "List of allowed options when mode='choice' (minimum 2 options)",
 						"items": map[string]any{
 							"type": "string",
 						},
 					},
 					"max_score": map[string]any{
 						"type":        "number",
-						"description": "Pontuação máxima quando mode='score' (padrão 10.0)",
+						"description": "Maximum score when mode='score' (default 10.0)",
 					},
 					"endpoint": map[string]any{
 						"type":        "string",
-						"description": "Endpoint HTTP do sensor semântico (opcional)",
+						"description": "HTTP endpoint of the semantic sensor (optional)",
 					},
 					"api_key": map[string]any{
 						"type":        "string",
-						"description": "Chave de autenticação da API semântica (opcional)",
+						"description": "Authentication key for the semantic API (optional)",
 					},
 					"provider": map[string]any{
 						"type":        "string",
-						"description": "Provider semântico ('jev', 'gemini' ou 'kronk', padrão inferido ou 'jev')",
+						"description": "Semantic provider ('jev', 'gemini', or 'kronk'; default inferred or 'jev')",
 						"enum":        []string{"jev", "gemini", "kronk"},
 					},
 					"model": map[string]any{
 						"type":        "string",
-						"description": "Modelo para avaliação semântica quando provider='gemini' (padrão gemini-4-hydrogen-low)",
+						"description": "Model for semantic evaluation when provider='gemini' (default gemini-4-hydrogen-low)",
 					},
 					"thinking_level": map[string]any{
 						"type":        "string",
-						"description": "Nível de thinking para gemini ('low', 'medium', 'high', padrão 'low')",
+						"description": "Thinking level for gemini ('low', 'medium', 'high'; default 'low')",
 						"enum":        []string{"low", "medium", "high"},
 					},
 				},
@@ -570,13 +571,13 @@ func (s *Server) handleToolsList(req *Request, out io.Writer) {
 		},
 		{
 			Name:        "pipeline_list_debt",
-			Description: "Lista o inventário de atalhos deliberados (// shortcut:) com seus limites conhecidos e gatilhos de evolução.",
+			Description: "Lists the inventory of deliberate shortcuts (// shortcut:) with their known limits and upgrade triggers.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"dir": map[string]any{
 						"type":        "string",
-						"description": "Diretório raiz do projeto a ser analisado (padrão: raiz atual)",
+						"description": "Project root directory to analyze (default: current root)",
 					},
 				},
 			},
@@ -594,7 +595,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 		Arguments map[string]any `json:"arguments"`
 	}
 	if err := json.Unmarshal(req.Params, &params); err != nil {
-		s.sendError(out, req.ID, CodeInvalidParams, "parâmetros inválidos para tools/call")
+		s.sendError(out, req.ID, CodeInvalidParams, "invalid parameters for tools/call")
 		return
 	}
 
@@ -630,7 +631,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: "ERRO: parâmetro 'report_path' é obrigatório",
+						Text: "ERROR: parameter 'report_path' is required",
 					},
 				},
 				IsError: true,
@@ -676,7 +677,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: "ERRO: parâmetros 'title' e 'type' são obrigatórios",
+						Text: "ERROR: parameters 'title' and 'type' are required",
 					},
 				},
 				IsError: true,
@@ -690,7 +691,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: fmt.Sprintf("ERRO ao criar scaffold da delivery: %v", err),
+						Text: fmt.Sprintf("ERROR: failed to scaffold delivery: %v", err),
 					},
 				},
 				IsError: true,
@@ -702,7 +703,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 			Content: []ToolContent{
 				{
 					Type: "text",
-					Text: fmt.Sprintf("Delivery %s criada com sucesso!\nRelatório: %s\nRegistrada no INDEX.md com status 'draft'.", delivID, reportPath),
+					Text: fmt.Sprintf("Delivery %s created successfully!\nReport: %s\nRegistered in INDEX.md with status 'draft'.", delivID, reportPath),
 				},
 			},
 			IsError: false,
@@ -724,7 +725,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 			if output != "" {
 				output += "\n"
 			}
-			output += fmt.Sprintf("ERRO: %v", err)
+			output += fmt.Sprintf("ERROR: %v", err)
 		}
 		s.sendResult(out, req.ID, ToolResult{
 			Content: []ToolContent{
@@ -743,7 +744,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: fmt.Sprintf("ERRO ao fechar delivery ativa: %v", err),
+						Text: fmt.Sprintf("ERROR: failed to close active delivery: %v", err),
 					},
 				},
 				IsError: true,
@@ -754,7 +755,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 			Content: []ToolContent{
 				{
 					Type: "text",
-					Text: "Delivery ativa fechada com sucesso.",
+					Text: "Active delivery closed successfully.",
 				},
 			},
 			IsError: false,
@@ -789,7 +790,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: fmt.Sprintf("ERRO ao executar sensores: %v", err),
+						Text: fmt.Sprintf("ERROR: failed to run sensors: %v", err),
 					},
 				},
 				IsError: true,
@@ -803,7 +804,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: fmt.Sprintf("ERRO ao serializar resultado dos sensores: %v", err),
+						Text: fmt.Sprintf("ERROR: failed to serialize sensor results: %v", err),
 					},
 				},
 				IsError: true,
@@ -840,7 +841,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: fmt.Sprintf("ERRO ao carregar configuração: %v", err),
+						Text: fmt.Sprintf("ERROR: failed to load configuration: %v", err),
 					},
 				},
 				IsError: true,
@@ -856,11 +857,11 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 			}
 			sort.Strings(mods)
 			var sb strings.Builder
-			sb.WriteString("Módulos opcionais do pipeline-ai:\n")
+			sb.WriteString("Optional pipeline-ai modules:\n")
 			for _, m := range mods {
-				status := "[desabilitado]"
+				status := "[disabled]"
 				if cfg.IsModuleEnabled(m) {
-					status = "[habilitado / ativo]"
+					status = "[enabled / active]"
 				}
 				sb.WriteString(fmt.Sprintf("- %s: %s\n", m, status))
 			}
@@ -880,9 +881,9 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				s.sendToolError(
 					out,
 					req.ID,
-					"módulo não informado",
-					"O parâmetro 'module' é obrigatório para habilitar um módulo.",
-					"Execute a ação 'list' para consultar os módulos opcionais disponíveis.",
+					"module not specified",
+					"The 'module' parameter is required to enable a module.",
+					"Run the 'list' action to view available optional modules.",
 					"pipeline_manage_modules(action=\"list\")",
 				)
 				return
@@ -891,9 +892,9 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				s.sendToolError(
 					out,
 					req.ID,
-					fmt.Sprintf("ao habilitar módulo: %v", err),
-					fmt.Sprintf("O módulo %q não é reconhecido ou não pôde ser habilitado.", modName),
-					"Execute a ação 'list' para ver os módulos válidos disponíveis.",
+					fmt.Sprintf("failed to enable module: %v", err),
+					fmt.Sprintf("Module %q is not recognized or could not be enabled.", modName),
+					"Run the 'list' action to view valid available modules.",
 					"pipeline_manage_modules(action=\"list\")",
 				)
 				return
@@ -903,7 +904,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 					Content: []ToolContent{
 						{
 							Type: "text",
-							Text: fmt.Sprintf("ERRO ao salvar configuração: %v", err),
+							Text: fmt.Sprintf("ERROR: failed to save configuration: %v", err),
 						},
 					},
 					IsError: true,
@@ -914,7 +915,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: fmt.Sprintf("Módulo %q habilitado com sucesso.", modName),
+						Text: fmt.Sprintf("Module %q enabled successfully.", modName),
 					},
 				},
 				IsError: false,
@@ -926,9 +927,9 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				s.sendToolError(
 					out,
 					req.ID,
-					"módulo não informado",
-					"O parâmetro 'module' é obrigatório para desabilitar um módulo.",
-					"Execute a ação 'list' para consultar os módulos opcionais disponíveis.",
+					"module not specified",
+					"The 'module' parameter is required to disable a module.",
+					"Run the 'list' action to view available optional modules.",
 					"pipeline_manage_modules(action=\"list\")",
 				)
 				return
@@ -937,9 +938,9 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				s.sendToolError(
 					out,
 					req.ID,
-					fmt.Sprintf("ao desabilitar módulo: %v", err),
-					fmt.Sprintf("O módulo %q não é reconhecido ou não pôde ser desabilitado.", modName),
-					"Execute a ação 'list' para ver os módulos válidos disponíveis.",
+					fmt.Sprintf("failed to disable module: %v", err),
+					fmt.Sprintf("Module %q is not recognized or could not be disabled.", modName),
+					"Run the 'list' action to view valid available modules.",
 					"pipeline_manage_modules(action=\"list\")",
 				)
 				return
@@ -949,7 +950,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 					Content: []ToolContent{
 						{
 							Type: "text",
-							Text: fmt.Sprintf("ERRO ao salvar configuração: %v", err),
+							Text: fmt.Sprintf("ERROR: failed to save configuration: %v", err),
 						},
 					},
 					IsError: true,
@@ -960,7 +961,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: fmt.Sprintf("Módulo %q desabilitado com sucesso.", modName),
+						Text: fmt.Sprintf("Module %q disabled successfully.", modName),
 					},
 				},
 				IsError: false,
@@ -970,9 +971,9 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 			s.sendToolError(
 				out,
 				req.ID,
-				fmt.Sprintf("ação desconhecida: %q", action),
-				"A ação informada não é suportada por pipeline_manage_modules.",
-				"Use 'list', 'enable' ou 'disable'. Comece com 'list' para inspecionar os módulos.",
+				fmt.Sprintf("unknown action: %q", action),
+				"The specified action is not supported by pipeline_manage_modules.",
+				"Use 'list', 'enable', or 'disable'. Start with 'list' to inspect modules.",
 				"pipeline_manage_modules(action=\"list\")",
 			)
 		}
@@ -1043,7 +1044,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: fmt.Sprintf("ERRO: %v", err),
+						Text: fmt.Sprintf("ERROR: %v", err),
 					},
 				},
 				IsError: true,
@@ -1057,7 +1058,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: fmt.Sprintf("ERRO ao serializar JSON: %v", err),
+						Text: fmt.Sprintf("ERROR: failed to serialize JSON: %v", err),
 					},
 				},
 				IsError: true,
@@ -1090,7 +1091,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 					Content: []ToolContent{
 						{
 							Type: "text",
-							Text: fmt.Sprintf("ERRO ao ler arquivo de handoff: %v", err),
+							Text: fmt.Sprintf("ERROR: failed to read handoff file: %v", err),
 						},
 					},
 					IsError: true,
@@ -1103,7 +1104,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: "ERRO: argumento 'content' ou 'file' é obrigatório para validação de handoff",
+						Text: "ERROR: either 'content' or 'file' argument is required for handoff validation",
 					},
 				},
 				IsError: true,
@@ -1113,7 +1114,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 
 		res, err := handoff.ValidateContent(content)
 		if res == nil {
-			errMsg := "erro desconhecido ao processar handoff"
+			errMsg := "unknown error while processing handoff"
 			if err != nil {
 				errMsg = err.Error()
 			}
@@ -1129,7 +1130,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: fmt.Sprintf("ERRO ao serializar resultado da validação: %v", err),
+						Text: fmt.Sprintf("ERROR: failed to serialize validation result: %v", err),
 					},
 				},
 				IsError: true,
@@ -1170,7 +1171,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: fmt.Sprintf("erro ao obter métricas DORA: %v", err),
+						Text: fmt.Sprintf("ERROR: failed to get DORA metrics: %v", err),
 					},
 				},
 				IsError: true,
@@ -1192,7 +1193,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: fmt.Sprintf("erro ao serializar métricas: %v", err),
+						Text: fmt.Sprintf("ERROR: failed to serialize metrics: %v", err),
 					},
 				},
 				IsError: true,
@@ -1226,7 +1227,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: fmt.Sprintf("erro ao coletar dados do dashboard: %v", err),
+						Text: fmt.Sprintf("ERROR: failed to collect dashboard data: %v", err),
 					},
 				},
 				IsError: true,
@@ -1240,7 +1241,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: fmt.Sprintf("erro ao renderizar dashboard HTML: %v", err),
+						Text: fmt.Sprintf("ERROR: failed to render HTML dashboard: %v", err),
 					},
 				},
 				IsError: true,
@@ -1275,7 +1276,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 					Content: []ToolContent{
 						{
 							Type: "text",
-							Text: fmt.Sprintf("ERRO: preset semântico inválido %q: %v", presetStr, err),
+							Text: fmt.Sprintf("ERROR: invalid semantic preset %q: %v", presetStr, err),
 						},
 					},
 					IsError: true,
@@ -1292,9 +1293,9 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 			s.sendToolError(
 				out,
 				req.ID,
-				"argumentos 'state' e 'question' (ou 'preset') são obrigatórios e não podem ser vazios",
-				"Um ou mais parâmetros obrigatórios para avaliação semântica não foram informados.",
-				"Forneça 'state' com o conteúdo a avaliar e 'question' (ou 'preset' como 'yagni' ou 'minimalism').",
+				"arguments 'state' and 'question' (or 'preset') are required and cannot be empty",
+				"One or more required parameters for semantic evaluation were not provided.",
+				"Provide 'state' with the content to evaluate and 'question' (or a 'preset' such as 'yagni' or 'minimalism').",
 				"pipeline_eval_semantic(state=\"...\", question=\"...\")",
 			)
 			return
@@ -1306,7 +1307,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: "ERRO: tamanho do state excede o limite máximo permitido de 512KB",
+						Text: "ERROR: state size exceeds the maximum allowed limit of 512KB",
 					},
 				},
 				IsError: true,
@@ -1321,7 +1322,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 					Content: []ToolContent{
 						{
 							Type: "text",
-							Text: fmt.Sprintf("ERRO: threshold inválido (deve estar entre 0.0 e 1.0): %f", rawThreshold),
+							Text: fmt.Sprintf("ERROR: invalid threshold (must be between 0.0 and 1.0): %f", rawThreshold),
 						},
 					},
 					IsError: true,
@@ -1343,7 +1344,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: fmt.Sprintf("ERRO: mode inválido %q (use 'noul', 'choice' ou 'score')", mode),
+						Text: fmt.Sprintf("ERROR: invalid mode %q (use 'noul', 'choice', or 'score')", mode),
 					},
 				},
 				IsError: true,
@@ -1379,7 +1380,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: "ERRO: mode 'choice' exige pelo menos 2 opções no parâmetro 'choices'",
+						Text: "ERROR: mode 'choice' requires at least 2 options in the 'choices' parameter",
 					},
 				},
 				IsError: true,
@@ -1396,7 +1397,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: "ERRO: 'max_score' deve ser maior que zero",
+						Text: "ERROR: 'max_score' must be greater than zero",
 					},
 				},
 				IsError: true,
@@ -1491,7 +1492,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: "Sensor semântico não configurado: JEV_ENDPOINT e JEV_API_KEY ausentes.",
+						Text: "Semantic sensor not configured: JEV_ENDPOINT and JEV_API_KEY are missing.",
 					},
 				},
 				IsError: false,
@@ -1567,7 +1568,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: fmt.Sprintf("ERRO na avaliação semântica: %s", sanitized),
+						Text: fmt.Sprintf("ERROR: semantic evaluation failed: %s", sanitized),
 					},
 				},
 				IsError: true,
@@ -1581,7 +1582,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: fmt.Sprintf("ERRO ao serializar decisão: %v", err),
+						Text: fmt.Sprintf("ERROR: failed to serialize decision: %v", err),
 					},
 				},
 				IsError: true,
@@ -1615,7 +1616,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: fmt.Sprintf("ERRO ao escanear atalhos deliberados: %v", err),
+						Text: fmt.Sprintf("ERROR: failed to scan deliberate shortcuts: %v", err),
 					},
 				},
 				IsError: true,
@@ -1629,7 +1630,7 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 				Content: []ToolContent{
 					{
 						Type: "text",
-						Text: fmt.Sprintf("ERRO ao serializar inventário de atalhos: %v", err),
+						Text: fmt.Sprintf("ERROR: failed to serialize shortcut inventory: %v", err),
 					},
 				},
 				IsError: true,
@@ -1648,24 +1649,24 @@ func (s *Server) handleToolsCall(req *Request, out, errOut io.Writer) {
 		})
 
 	default:
-		s.sendError(out, req.ID, CodeInvalidParams, fmt.Sprintf("ferramenta desconhecida: %s", params.Name))
+		s.sendError(out, req.ID, CodeInvalidParams, fmt.Sprintf("unknown tool: %s", params.Name))
 	}
 }
 
 func (s *Server) sendToolError(out io.Writer, reqID any, msg, cause, hint, fixCmd string) {
 	var sb strings.Builder
-	sb.WriteString("ERRO: ")
+	sb.WriteString("ERROR: ")
 	sb.WriteString(msg)
 	if cause != "" {
-		sb.WriteString("\nCausa: ")
+		sb.WriteString("\nCause: ")
 		sb.WriteString(cause)
 	}
 	if hint != "" {
-		sb.WriteString("\nDica: ")
+		sb.WriteString("\nHint: ")
 		sb.WriteString(hint)
 	}
 	if fixCmd != "" {
-		sb.WriteString("\nComando sugerido: ")
+		sb.WriteString("\nSuggested command: ")
 		sb.WriteString(fixCmd)
 	}
 	s.sendResult(out, reqID, ToolResult{

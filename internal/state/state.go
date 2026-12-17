@@ -1,4 +1,4 @@
-// Package state gerencia o ciclo de vida e persistência da delivery ativa do repositório.
+// Package state manages the lifecycle and persistence of the repository's active delivery.
 package state
 
 import (
@@ -11,20 +11,20 @@ import (
 	"time"
 )
 
-// DirName é o nome do diretório de estado na raiz do projeto.
+// DirName is the name of the state directory at the project root.
 const DirName = ".pipeline-state"
 
-// FileName é o nome do arquivo que armazena os metadados da delivery ativa.
+// FileName is the name of the file storing the active delivery metadata.
 const FileName = "active-delivery.json"
 
-// Sentinel errors do pacote state.
+// Sentinel errors for the state package.
 var (
-	ErrNoActiveDelivery = errors.New("nenhuma delivery ativa")
-	ErrExpired          = errors.New("delivery ativa expirada")
-	ErrInvalidParams    = errors.New("parâmetros inválidos")
+	ErrNoActiveDelivery = errors.New("no active delivery")
+	ErrExpired          = errors.New("active delivery expired")
+	ErrInvalidParams    = errors.New("invalid parameters")
 )
 
-// ActiveDelivery representa os metadados da entrega em andamento.
+// ActiveDelivery represents the metadata for an in-progress delivery.
 type ActiveDelivery struct {
 	DeliveryID   string    `json:"delivery_id"`
 	TaskCode     string    `json:"task_code,omitempty"`
@@ -34,19 +34,19 @@ type ActiveDelivery struct {
 	Branch       string    `json:"branch,omitempty"`
 }
 
-// Open registra uma nova delivery ativa com o TTL especificado.
+// Open registers a new active delivery with the specified TTL.
 func Open(rootDir, deliveryID, taskCode string, ttl time.Duration) error {
 	_, err := OpenWithWorktree(rootDir, deliveryID, taskCode, ttl, "", "")
 	return err
 }
 
-// OpenWithWorktree registra uma nova delivery ativa com metadados opcionais de worktree e branch.
+// OpenWithWorktree registers a new active delivery with optional worktree and branch metadata.
 func OpenWithWorktree(rootDir, deliveryID, taskCode string, ttl time.Duration, worktreePath, branch string) (*ActiveDelivery, error) {
 	if strings.TrimSpace(deliveryID) == "" {
-		return nil, fmt.Errorf("%w: delivery_id é obrigatório", ErrInvalidParams)
+		return nil, fmt.Errorf("%w: delivery_id is required", ErrInvalidParams)
 	}
 	if ttl <= 0 {
-		return nil, fmt.Errorf("%w: ttl deve ser positivo", ErrInvalidParams)
+		return nil, fmt.Errorf("%w: ttl must be positive", ErrInvalidParams)
 	}
 
 	now := time.Now().UTC()
@@ -61,23 +61,23 @@ func OpenWithWorktree(rootDir, deliveryID, taskCode string, ttl time.Duration, w
 
 	stateDir := filepath.Join(rootDir, DirName)
 	if err := os.MkdirAll(stateDir, 0o755); err != nil {
-		return nil, fmt.Errorf("state: falha ao criar diretório %s: %w", stateDir, err)
+		return nil, fmt.Errorf("state: failed to create directory %s: %w", stateDir, err)
 	}
 
 	data, err := json.MarshalIndent(active, "", "  ")
 	if err != nil {
-		return nil, fmt.Errorf("state: falha ao serializar json: %w", err)
+		return nil, fmt.Errorf("state: failed to marshal json: %w", err)
 	}
 
 	stateFile := filepath.Join(stateDir, FileName)
 	if err := os.WriteFile(stateFile, data, 0o644); err != nil {
-		return nil, fmt.Errorf("state: falha ao escrever %s: %w", stateFile, err)
+		return nil, fmt.Errorf("state: failed to write %s: %w", stateFile, err)
 	}
 
 	return &active, nil
 }
 
-// Get lê e decodifica a delivery ativa em rootDir.
+// Get reads and decodes the active delivery in rootDir.
 func Get(rootDir string) (*ActiveDelivery, error) {
 	stateFile := filepath.Join(rootDir, DirName, FileName)
 	data, err := os.ReadFile(stateFile)
@@ -85,7 +85,7 @@ func Get(rootDir string) (*ActiveDelivery, error) {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, ErrNoActiveDelivery
 		}
-		return nil, fmt.Errorf("state: falha ao ler %s: %w", stateFile, err)
+		return nil, fmt.Errorf("state: failed to read %s: %w", stateFile, err)
 	}
 
 	if len(strings.TrimSpace(string(data))) == 0 {
@@ -94,7 +94,7 @@ func Get(rootDir string) (*ActiveDelivery, error) {
 
 	var active ActiveDelivery
 	if err := json.Unmarshal(data, &active); err != nil {
-		return nil, fmt.Errorf("state: json inválido em %s: %w", stateFile, err)
+		return nil, fmt.Errorf("state: invalid json in %s: %w", stateFile, err)
 	}
 
 	if active.DeliveryID == "" {
@@ -104,7 +104,7 @@ func Get(rootDir string) (*ActiveDelivery, error) {
 	return &active, nil
 }
 
-// IsActive verifica se existe uma delivery aberta e dentro do prazo de validade.
+// IsActive checks whether an open delivery exists and has not expired.
 func IsActive(rootDir string) (bool, error) {
 	active, err := Get(rootDir)
 	if err != nil {
@@ -118,12 +118,12 @@ func IsActive(rootDir string) (bool, error) {
 	return true, nil
 }
 
-// Close encerra a delivery ativa removendo o arquivo de estado.
+// Close closes the active delivery by removing the state file.
 func Close(rootDir string) error {
 	stateFile := filepath.Join(rootDir, DirName, FileName)
 	err := os.Remove(stateFile)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("state: falha ao remover %s: %w", stateFile, err)
+		return fmt.Errorf("state: failed to remove %s: %w", stateFile, err)
 	}
 	return nil
 }

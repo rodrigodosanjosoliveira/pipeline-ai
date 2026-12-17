@@ -1,5 +1,5 @@
-// Command pipeline-hook é o hook PreToolUse que impede a sessão principal de
-// editar código diretamente, forçando a delegação aos agents do pipeline.
+// Command pipeline-hook is the PreToolUse hook that prevents the main session from
+// editing code directly, enforcing delegation to pipeline agents.
 package main
 
 import (

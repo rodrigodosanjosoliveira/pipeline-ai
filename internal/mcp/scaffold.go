@@ -15,7 +15,7 @@ import (
 
 var delRegex = regexp.MustCompile(`\|\s*DEL-(\d+)\s*\|`)
 
-// ScaffoldDelivery cria a estrutura de uma nova delivery e atualiza o INDEX.md.
+// ScaffoldDelivery creates the directory structure for a new delivery and updates INDEX.md.
 func ScaffoldDelivery(rootDir, title, delivType, taskCode string) (string, string, error) {
 	delivDir := filepath.Join(rootDir, "docs-ai", "deliveries")
 	indexFile := filepath.Join(delivDir, "INDEX.md")
@@ -36,10 +36,10 @@ func ScaffoldDelivery(rootDir, title, delivType, taskCode string) (string, strin
 	if err != nil {
 		if os.IsNotExist(err) {
 			if cfg == nil || cfg.IsIndexRequired() {
-				return "", "", fmt.Errorf("arquivo INDEX.md não encontrado em %s", indexFile)
+				return "", "", fmt.Errorf("INDEX.md file not found at %s", indexFile)
 			}
 		} else {
-			return "", "", fmt.Errorf("falha ao ler INDEX.md: %w", err)
+			return "", "", fmt.Errorf("failed to read INDEX.md: %w", err)
 		}
 	} else {
 		indexContent = string(indexBytes)
@@ -80,7 +80,7 @@ func ScaffoldDelivery(rootDir, title, delivType, taskCode string) (string, strin
 	today := time.Now().Format("2006-01-02")
 	targetFolder := filepath.Join(delivDir, deliveryID)
 	if err := os.MkdirAll(targetFolder, 0755); err != nil {
-		return "", "", fmt.Errorf("falha ao criar pasta da delivery: %w", err)
+		return "", "", fmt.Errorf("failed to create delivery directory: %w", err)
 	}
 
 	reportContent := fmt.Sprintf(`---
@@ -95,22 +95,22 @@ require_performance: false
 date: %s
 ---
 
-# Contexto
+# Context
 
-Descreva aqui o contexto e a motivação desta entrega.
+Describe the context and motivation for this delivery here.
 
-# Escopo
+# Scope
 
-- Defina aqui os itens dentro do escopo.
+- Define the in-scope items here.
 
-**Fora de escopo:**
-- Defina aqui os itens explicitamente fora de escopo.
+**Out of scope:**
+- Define items explicitly out of scope here.
 
-# Implementação
+# Implementation
 
-Detalhes técnicos da implementação.
+Technical implementation details.
 
-# Testes
+# Tests
 
 **Gates:**
 
@@ -123,38 +123,39 @@ $ go test ./...
 
 # Code Review
 
-**Bloqueios:** Nenhum.
+**Blockers:** None.
 
-**Sugestões acatadas:** Nenhuma.
+**Accepted suggestions:** None.
 
-**Sugestões recusadas:** Nenhuma.
+**Rejected suggestions:** None.
 
 # Final Checklist
 
-- [ ] `+"`gofmt -l .`"+` sem saída
-- [ ] `+"`go build ./...`"+` limpo
-- [ ] `+"`go vet ./...`"+` limpo
-- [ ] `+"`go test ./...`"+` verde
-- [ ] Escopo coberto por teste
-- [ ] Nada do fora-de-escopo foi implementado
-- [ ] Documentação dos módulos tocados atualizada
-- [ ] Delivery registrada no INDEX.md
+- [ ] `+"`gofmt -l .`"+` with no output
+- [ ] `+"`go build ./...`"+` clean
+- [ ] `+"`go vet ./...`"+` clean
+- [ ] `+"`go test ./...`"+` passing
+- [ ] Scope covered by tests
+- [ ] Nothing out of scope was implemented
+- [ ] Documentation for touched modules updated
+- [ ] Delivery registered in INDEX.md
 `, deliveryID, taskCode, title, delivType, today)
 
 	reportPath := filepath.Join(targetFolder, "report.md")
 	if err := os.WriteFile(reportPath, []byte(reportContent), 0644); err != nil {
-		return "", "", fmt.Errorf("falha ao criar report.md: %w", err)
+		return "", "", fmt.Errorf("failed to create report.md: %w", err)
 	}
 
 	if indexContent != "" {
-		// Insere nova linha no INDEX.md logo após a linha separadora da tabela |---|
+		// Insert new row in INDEX.md right after the table separator line |---|
 		newLine := fmt.Sprintf("| %s | %s | %s | %s | %s | draft |", deliveryID, taskCode, title, delivType, today)
 		lines := strings.Split(indexContent, "\n")
 		inserted := false
 		var newLines []string
 
 		for _, l := range lines {
-			if strings.Contains(l, "nenhuma delivery registrada") {
+			lower := strings.ToLower(l)
+			if strings.Contains(lower, "no delivery registered") || strings.Contains(lower, "nenhuma delivery registrada") {
 				continue
 			}
 			newLines = append(newLines, l)
@@ -169,12 +170,12 @@ $ go test ./...
 		}
 
 		if err := os.WriteFile(indexFile, []byte(strings.Join(newLines, "\n")), 0644); err != nil {
-			return "", "", fmt.Errorf("falha ao atualizar INDEX.md: %w", err)
+			return "", "", fmt.Errorf("failed to update INDEX.md: %w", err)
 		}
 	}
 
 	if err := state.Open(rootDir, deliveryID, taskCode, 7*24*time.Hour); err != nil {
-		return "", "", fmt.Errorf("falha ao abrir delivery ativa: %w", err)
+		return "", "", fmt.Errorf("failed to open active delivery: %w", err)
 	}
 
 	return deliveryID, reportPath, nil

@@ -21,17 +21,17 @@ func runRPC(t *testing.T, s *Server, req string) map[string]any {
 	errOut := &bytes.Buffer{}
 
 	if err := s.ServeStream(in, out, errOut); err != nil && err != io.EOF {
-		t.Fatalf("ServeStream falhou: %v", err)
+		t.Fatalf("ServeStream failed: %v", err)
 	}
 
 	scanner := bufio.NewScanner(out)
 	if !scanner.Scan() {
-		t.Fatalf("nenhuma resposta emitida no stdout")
+		t.Fatalf("no response emitted on stdout")
 	}
 
 	var res map[string]any
 	if err := json.Unmarshal(scanner.Bytes(), &res); err != nil {
-		t.Fatalf("resposta não é JSON válido: %v, raw: %s", err, scanner.Text())
+		t.Fatalf("response is not valid JSON: %v, raw: %s", err, scanner.Text())
 	}
 	return res
 }
@@ -44,33 +44,33 @@ func TestMCPInitializeAndPing(t *testing.T) {
 	res := runRPC(t, s, initReq)
 
 	if res["jsonrpc"] != "2.0" {
-		t.Errorf("esperava jsonrpc 2.0, obteve %v", res["jsonrpc"])
+		t.Errorf("expected jsonrpc 2.0, got %v", res["jsonrpc"])
 	}
 	if res["id"] != float64(1) {
-		t.Errorf("esperava id 1, obteve %v", res["id"])
+		t.Errorf("expected id 1, got %v", res["id"])
 	}
 
 	result, ok := res["result"].(map[string]any)
 	if !ok {
-		t.Fatalf("campo result ausente ou inválido: %v", res)
+		t.Fatalf("missing or invalid result field: %v", res)
 	}
 	if result["protocolVersion"] != "2024-11-05" {
-		t.Errorf("protocolVersion inesperado: %v", result["protocolVersion"])
+		t.Errorf("unexpected protocolVersion: %v", result["protocolVersion"])
 	}
 
 	serverInfo, ok := result["serverInfo"].(map[string]any)
 	if !ok || serverInfo["name"] != "pipeline-ai" {
-		t.Errorf("serverInfo inválido: %v", serverInfo)
+		t.Errorf("invalid serverInfo: %v", serverInfo)
 	}
 	if serverInfo["version"] != "v0.15.0" {
-		t.Errorf("serverInfo[\"version\"] = %v, esperado %q", serverInfo["version"], "v0.15.0")
+		t.Errorf("serverInfo[\"version\"] = %v, want %q", serverInfo["version"], "v0.15.0")
 	}
 
 	// 2. Ping
 	pingReq := `{"jsonrpc":"2.0","id":2,"method":"ping","params":{}}`
 	res = runRPC(t, s, pingReq)
 	if res["id"] != float64(2) {
-		t.Errorf("esperava id 2 no ping, obteve %v", res["id"])
+		t.Errorf("expected id 2 for ping, got %v", res["id"])
 	}
 }
 
@@ -82,12 +82,12 @@ func TestMCPToolsList(t *testing.T) {
 
 	result, ok := res["result"].(map[string]any)
 	if !ok {
-		t.Fatalf("result ausente no tools/list: %v", res)
+		t.Fatalf("missing result in tools/list: %v", res)
 	}
 
 	tools, ok := result["tools"].([]any)
 	if !ok || len(tools) < 2 {
-		t.Fatalf("esperava ao menos 2 ferramentas em tools/list, obteve: %v", tools)
+		t.Fatalf("expected at least 2 tools in tools/list, got: %v", tools)
 	}
 
 	hasDoctor := false
@@ -106,57 +106,57 @@ func TestMCPToolsList(t *testing.T) {
 	}
 
 	if !hasDoctor {
-		t.Errorf("ferramenta 'pipeline_doctor' não encontrada em tools/list")
+		t.Errorf("tool 'pipeline_doctor' not found in tools/list")
 	}
 	if !hasValidate {
-		t.Errorf("ferramenta 'pipeline_validate' não encontrada em tools/list")
+		t.Errorf("tool 'pipeline_validate' not found in tools/list")
 	}
 }
 
 func TestMCPToolsCallDoctor(t *testing.T) {
-	s := NewServer("../..") // raiz do projeto
+	s := NewServer("../..") // project root
 
 	req := `{"jsonrpc":"2.0","id":20,"method":"tools/call","params":{"name":"pipeline_doctor","arguments":{"dir":"."}}}`
 	res := runRPC(t, s, req)
 
 	result, ok := res["result"].(map[string]any)
 	if !ok {
-		t.Fatalf("result ausente no tools/call: %v", res)
+		t.Fatalf("missing result in tools/call: %v", res)
 	}
 
 	content, ok := result["content"].([]any)
 	if !ok || len(content) == 0 {
-		t.Fatalf("content vazio no tools/call: %v", result)
+		t.Fatalf("empty content in tools/call: %v", result)
 	}
 
 	first, ok := content[0].(map[string]any)
 	if !ok || first["type"] != "text" {
-		t.Fatalf("formato de content inválido: %v", content)
+		t.Fatalf("invalid content format: %v", content)
 	}
 
 	text, ok := first["text"].(string)
 	if !ok || !strings.Contains(text, "Go Runtime") {
-		t.Errorf("texto do resultado do doctor não contém diagnóstico esperado: %s", text)
+		t.Errorf("doctor output text missing expected diagnostic: %s", text)
 	}
 }
 
 func TestMCPToolsCallValidate(t *testing.T) {
 	s := NewServer("../..")
 
-	// 1. Chamada sem parâmetro report_path
+	// 1. Call without report_path parameter
 	reqMissing := `{"jsonrpc":"2.0","id":30,"method":"tools/call","params":{"name":"pipeline_validate","arguments":{}}}`
 	res := runRPC(t, s, reqMissing)
 	result, _ := res["result"].(map[string]any)
 	if result["isError"] != true {
-		t.Errorf("esperava isError true quando report_path está ausente")
+		t.Errorf("expected isError true when report_path is missing")
 	}
 
-	// 2. Chamada em relatório válido
+	// 2. Call on a valid report
 	reqValid := `{"jsonrpc":"2.0","id":31,"method":"tools/call","params":{"name":"pipeline_validate","arguments":{"report_path":"docs-ai/deliveries/DEL-001/report.md","no_git":true}}}`
 	res = runRPC(t, s, reqValid)
 	result, _ = res["result"].(map[string]any)
 	if result["isError"] == true {
-		t.Errorf("esperava isError false para DEL-001 report.md")
+		t.Errorf("expected isError false for DEL-001 report.md")
 	}
 }
 
@@ -168,12 +168,12 @@ func TestMCPResources(t *testing.T) {
 	res := runRPC(t, s, reqList)
 	result, ok := res["result"].(map[string]any)
 	if !ok {
-		t.Fatalf("result ausente em resources/list: %v", res)
+		t.Fatalf("missing result in resources/list: %v", res)
 	}
 
 	resources, ok := result["resources"].([]any)
 	if !ok || len(resources) < 3 {
-		t.Fatalf("esperava ao menos 3 resources, obteve: %v", resources)
+		t.Fatalf("expected at least 3 resources, got: %v", resources)
 	}
 
 	// 2. resources/read pipeline://invariants
@@ -181,15 +181,15 @@ func TestMCPResources(t *testing.T) {
 	res = runRPC(t, s, reqRead)
 	result, ok = res["result"].(map[string]any)
 	if !ok {
-		t.Fatalf("result ausente em resources/read: %v", res)
+		t.Fatalf("missing result in resources/read: %v", res)
 	}
 	contents, ok := result["contents"].([]any)
 	if !ok || len(contents) == 0 {
-		t.Fatalf("contents vazio em resources/read: %v", result)
+		t.Fatalf("empty contents in resources/read: %v", result)
 	}
 	first, _ := contents[0].(map[string]any)
 	if text, ok := first["text"].(string); !ok || len(text) == 0 {
-		t.Errorf("texto de pipeline://invariants vazio ou inválido")
+		t.Errorf("empty or invalid text for pipeline://invariants")
 	}
 
 	// 3. resources/read pipeline://active-delivery
@@ -198,67 +198,121 @@ func TestMCPResources(t *testing.T) {
 	result, _ = res["result"].(map[string]any)
 	contents, _ = result["contents"].([]any)
 	if len(contents) == 0 {
-		t.Fatalf("contents vazio em pipeline://active-delivery")
+		t.Fatalf("empty contents for pipeline://active-delivery")
 	}
+	firstActive, _ := contents[0].(map[string]any)
+	if activeText, _ := firstActive["text"].(string); !strings.Contains(activeText, "# Delivery Index") {
+		t.Errorf("expected '# Delivery Index' header in pipeline://active-delivery, got: %s", activeText)
+	}
+}
+
+func TestMCPResourceInvariantsFallback(t *testing.T) {
+	t.Run("prefers 01-GLOBAL-INVARIANTS.md over legacy filename", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		docsDir := filepath.Join(tmpDir, "docs-ai")
+		if err := os.MkdirAll(docsDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(docsDir, "01-GLOBAL-INVARIANTS.md"), []byte("# Global Invariants"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(docsDir, "01-INVARIANTES-GLOBAIS.md"), []byte("# Legacy Invariants"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		s := NewServer(tmpDir)
+		res := runRPC(t, s, `{"jsonrpc":"2.0","id":43,"method":"resources/read","params":{"uri":"pipeline://invariants"}}`)
+		result := res["result"].(map[string]any)
+		contents := result["contents"].([]any)
+		text := contents[0].(map[string]any)["text"].(string)
+		if text != "# Global Invariants" {
+			t.Errorf("got %q, want %q", text, "# Global Invariants")
+		}
+	})
+
+	t.Run("falls back to legacy 01-INVARIANTES-GLOBAIS.md", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		docsDir := filepath.Join(tmpDir, "docs-ai")
+		if err := os.MkdirAll(docsDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(docsDir, "01-INVARIANTES-GLOBAIS.md"), []byte("# Legacy Invariants"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		s := NewServer(tmpDir)
+		res := runRPC(t, s, `{"jsonrpc":"2.0","id":44,"method":"resources/read","params":{"uri":"pipeline://invariants"}}`)
+		result := res["result"].(map[string]any)
+		contents := result["contents"].([]any)
+		text := contents[0].(map[string]any)["text"].(string)
+		if text != "# Legacy Invariants" {
+			t.Errorf("got %q, want %q", text, "# Legacy Invariants")
+		}
+	})
 }
 
 func TestMCPScaffoldDelivery(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	// Configura estrutura básica de docs-ai/deliveries/INDEX.md
+	// Set up basic docs-ai/deliveries/INDEX.md structure
 	delivDir := filepath.Join(tmpDir, "docs-ai", "deliveries")
 	if err := os.MkdirAll(delivDir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	initialIndex := "# Índice de Deliveries\n\n| ID | Task | Título | Tipo | Data | Status |\n|---|---|---|---|---|---|\n| — | — | nenhuma delivery registrada | — | — | — |\n\n<!--\n| DEL-001 | TASK-42 | Exemplo | feat | 2026-09-17 | merged |\n-->"
+	initialIndex := "# Delivery Index\n\n| ID | Task | Title | Type | Date | Status |\n|---|---|---|---|---|---|\n| — | — | no delivery registered | — | — | — |\n\n<!--\n| DEL-001 | TASK-42 | Example | feat | 2026-09-17 | merged |\n-->"
 	if err := os.WriteFile(filepath.Join(delivDir, "INDEX.md"), []byte(initialIndex), 0644); err != nil {
 		t.Fatal(err)
 	}
 
 	s := NewServer(tmpDir)
 
-	// Executa pipeline_scaffold_delivery
-	req := `{"jsonrpc":"2.0","id":50,"method":"tools/call","params":{"name":"pipeline_scaffold_delivery","arguments":{"title":"Nova Feature Teste","type":"feat"}}}`
+	// Invoke pipeline_scaffold_delivery
+	req := `{"jsonrpc":"2.0","id":50,"method":"tools/call","params":{"name":"pipeline_scaffold_delivery","arguments":{"title":"New Test Feature","type":"feat"}}}`
 	res := runRPC(t, s, req)
 	result, ok := res["result"].(map[string]any)
 	if !ok {
-		t.Fatalf("result ausente em pipeline_scaffold_delivery: %v", res)
+		t.Fatalf("missing result in pipeline_scaffold_delivery: %v", res)
 	}
 	if result["isError"] == true {
-		t.Fatalf("pipeline_scaffold_delivery retornou erro: %v", result)
+		t.Fatalf("pipeline_scaffold_delivery returned error: %v", result)
 	}
 
-	// Verifica se DEL-001 foi criado ignorando o comentário HTML
+	// Verify DEL-001 was created while ignoring the HTML comment
 	expectedReport := filepath.Join(delivDir, "DEL-001", "report.md")
 	content, err := os.ReadFile(expectedReport)
 	if err != nil {
-		t.Fatalf("report.md não foi criado em %s: %v", expectedReport, err)
+		t.Fatalf("report.md was not created at %s: %v", expectedReport, err)
 	}
 	reportStr := string(content)
 	if !strings.Contains(reportStr, "delivery_id: DEL-001") {
-		t.Errorf("report.md não contém delivery_id: DEL-001, obtido: %s", reportStr)
+		t.Errorf("report.md missing delivery_id: DEL-001, got: %s", reportStr)
 	}
-	if !strings.Contains(reportStr, "Nova Feature Teste") {
-		t.Errorf("report.md não contém o título fornecido")
+	if !strings.Contains(reportStr, "New Test Feature") {
+		t.Errorf("report.md missing provided title")
+	}
+	for _, wantSection := range []string{"# Context", "# Scope", "**Out of scope:**", "# Implementation", "# Tests", "# Code Review", "# Final Checklist"} {
+		if !strings.Contains(reportStr, wantSection) {
+			t.Errorf("report.md missing canonical English section/marker %q", wantSection)
+		}
 	}
 
-	// Verifica se INDEX.md foi atualizado com DEL-001 no topo e removeu a linha placeholder
+	// Verify INDEX.md was updated with DEL-001 at the top and removed the placeholder row
 	indexBytes, err := os.ReadFile(filepath.Join(delivDir, "INDEX.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	indexStr := string(indexBytes)
 	if !strings.Contains(indexStr, "DEL-001") {
-		t.Errorf("INDEX.md não contém a nova delivery DEL-001")
+		t.Errorf("INDEX.md missing new delivery DEL-001")
 	}
-	if strings.Contains(indexStr, "nenhuma delivery registrada") {
-		t.Errorf("INDEX.md ainda contém a linha placeholder 'nenhuma delivery registrada'")
+	if strings.Contains(indexStr, "no delivery registered") {
+		t.Errorf("INDEX.md still contains placeholder row 'no delivery registered'")
 	}
 }
 
 func TestMCPSyncSkills(t *testing.T) {
 	tmpDir := t.TempDir()
-	// Cria pasta .agents prévia para simular projeto existente
+	// Create .agents directory beforehand to simulate an existing project
 	if err := os.MkdirAll(filepath.Join(tmpDir, ".agents"), 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -268,17 +322,17 @@ func TestMCPSyncSkills(t *testing.T) {
 	res := runRPC(t, s, req)
 	result, ok := res["result"].(map[string]any)
 	if !ok {
-		t.Fatalf("result ausente em pipeline_sync_skills: %v", res)
+		t.Fatalf("missing result in pipeline_sync_skills: %v", res)
 	}
 	if result["isError"] == true {
-		t.Fatalf("pipeline_sync_skills retornou erro inesperado: %v", result)
+		t.Fatalf("pipeline_sync_skills returned unexpected error: %v", result)
 	}
 
-	// Verifica se .agents/skills foi criado
+	// Verify .agents/skills was populated
 	skillsDir := filepath.Join(tmpDir, ".agents", "skills")
 	entries, err := os.ReadDir(skillsDir)
 	if err != nil || len(entries) < 10 {
-		t.Errorf("esperava skills sincronizadas em %s, obteve %d entradas", skillsDir, len(entries))
+		t.Errorf("expected synced skills in %s, got %d entries", skillsDir, len(entries))
 	}
 }
 
@@ -305,45 +359,46 @@ func TestScaffoldDeliveryCustomPaths(t *testing.T) {
 		t.Fatalf("mkdir customDir: %v", err)
 	}
 
-	initialIndex := "# Índice de Deliveries\n\n| ID | Task | Título | Tipo | Data | Status |\n|---|---|---|---|---|---|\n| — | — | nenhuma delivery registrada | — | — | — |\n"
+	// Also verify legacy Portuguese placeholder row is removed for backward compatibility
+	initialIndex := "# Delivery Index\n\n| ID | Task | Title | Type | Date | Status |\n|---|---|---|---|---|---|\n| — | — | nenhuma delivery registrada | — | — | — |\n"
 	if err := os.WriteFile(filepath.Join(tmpDir, filepath.FromSlash(customIndexFile)), []byte(initialIndex), 0o644); err != nil {
 		t.Fatalf("write custom index: %v", err)
 	}
 
 	deliveryID, reportPath, err := ScaffoldDelivery(tmpDir, "Custom Delivery Title", "feat", "TASK-001")
 	if err != nil {
-		t.Fatalf("ScaffoldDelivery falhou: %v", err)
+		t.Fatalf("ScaffoldDelivery failed: %v", err)
 	}
 
 	if deliveryID != "DEL-001" {
-		t.Errorf("deliveryID = %q, quer DEL-001", deliveryID)
+		t.Errorf("deliveryID = %q, want DEL-001", deliveryID)
 	}
 
 	expectedReport := filepath.Join(customDir, "DEL-001", "report.md")
 	if reportPath != expectedReport {
-		t.Errorf("reportPath = %q, quer %q", reportPath, expectedReport)
+		t.Errorf("reportPath = %q, want %q", reportPath, expectedReport)
 	}
 
 	if _, err := os.Stat(expectedReport); err != nil {
-		t.Errorf("relatório não foi criado no caminho customizado %s: %v", expectedReport, err)
+		t.Errorf("report was not created at custom path %s: %v", expectedReport, err)
 	}
 
-	// Garante que não criou em docs-ai/deliveries
+	// Ensure default docs-ai/deliveries directory was not created
 	unwantedDir := filepath.Join(tmpDir, "docs-ai", "deliveries")
 	if _, err := os.Stat(unwantedDir); !os.IsNotExist(err) {
-		t.Errorf("docs-ai/deliveries não deveria ter sido criado")
+		t.Errorf("docs-ai/deliveries should not have been created")
 	}
 
-	// Valida que custom-docs/deliveries/INDEX.md foi atualizado
+	// Verify custom-docs/deliveries/INDEX.md was updated
 	indexContent, err := os.ReadFile(filepath.Join(tmpDir, filepath.FromSlash(customIndexFile)))
 	if err != nil {
-		t.Fatalf("falha ao ler index customizado: %v", err)
+		t.Fatalf("failed to read custom index: %v", err)
 	}
 	if !strings.Contains(string(indexContent), "DEL-001") {
-		t.Errorf("INDEX customizado não contém DEL-001: %s", string(indexContent))
+		t.Errorf("custom INDEX missing DEL-001: %s", string(indexContent))
 	}
 	if strings.Contains(string(indexContent), "nenhuma delivery registrada") {
-		t.Errorf("INDEX customizado ainda contém placeholder")
+		t.Errorf("custom INDEX still contains legacy placeholder")
 	}
 }
 
@@ -353,32 +408,32 @@ func TestMCPScaffoldOpensActiveDelivery(t *testing.T) {
 	if err := os.MkdirAll(delivDir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	initialIndex := "# Índice de Deliveries\n\n| ID | Task | Título | Tipo | Data | Status |\n|---|---|---|---|---|---|\n| — | — | nenhuma delivery registrada | — | — | — |\n"
+	initialIndex := "# Delivery Index\n\n| ID | Task | Title | Type | Date | Status |\n|---|---|---|---|---|---|\n| — | — | no delivery registered | — | — | — |\n"
 	if err := os.WriteFile(filepath.Join(delivDir, "INDEX.md"), []byte(initialIndex), 0644); err != nil {
 		t.Fatal(err)
 	}
 
 	s := NewServer(tmpDir)
 
-	req := `{"jsonrpc":"2.0","id":70,"method":"tools/call","params":{"name":"pipeline_scaffold_delivery","arguments":{"title":"Scaffold Ativo Teste","type":"feat","task_code":"TASK-100"}}}`
+	req := `{"jsonrpc":"2.0","id":70,"method":"tools/call","params":{"name":"pipeline_scaffold_delivery","arguments":{"title":"Active Scaffold Test","type":"feat","task_code":"TASK-100"}}}`
 	res := runRPC(t, s, req)
 	result, ok := res["result"].(map[string]any)
 	if !ok || result["isError"] == true {
-		t.Fatalf("pipeline_scaffold_delivery falhou: %v", res)
+		t.Fatalf("pipeline_scaffold_delivery failed: %v", res)
 	}
 
-	// Verifica se .pipeline-state/active-delivery.json foi criado com DEL-001
+	// Verify .pipeline-state/active-delivery.json was created with DEL-001
 	stateFile := filepath.Join(tmpDir, ".pipeline-state", "active-delivery.json")
 	data, err := os.ReadFile(stateFile)
 	if err != nil {
-		t.Fatalf("arquivo %s não foi criado pelo scaffold: %v", stateFile, err)
+		t.Fatalf("file %s was not created by scaffold: %v", stateFile, err)
 	}
 	stateStr := string(data)
 	if !strings.Contains(stateStr, "DEL-001") {
-		t.Errorf("active-delivery.json não contém DEL-001: %s", stateStr)
+		t.Errorf("active-delivery.json missing DEL-001: %s", stateStr)
 	}
 	if !strings.Contains(stateStr, "TASK-100") {
-		t.Errorf("active-delivery.json não contém TASK-100: %s", stateStr)
+		t.Errorf("active-delivery.json missing TASK-100: %s", stateStr)
 	}
 }
 
@@ -388,7 +443,7 @@ func TestMCPCloseDelivery(t *testing.T) {
 	if err := os.MkdirAll(stateDir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	// Cria uma delivery ativa prévia
+	// Create a pre-existing active delivery
 	activeContent := `{"delivery_id":"DEL-050","task_code":"TASK-050","opened_at":"2026-10-26T12:00:00Z","expires_at":"2026-10-26T14:00:00Z"}`
 	stateFile := filepath.Join(stateDir, "active-delivery.json")
 	if err := os.WriteFile(stateFile, []byte(activeContent), 0644); err != nil {
@@ -397,7 +452,7 @@ func TestMCPCloseDelivery(t *testing.T) {
 
 	s := NewServer(tmpDir)
 
-	// 1. Verifica se pipeline_close_delivery está listado em tools/list
+	// 1. Verify pipeline_close_delivery is listed in tools/list
 	reqList := `{"jsonrpc":"2.0","id":80,"method":"tools/list","params":{}}`
 	resList := runRPC(t, s, reqList)
 	resultList, _ := resList["result"].(map[string]any)
@@ -411,22 +466,22 @@ func TestMCPCloseDelivery(t *testing.T) {
 		}
 	}
 	if !hasClose {
-		t.Errorf("ferramenta 'pipeline_close_delivery' não encontrada em tools/list")
+		t.Errorf("tool 'pipeline_close_delivery' not found in tools/list")
 	}
 
-	// 2. Chama pipeline_close_delivery
+	// 2. Call pipeline_close_delivery
 	reqCall := `{"jsonrpc":"2.0","id":81,"method":"tools/call","params":{"name":"pipeline_close_delivery","arguments":{}}}`
 	resCall := runRPC(t, s, reqCall)
 	resultCall, ok := resCall["result"].(map[string]any)
 	if !ok || resultCall["isError"] == true {
-		t.Fatalf("pipeline_close_delivery retornou erro: %v", resCall)
+		t.Fatalf("pipeline_close_delivery returned error: %v", resCall)
 	}
 
-	// 3. Verifica se active-delivery.json foi removido ou limpo
+	// 3. Verify active-delivery.json was removed or cleared
 	if data, err := os.ReadFile(stateFile); err == nil && len(strings.TrimSpace(string(data))) > 0 {
 		var parsed map[string]any
 		if err := json.Unmarshal(data, &parsed); err == nil && parsed["delivery_id"] != nil && parsed["delivery_id"] != "" {
-			t.Errorf("active-delivery.json ainda contém delivery ativa após close: %s", string(data))
+			t.Errorf("active-delivery.json still contains an active delivery after close: %s", string(data))
 		}
 	}
 }
@@ -435,24 +490,24 @@ func TestMCPResourceDeliveryActive(t *testing.T) {
 	tmpDir := t.TempDir()
 	s := NewServer(tmpDir)
 
-	// 1. Leitura sem delivery ativa
+	// 1. Read with no active delivery
 	reqEmpty := `{"jsonrpc":"2.0","id":90,"method":"resources/read","params":{"uri":"pipeline://delivery/active"}}`
 	resEmpty := runRPC(t, s, reqEmpty)
 	resultEmpty, ok := resEmpty["result"].(map[string]any)
 	if !ok {
-		t.Fatalf("result ausente em resources/read pipeline://delivery/active: %v", resEmpty)
+		t.Fatalf("missing result in resources/read pipeline://delivery/active: %v", resEmpty)
 	}
 	contentsEmpty, _ := resultEmpty["contents"].([]any)
 	if len(contentsEmpty) == 0 {
-		t.Fatalf("contents vazio para pipeline://delivery/active")
+		t.Fatalf("empty contents for pipeline://delivery/active")
 	}
 	firstEmpty, _ := contentsEmpty[0].(map[string]any)
 	textEmpty, _ := firstEmpty["text"].(string)
-	if !strings.Contains(strings.ToLower(textEmpty), "nenhuma") && !strings.Contains(strings.ToLower(textEmpty), "inativa") && !strings.Contains(strings.ToLower(textEmpty), "fechada") {
-		t.Errorf("texto de delivery inativa inesperado: %s", textEmpty)
+	if !strings.Contains(strings.ToLower(textEmpty), "inactive") || !strings.Contains(strings.ToLower(textEmpty), "no active delivery") {
+		t.Errorf("unexpected inactive delivery text: %s", textEmpty)
 	}
 
-	// 2. Leitura com delivery ativa
+	// 2. Read with an active delivery
 	stateDir := filepath.Join(tmpDir, ".pipeline-state")
 	_ = os.MkdirAll(stateDir, 0755)
 	activeContent := `{"delivery_id":"DEL-099","task_code":"TASK-099","opened_at":"2026-10-26T12:00:00Z","expires_at":"2026-10-26T14:00:00Z"}`
@@ -462,16 +517,16 @@ func TestMCPResourceDeliveryActive(t *testing.T) {
 	resActive := runRPC(t, s, reqActive)
 	resultActive, ok := resActive["result"].(map[string]any)
 	if !ok {
-		t.Fatalf("result ausente em resources/read com delivery ativa: %v", resActive)
+		t.Fatalf("missing result in resources/read with active delivery: %v", resActive)
 	}
 	contentsActive, _ := resultActive["contents"].([]any)
 	if len(contentsActive) == 0 {
-		t.Fatalf("contents vazio")
+		t.Fatalf("empty contents")
 	}
 	firstActive, _ := contentsActive[0].(map[string]any)
 	textActive, _ := firstActive["text"].(string)
 	if !strings.Contains(textActive, "DEL-099") {
-		t.Errorf("texto não contém DEL-099: %s", textActive)
+		t.Errorf("text missing DEL-099: %s", textActive)
 	}
 }
 
@@ -488,36 +543,36 @@ func TestScaffoldDeliveryWithoutIndex(t *testing.T) {
 		t.Fatalf("write config: %v", err)
 	}
 
-	// 1. Invocação direta da função ScaffoldDelivery em projeto com require_index: false e sem INDEX.md
-	delivID, reportPath, err := ScaffoldDelivery(tmpDir, "Delivery Flexível", "feat", "TASK-001")
+	// 1. Direct call to ScaffoldDelivery in a project with require_index: false and no INDEX.md
+	delivID, reportPath, err := ScaffoldDelivery(tmpDir, "Flexible Delivery", "feat", "TASK-001")
 	if err != nil {
-		t.Fatalf("ScaffoldDelivery falhou em projeto com require_index: false: %v", err)
+		t.Fatalf("ScaffoldDelivery failed in project with require_index: false: %v", err)
 	}
 	if delivID == "" {
-		t.Errorf("deliveryID retornado está vazio")
+		t.Errorf("returned deliveryID is empty")
 	}
 	if _, err := os.Stat(reportPath); err != nil {
-		t.Fatalf("report.md não foi criado em %s: %v", reportPath, err)
+		t.Fatalf("report.md was not created at %s: %v", reportPath, err)
 	}
 
 	content, err := os.ReadFile(reportPath)
 	if err != nil {
-		t.Fatalf("leitura de report.md falhou: %v", err)
+		t.Fatalf("failed to read report.md: %v", err)
 	}
-	if !strings.Contains(string(content), "Delivery Flexível") {
-		t.Errorf("report.md não contém o título esperado: %s", string(content))
+	if !strings.Contains(string(content), "Flexible Delivery") {
+		t.Errorf("report.md missing expected title: %s", string(content))
 	}
 
-	// 2. Invocação via servidor MCP (tool pipeline_scaffold_delivery)
+	// 2. Call via MCP server (pipeline_scaffold_delivery tool)
 	s := NewServer(tmpDir)
-	req := `{"jsonrpc":"2.0","id":100,"method":"tools/call","params":{"name":"pipeline_scaffold_delivery","arguments":{"title":"Segunda Delivery Flexível","type":"feat","task_code":"TASK-002"}}}`
+	req := `{"jsonrpc":"2.0","id":100,"method":"tools/call","params":{"name":"pipeline_scaffold_delivery","arguments":{"title":"Second Flexible Delivery","type":"feat","task_code":"TASK-002"}}}`
 	res := runRPC(t, s, req)
 	result, ok := res["result"].(map[string]any)
 	if !ok {
-		t.Fatalf("result ausente em pipeline_scaffold_delivery: %v", res)
+		t.Fatalf("missing result in pipeline_scaffold_delivery: %v", res)
 	}
 	if result["isError"] == true {
-		t.Fatalf("pipeline_scaffold_delivery retornou isError=true: %v", result)
+		t.Fatalf("pipeline_scaffold_delivery returned isError=true: %v", result)
 	}
 }
 
@@ -529,17 +584,17 @@ func TestMCPToolsRunSensors(t *testing.T) {
 
 	s := NewServer(tmpDir)
 
-	// 1. Verifica se a ferramenta pipeline_run_sensors está listada em tools/list
+	// 1. Verify pipeline_run_sensors is listed in tools/list
 	reqList := `{"jsonrpc":"2.0","id":110,"method":"tools/list","params":{}}`
 	resList := runRPC(t, s, reqList)
 	resultList, ok := resList["result"].(map[string]any)
 	if !ok {
-		t.Fatalf("result ausente em tools/list: %v", resList)
+		t.Fatalf("missing result in tools/list: %v", resList)
 	}
 
 	tools, ok := resultList["tools"].([]any)
 	if !ok {
-		t.Fatalf("campo tools não é lista: %v", resultList)
+		t.Fatalf("tools field is not a list: %v", resultList)
 	}
 
 	hasSensors := false
@@ -549,52 +604,52 @@ func TestMCPToolsRunSensors(t *testing.T) {
 			hasSensors = true
 			schema, ok := tool["inputSchema"].(map[string]any)
 			if !ok {
-				t.Fatalf("inputSchema inválido para pipeline_run_sensors")
+				t.Fatalf("invalid inputSchema for pipeline_run_sensors")
 			}
 			props, ok := schema["properties"].(map[string]any)
 			if !ok || props["max_output_bytes"] == nil {
-				t.Errorf("inputSchema de pipeline_run_sensors deve expor 'max_output_bytes'")
+				t.Errorf("inputSchema for pipeline_run_sensors must expose 'max_output_bytes'")
 			}
 			break
 		}
 	}
 	if !hasSensors {
-		t.Errorf("ferramenta 'pipeline_run_sensors' não encontrada em tools/list")
+		t.Errorf("tool 'pipeline_run_sensors' not found in tools/list")
 	}
 
-	// 2. Invoca pipeline_run_sensors via tools/call (com max_output_bytes)
+	// 2. Call pipeline_run_sensors via tools/call (with max_output_bytes)
 	reqCall := `{"jsonrpc":"2.0","id":111,"method":"tools/call","params":{"name":"pipeline_run_sensors","arguments":{"dir":".","max_output_bytes":64}}}`
 	resCall := runRPC(t, s, reqCall)
 	resultCall, ok := resCall["result"].(map[string]any)
 	if !ok {
-		t.Fatalf("result ausente em tools/call pipeline_run_sensors: %v", resCall)
+		t.Fatalf("missing result in tools/call pipeline_run_sensors: %v", resCall)
 	}
 
 	content, ok := resultCall["content"].([]any)
 	if !ok || len(content) == 0 {
-		t.Fatalf("content vazio no tools/call pipeline_run_sensors: %v", resultCall)
+		t.Fatalf("empty content in tools/call pipeline_run_sensors: %v", resultCall)
 	}
 
 	first, ok := content[0].(map[string]any)
 	if !ok || first["type"] != "text" {
-		t.Fatalf("formato de content inválido: %v", content)
+		t.Fatalf("invalid content format: %v", content)
 	}
 
 	text, ok := first["text"].(string)
 	if !ok {
-		t.Fatalf("campo text não é string")
+		t.Fatalf("text field is not a string")
 	}
 
 	var sensorOutput map[string]any
 	if err := json.Unmarshal([]byte(text), &sensorOutput); err != nil {
-		t.Errorf("saída de pipeline_run_sensors não é JSON válido: %v (raw: %s)", err, text)
+		t.Errorf("pipeline_run_sensors output is not valid JSON: %v (raw: %s)", err, text)
 	}
 
 	if _, ok := sensorOutput["overall"]; !ok {
-		t.Errorf("JSON de retorno dos sensores não contém campo 'overall': %s", text)
+		t.Errorf("sensors JSON output missing 'overall' field: %s", text)
 	}
 	if _, ok := sensorOutput["ok"]; !ok {
-		t.Errorf("JSON de retorno dos sensores não contém campo 'ok': %s", text)
+		t.Errorf("sensors JSON output missing 'ok' field: %s", text)
 	}
 }
 
@@ -613,18 +668,18 @@ func TestMCPToolsManageModules(t *testing.T) {
 
 	s := NewServer(tmpDir)
 
-	// 1. Presença de pipeline_manage_modules em tools/list
-	t.Run("presenca em tools/list", func(t *testing.T) {
+	// 1. Presence of pipeline_manage_modules in tools/list
+	t.Run("presence in tools/list", func(t *testing.T) {
 		reqList := `{"jsonrpc":"2.0","id":120,"method":"tools/list","params":{}}`
 		resList := runRPC(t, s, reqList)
 		resultList, ok := resList["result"].(map[string]any)
 		if !ok {
-			t.Fatalf("result ausente em tools/list: %v", resList)
+			t.Fatalf("missing result in tools/list: %v", resList)
 		}
 
 		tools, ok := resultList["tools"].([]any)
 		if !ok {
-			t.Fatalf("campo tools não é lista: %v", resultList)
+			t.Fatalf("tools field is not a list: %v", resultList)
 		}
 
 		var toolDef map[string]any
@@ -636,53 +691,53 @@ func TestMCPToolsManageModules(t *testing.T) {
 			}
 		}
 		if toolDef == nil {
-			t.Fatalf("ferramenta 'pipeline_manage_modules' não encontrada em tools/list")
+			t.Fatalf("tool 'pipeline_manage_modules' not found in tools/list")
 		}
 
 		schema, ok := toolDef["inputSchema"].(map[string]any)
 		if !ok {
-			t.Fatalf("inputSchema inválido para pipeline_manage_modules")
+			t.Fatalf("invalid inputSchema for pipeline_manage_modules")
 		}
 		props, ok := schema["properties"].(map[string]any)
 		if !ok || props["action"] == nil {
-			t.Errorf("inputSchema deve conter propriedade 'action'")
+			t.Errorf("inputSchema must contain 'action' property")
 		}
 	})
 
-	// 2. tools/call com action: "list"
+	// 2. tools/call with action: "list"
 	t.Run("action list", func(t *testing.T) {
 		reqCall := fmt.Sprintf(`{"jsonrpc":"2.0","id":121,"method":"tools/call","params":{"name":"pipeline_manage_modules","arguments":{"action":"list","dir":%q}}}`, tmpDir)
 		resCall := runRPC(t, s, reqCall)
 		resultCall, ok := resCall["result"].(map[string]any)
 		if !ok {
-			t.Fatalf("result ausente em tools/call list: %v", resCall)
+			t.Fatalf("missing result in tools/call list: %v", resCall)
 		}
 		if resultCall["isError"] == true {
-			t.Fatalf("action list retornou isError=true: %v", resultCall)
+			t.Fatalf("action list returned isError=true: %v", resultCall)
 		}
 
 		content, ok := resultCall["content"].([]any)
 		if !ok || len(content) == 0 {
-			t.Fatalf("content vazio")
+			t.Fatalf("empty content")
 		}
 		first := content[0].(map[string]any)
 		text := first["text"].(string)
 
 		if !strings.Contains(text, "release-ops") || !strings.Contains(text, "data-model") {
-			t.Errorf("listagem de módulos não contém módulos conhecidos: %s", text)
+			t.Errorf("module listing missing known modules: %s", text)
 		}
 	})
 
-	// 3. tools/call com action: "enable"
+	// 3. tools/call with action: "enable"
 	t.Run("action enable", func(t *testing.T) {
 		reqCall := fmt.Sprintf(`{"jsonrpc":"2.0","id":122,"method":"tools/call","params":{"name":"pipeline_manage_modules","arguments":{"action":"enable","module":"data-model","dir":%q}}}`, tmpDir)
 		resCall := runRPC(t, s, reqCall)
 		resultCall, ok := resCall["result"].(map[string]any)
 		if !ok {
-			t.Fatalf("result ausente em tools/call enable: %v", resCall)
+			t.Fatalf("missing result in tools/call enable: %v", resCall)
 		}
 		if resultCall["isError"] == true {
-			t.Fatalf("action enable retornou isError=true: %v", resultCall)
+			t.Fatalf("action enable returned isError=true: %v", resultCall)
 		}
 
 		data, err := os.ReadFile(filepath.Join(tmpDir, ".pipeline-ai.json"))
@@ -690,20 +745,20 @@ func TestMCPToolsManageModules(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !strings.Contains(string(data), "data-model") {
-			t.Errorf("data-model não persistido após enable: %s", string(data))
+			t.Errorf("data-model not persisted after enable: %s", string(data))
 		}
 	})
 
-	// 4. tools/call com action: "disable"
+	// 4. tools/call with action: "disable"
 	t.Run("action disable", func(t *testing.T) {
 		reqCall := fmt.Sprintf(`{"jsonrpc":"2.0","id":123,"method":"tools/call","params":{"name":"pipeline_manage_modules","arguments":{"action":"disable","module":"release-ops","dir":%q}}}`, tmpDir)
 		resCall := runRPC(t, s, reqCall)
 		resultCall, ok := resCall["result"].(map[string]any)
 		if !ok {
-			t.Fatalf("result ausente em tools/call disable: %v", resCall)
+			t.Fatalf("missing result in tools/call disable: %v", resCall)
 		}
 		if resultCall["isError"] == true {
-			t.Fatalf("action disable retornou isError=true: %v", resultCall)
+			t.Fatalf("action disable returned isError=true: %v", resultCall)
 		}
 
 		data, err := os.ReadFile(filepath.Join(tmpDir, ".pipeline-ai.json"))
@@ -711,24 +766,24 @@ func TestMCPToolsManageModules(t *testing.T) {
 			t.Fatal(err)
 		}
 		if strings.Contains(string(data), `"release-ops"`) {
-			t.Errorf("release-ops ainda presente após disable: %s", string(data))
+			t.Errorf("release-ops still present after disable: %s", string(data))
 		}
 	})
 
-	// 5. Chamadas de erro
-	t.Run("erros modulo invalido e acao invalida", func(t *testing.T) {
-		reqCallInvMod := fmt.Sprintf(`{"jsonrpc":"2.0","id":124,"method":"tools/call","params":{"name":"pipeline_manage_modules","arguments":{"action":"enable","module":"invalido","dir":%q}}}`, tmpDir)
+	// 5. Error calls
+	t.Run("errors for invalid module and invalid action", func(t *testing.T) {
+		reqCallInvMod := fmt.Sprintf(`{"jsonrpc":"2.0","id":124,"method":"tools/call","params":{"name":"pipeline_manage_modules","arguments":{"action":"enable","module":"invalid","dir":%q}}}`, tmpDir)
 		resCallInvMod := runRPC(t, s, reqCallInvMod)
 		res1, _ := resCallInvMod["result"].(map[string]any)
 		if res1 == nil || res1["isError"] != true {
-			t.Errorf("esperava isError=true ao ativar módulo inválido")
+			t.Errorf("expected isError=true when enabling an invalid module")
 		}
 
-		reqCallInvAction := fmt.Sprintf(`{"jsonrpc":"2.0","id":125,"method":"tools/call","params":{"name":"pipeline_manage_modules","arguments":{"action":"invalida","dir":%q}}}`, tmpDir)
+		reqCallInvAction := fmt.Sprintf(`{"jsonrpc":"2.0","id":125,"method":"tools/call","params":{"name":"pipeline_manage_modules","arguments":{"action":"unknown","dir":%q}}}`, tmpDir)
 		resCallInvAction := runRPC(t, s, reqCallInvAction)
 		res2, _ := resCallInvAction["result"].(map[string]any)
 		if res2 == nil || res2["isError"] != true {
-			t.Errorf("esperava isError=true com action desconhecida")
+			t.Errorf("expected isError=true for unknown action")
 		}
 	})
 }
@@ -739,10 +794,10 @@ func TestMCPToolsRunPipeline(t *testing.T) {
 	writeMCPFile := func(path, content string) {
 		t.Helper()
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatalf("mkdir falhou: %v", err)
+			t.Fatalf("mkdir failed: %v", err)
 		}
 		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-			t.Fatalf("write falhou: %v", err)
+			t.Fatalf("write failed: %v", err)
 		}
 	}
 
@@ -763,18 +818,18 @@ func TestMCPToolsRunPipeline(t *testing.T) {
 
 	s := NewServer(tmpDir)
 
-	// 1. tools/list contém pipeline_run_pipeline
-	t.Run("tools/list contem pipeline_run_pipeline", func(t *testing.T) {
+	// 1. tools/list contains pipeline_run_pipeline
+	t.Run("tools/list contains pipeline_run_pipeline", func(t *testing.T) {
 		req := `{"jsonrpc":"2.0","id":100,"method":"tools/list","params":{}}`
 		res := runRPC(t, s, req)
 
 		result, ok := res["result"].(map[string]any)
 		if !ok {
-			t.Fatalf("result ausente: %v", res)
+			t.Fatalf("missing result: %v", res)
 		}
 		tools, ok := result["tools"].([]any)
 		if !ok {
-			t.Fatalf("tools ausente: %v", result)
+			t.Fatalf("missing tools: %v", result)
 		}
 
 		found := false
@@ -787,44 +842,44 @@ func TestMCPToolsRunPipeline(t *testing.T) {
 				found = true
 				desc, _ := tool["description"].(string)
 				if desc == "" {
-					t.Errorf("ferramenta pipeline_run_pipeline sem descrição")
+					t.Errorf("tool pipeline_run_pipeline missing description")
 				}
 				schema, ok := tool["inputSchema"].(map[string]any)
 				if !ok {
-					t.Fatalf("inputSchema inválido para pipeline_run_pipeline")
+					t.Fatalf("invalid inputSchema for pipeline_run_pipeline")
 				}
 				props, ok := schema["properties"].(map[string]any)
 				if !ok || props["max_output_bytes"] == nil {
-					t.Errorf("inputSchema de pipeline_run_pipeline deve expor 'max_output_bytes'")
+					t.Errorf("inputSchema for pipeline_run_pipeline must expose 'max_output_bytes'")
 				}
 				break
 			}
 		}
 		if !found {
-			t.Fatalf("ferramenta pipeline_run_pipeline não encontrada em tools/list")
+			t.Fatalf("tool pipeline_run_pipeline not found in tools/list")
 		}
 	})
 
-	// 2. tools/call executa pipeline_run_pipeline retornando JSON estruturado
+	// 2. tools/call runs pipeline_run_pipeline returning structured JSON
 	t.Run("tools/call pipeline_run_pipeline", func(t *testing.T) {
 		callReq := fmt.Sprintf(`{"jsonrpc":"2.0","id":101,"method":"tools/call","params":{"name":"pipeline_run_pipeline","arguments":{"dir":%q,"no_git":true,"max_output_bytes":128}}}`, tmpDir)
 		res := runRPC(t, s, callReq)
 
 		result, ok := res["result"].(map[string]any)
 		if !ok {
-			t.Fatalf("result ausente no tools/call: %v", res)
+			t.Fatalf("missing result in tools/call: %v", res)
 		}
 		content, ok := result["content"].([]any)
 		if !ok || len(content) == 0 {
-			t.Fatalf("content ausente ou vazio: %v", result)
+			t.Fatalf("missing or empty content: %v", result)
 		}
 		first, ok := content[0].(map[string]any)
 		if !ok {
-			t.Fatalf("primeiro item de content inválido: %v", content)
+			t.Fatalf("invalid first content item: %v", content)
 		}
 		text, _ := first["text"].(string)
 		if text == "" {
-			t.Fatalf("text vazio em content[0]: %v", first)
+			t.Fatalf("empty text in content[0]: %v", first)
 		}
 
 		var parsed struct {
@@ -836,10 +891,10 @@ func TestMCPToolsRunPipeline(t *testing.T) {
 			} `json:"steps"`
 		}
 		if err := json.Unmarshal([]byte(text), &parsed); err != nil {
-			t.Fatalf("text retornado não é JSON válido: %v, raw:\n%s", err, text)
+			t.Fatalf("returned text is not valid JSON: %v, raw:\n%s", err, text)
 		}
 		if parsed.Overall != "PASS" || !parsed.OK {
-			t.Errorf("overall = %q, ok = %v, esperado PASS/true", parsed.Overall, parsed.OK)
+			t.Errorf("overall = %q, ok = %v, want PASS/true", parsed.Overall, parsed.OK)
 		}
 	})
 }
@@ -847,18 +902,18 @@ func TestMCPToolsRunPipeline(t *testing.T) {
 func TestMCPToolsValidateHandoff(t *testing.T) {
 	s := NewServer(".")
 
-	// 1. tools/list contém pipeline_validate_handoff
-	t.Run("tools/list contem pipeline_validate_handoff", func(t *testing.T) {
+	// 1. tools/list contains pipeline_validate_handoff
+	t.Run("tools/list contains pipeline_validate_handoff", func(t *testing.T) {
 		req := `{"jsonrpc":"2.0","id":110,"method":"tools/list","params":{}}`
 		res := runRPC(t, s, req)
 
 		result, ok := res["result"].(map[string]any)
 		if !ok {
-			t.Fatalf("result ausente: %v", res)
+			t.Fatalf("missing result: %v", res)
 		}
 		tools, ok := result["tools"].([]any)
 		if !ok {
-			t.Fatalf("tools ausente: %v", result)
+			t.Fatalf("missing tools: %v", result)
 		}
 
 		found := false
@@ -871,43 +926,43 @@ func TestMCPToolsValidateHandoff(t *testing.T) {
 				found = true
 				desc, _ := tool["description"].(string)
 				if desc == "" {
-					t.Errorf("ferramenta pipeline_validate_handoff sem descricao")
+					t.Errorf("tool pipeline_validate_handoff missing description")
 				}
 				break
 			}
 		}
 		if !found {
-			t.Fatalf("ferramenta pipeline_validate_handoff nao encontrada em tools/list")
+			t.Fatalf("tool pipeline_validate_handoff not found in tools/list")
 		}
 	})
 
-	validHandoff := "DE: architecture-guardrails\n" +
-		"PARA: test-writer\n" +
+	validHandoff := "FROM: architecture-guardrails\n" +
+		"TO: test-writer\n" +
 		"DELIVERY_ID: DEL-018\n" +
 		"STATUS: ok\n" +
-		"ESCOPO: internal/handoff\n" +
-		"ARQUIVOS: internal/handoff/handoff_test.go\n" +
-		"CONFIRMADO: go test ./... PASS\n" +
-		"ASSUNCOES: nenhuma\n" +
-		"RISCOS: nenhum\n" +
-		"SINAIS:\n" +
-		"  SECURITY: nao\n" +
-		"  SUPPLY_CHAIN: nao\n" +
-		"  MIGRATION: nao\n" +
-		"  PERFORMANCE: nao\n" +
-		"PROXIMO: dev-implementation\n" +
-		"MOTIVO: implementacao TDD"
+		"SCOPE: internal/handoff\n" +
+		"FILES: internal/handoff/handoff_test.go\n" +
+		"CONFIRMED: go test ./... PASS\n" +
+		"ASSUMPTIONS: none\n" +
+		"RISKS: none\n" +
+		"SIGNALS:\n" +
+		"  SECURITY: no\n" +
+		"  SUPPLY_CHAIN: no\n" +
+		"  MIGRATION: no\n" +
+		"  PERFORMANCE: no\n" +
+		"NEXT: dev-implementation\n" +
+		"REASON: TDD implementation"
 
-	invalidHandoff := "DE: architecture-guardrails\n" +
-		"PARA: test-writer\n" +
+	invalidHandoff := "FROM: architecture-guardrails\n" +
+		"TO: test-writer\n" +
 		"DELIVERY_ID: DEL-018\n" +
-		"STATUS: status-invalido\n" +
-		"CONFIRMADO: tudo certo\n" +
-		"PROXIMO: dev-implementation\n" +
-		"MOTIVO: teste"
+		"STATUS: invalid-status\n" +
+		"CONFIRMED: all good\n" +
+		"NEXT: dev-implementation\n" +
+		"REASON: test"
 
-	// 2. tools/call com handoff valido
-	t.Run("tools/call com handoff valido", func(t *testing.T) {
+	// 2. tools/call with valid handoff
+	t.Run("tools/call with valid handoff", func(t *testing.T) {
 		callPayload := map[string]any{
 			"jsonrpc": "2.0",
 			"id":      111,
@@ -924,14 +979,14 @@ func TestMCPToolsValidateHandoff(t *testing.T) {
 
 		result, ok := res["result"].(map[string]any)
 		if !ok {
-			t.Fatalf("result ausente no tools/call: %v", res)
+			t.Fatalf("missing result in tools/call: %v", res)
 		}
 		if result["isError"] == true {
-			t.Errorf("esperava isError=false para handoff valido, obteve true: %v", result)
+			t.Errorf("expected isError=false for valid handoff, got true: %v", result)
 		}
 		content, ok := result["content"].([]any)
 		if !ok || len(content) == 0 {
-			t.Fatalf("content ausente ou vazio: %v", result)
+			t.Fatalf("missing or empty content: %v", result)
 		}
 		first, _ := content[0].(map[string]any)
 		text, _ := first["text"].(string)
@@ -941,15 +996,15 @@ func TestMCPToolsValidateHandoff(t *testing.T) {
 			Errors []string `json:"errors"`
 		}
 		if err := json.Unmarshal([]byte(text), &parsed); err != nil {
-			t.Fatalf("resposta nao e JSON de validacao valido: %v; raw:\n%s", err, text)
+			t.Fatalf("response is not valid validation JSON: %v; raw:\n%s", err, text)
 		}
 		if !parsed.Valid {
-			t.Errorf("parsed.Valid = false para handoff valido, erros: %v", parsed.Errors)
+			t.Errorf("parsed.Valid = false for valid handoff, errors: %v", parsed.Errors)
 		}
 	})
 
-	// 3. tools/call com handoff invalido
-	t.Run("tools/call com handoff invalido", func(t *testing.T) {
+	// 3. tools/call with invalid handoff
+	t.Run("tools/call with invalid handoff", func(t *testing.T) {
 		callPayload := map[string]any{
 			"jsonrpc": "2.0",
 			"id":      112,
@@ -966,10 +1021,10 @@ func TestMCPToolsValidateHandoff(t *testing.T) {
 
 		result, ok := res["result"].(map[string]any)
 		if !ok {
-			t.Fatalf("result ausente no tools/call: %v", res)
+			t.Fatalf("missing result in tools/call: %v", res)
 		}
 		if result["isError"] != true {
-			t.Errorf("esperava isError=true para handoff invalido: %v", result)
+			t.Errorf("expected isError=true for invalid handoff: %v", result)
 		}
 	})
 }
@@ -978,7 +1033,7 @@ func TestMCPToolsGetMetrics(t *testing.T) {
 	dir := t.TempDir()
 	s := NewServer(dir)
 
-	// 1. tools/list contém pipeline_get_metrics
+	// 1. tools/list contains pipeline_get_metrics
 	listPayload := `{"jsonrpc":"2.0","id":120,"method":"tools/list"}`
 	res := runRPC(t, s, listPayload)
 	result := res["result"].(map[string]any)
@@ -992,10 +1047,10 @@ func TestMCPToolsGetMetrics(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatal("pipeline_get_metrics não encontrado em tools/list")
+		t.Fatal("pipeline_get_metrics not found in tools/list")
 	}
 
-	// 2. tools/call pipeline_get_metrics em diretório vazio
+	// 2. tools/call pipeline_get_metrics in empty directory
 	callPayload := map[string]any{
 		"jsonrpc": "2.0",
 		"id":      121,
@@ -1011,7 +1066,7 @@ func TestMCPToolsGetMetrics(t *testing.T) {
 	callRes := runRPC(t, s, string(reqBytes))
 	callResult := callRes["result"].(map[string]any)
 	if callResult["isError"] == true {
-		t.Fatalf("esperava isError=false para pipeline_get_metrics: %v", callResult)
+		t.Fatalf("expected isError=false for pipeline_get_metrics: %v", callResult)
 	}
 }
 
@@ -1019,16 +1074,16 @@ func TestMCPToolsGetDashboardHTML(t *testing.T) {
 	dir := t.TempDir()
 	s := NewServer(dir)
 
-	// 1. tools/list contém pipeline_get_dashboard_html
+	// 1. tools/list contains pipeline_get_dashboard_html
 	listPayload := `{"jsonrpc":"2.0","id":130,"method":"tools/list"}`
 	res := runRPC(t, s, listPayload)
 	result, ok := res["result"].(map[string]any)
 	if !ok {
-		t.Fatalf("result inválido no tools/list: %v", res)
+		t.Fatalf("invalid result in tools/list: %v", res)
 	}
 	tools, ok := result["tools"].([]any)
 	if !ok {
-		t.Fatalf("tools inválido no tools/list: %v", result)
+		t.Fatalf("invalid tools in tools/list: %v", result)
 	}
 	var found bool
 	for _, raw := range tools {
@@ -1039,7 +1094,7 @@ func TestMCPToolsGetDashboardHTML(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatal("pipeline_get_dashboard_html não encontrado em tools/list")
+		t.Fatal("pipeline_get_dashboard_html not found in tools/list")
 	}
 
 	// 2. tools/call pipeline_get_dashboard_html
@@ -1058,35 +1113,35 @@ func TestMCPToolsGetDashboardHTML(t *testing.T) {
 	callRes := runRPC(t, s, string(reqBytes))
 	callResult, ok := callRes["result"].(map[string]any)
 	if !ok {
-		t.Fatalf("esperava result em tools/call pipeline_get_dashboard_html, obteve: %v", callRes)
+		t.Fatalf("expected result in tools/call pipeline_get_dashboard_html, got: %v", callRes)
 	}
 	if callResult["isError"] == true {
-		t.Fatalf("esperava isError=false para pipeline_get_dashboard_html: %v", callResult)
+		t.Fatalf("expected isError=false for pipeline_get_dashboard_html: %v", callResult)
 	}
 	content, ok := callResult["content"].([]any)
 	if !ok || len(content) == 0 {
-		t.Fatalf("esperava content no retorno do dashboard HTML: %v", callResult)
+		t.Fatalf("expected content in HTML dashboard response: %v", callResult)
 	}
 	firstItem, _ := content[0].(map[string]any)
 	htmlText, _ := firstItem["text"].(string)
 	if !strings.Contains(htmlText, "<html") {
-		t.Errorf("conteúdo retornado não contém tag <html: %q", htmlText)
+		t.Errorf("returned content missing <html tag: %q", htmlText)
 	}
 }
 
 func TestMCPEvalSemanticTool(t *testing.T) {
 	s := NewServer(".")
 
-	t.Run("tools/list lista pipeline_eval_semantic com schemas validos", func(t *testing.T) {
+	t.Run("tools/list includes pipeline_eval_semantic with valid schema", func(t *testing.T) {
 		req := `{"jsonrpc":"2.0","id":140,"method":"tools/list"}`
 		res := runRPC(t, s, req)
 		result, ok := res["result"].(map[string]any)
 		if !ok {
-			t.Fatalf("result ausente em tools/list: %v", res)
+			t.Fatalf("missing result in tools/list: %v", res)
 		}
 		tools, ok := result["tools"].([]any)
 		if !ok {
-			t.Fatalf("tools ausente em tools/list: %v", result)
+			t.Fatalf("missing tools in tools/list: %v", result)
 		}
 
 		var found map[string]any
@@ -1099,35 +1154,35 @@ func TestMCPEvalSemanticTool(t *testing.T) {
 		}
 
 		if found == nil {
-			t.Fatalf("ferramenta pipeline_eval_semantic não encontrada em tools/list")
+			t.Fatalf("tool pipeline_eval_semantic not found in tools/list")
 		}
 
 		schema, ok := found["inputSchema"].(map[string]any)
 		if !ok {
-			t.Fatalf("inputSchema ausente em pipeline_eval_semantic")
+			t.Fatalf("missing inputSchema in pipeline_eval_semantic")
 		}
 		props, ok := schema["properties"].(map[string]any)
 		if !ok {
-			t.Fatalf("properties ausente em inputSchema")
+			t.Fatalf("missing properties in inputSchema")
 		}
 		if _, ok := props["state"]; !ok {
-			t.Errorf("campo state ausente nas properties")
+			t.Errorf("missing state field in properties")
 		}
 		if _, ok := props["question"]; !ok {
-			t.Errorf("campo question ausente nas properties")
+			t.Errorf("missing question field in properties")
 		}
 	})
 
-	t.Run("tools/call com parametros invalidos", func(t *testing.T) {
+	t.Run("tools/call with invalid parameters", func(t *testing.T) {
 		tests := []struct {
 			name string
 			args map[string]any
 		}{
-			{name: "sem state", args: map[string]any{"question": "ok?"}},
-			{name: "state vazio", args: map[string]any{"state": "", "question": "ok?"}},
-			{name: "sem question", args: map[string]any{"state": "var a = 1"}},
-			{name: "question vazia", args: map[string]any{"state": "var a = 1", "question": ""}},
-			{name: "mode choice com menos de 2 choices", args: map[string]any{"state": "var a = 1", "question": "tipo?", "mode": "choice", "choices": []any{"unica"}}},
+			{name: "missing state", args: map[string]any{"question": "ok?"}},
+			{name: "empty state", args: map[string]any{"state": "", "question": "ok?"}},
+			{name: "missing question", args: map[string]any{"state": "var a = 1"}},
+			{name: "empty question", args: map[string]any{"state": "var a = 1", "question": ""}},
+			{name: "choice mode with fewer than 2 choices", args: map[string]any{"state": "var a = 1", "question": "type?", "mode": "choice", "choices": []any{"only-one"}}},
 		}
 
 		for _, tt := range tests {
@@ -1145,16 +1200,16 @@ func TestMCPEvalSemanticTool(t *testing.T) {
 				callRes := runRPC(t, s, string(reqBytes))
 				callResult, ok := callRes["result"].(map[string]any)
 				if !ok {
-					t.Fatalf("esperava result em tools/call, obteve: %v", callRes)
+					t.Fatalf("expected result in tools/call, got: %v", callRes)
 				}
 				if callResult["isError"] != true {
-					t.Errorf("esperava isError=true para argumentos inválidos: %v", tt.args)
+					t.Errorf("expected isError=true for invalid arguments: %v", tt.args)
 				}
 			})
 		}
 	})
 
-	t.Run("tools/call quando API nao configurada", func(t *testing.T) {
+	t.Run("tools/call when API is not configured", func(t *testing.T) {
 		t.Setenv("PIPELINE_SEMANTIC_ENDPOINT", "")
 		t.Setenv("PIPELINE_SEMANTIC_API_KEY", "")
 		t.Setenv("JEV_ENDPOINT", "")
@@ -1168,7 +1223,7 @@ func TestMCPEvalSemanticTool(t *testing.T) {
 				"name": "pipeline_eval_semantic",
 				"arguments": map[string]any{
 					"state":    "const x = 10;",
-					"question": "o código é válido?",
+					"question": "is the code valid?",
 				},
 			},
 		}
@@ -1176,20 +1231,20 @@ func TestMCPEvalSemanticTool(t *testing.T) {
 		callRes := runRPC(t, s, string(reqBytes))
 		callResult, ok := callRes["result"].(map[string]any)
 		if !ok {
-			t.Fatalf("esperava result em tools/call, obteve: %v", callRes)
+			t.Fatalf("expected result in tools/call, got: %v", callRes)
 		}
 		content, ok := callResult["content"].([]any)
 		if !ok || len(content) == 0 {
-			t.Fatalf("esperava content no retorno informativo, obteve: %v", callResult)
+			t.Fatalf("expected content in informational response, got: %v", callResult)
 		}
 		first, _ := content[0].(map[string]any)
 		text, _ := first["text"].(string)
 		if !strings.Contains(strings.ToLower(text), "configur") && !strings.Contains(strings.ToLower(text), "endpoint") {
-			t.Errorf("esperava mensagem informativa sobre sensor não configurado, obteve: %q", text)
+			t.Errorf("expected informational message about unconfigured sensor, got: %q", text)
 		}
 	})
 
-	t.Run("tools/call com mock server httptest e resposta 200", func(t *testing.T) {
+	t.Run("tools/call with httptest mock server and 200 response", func(t *testing.T) {
 		mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method != http.MethodPost {
 				http.Error(w, "bad method", http.StatusMethodNotAllowed)
@@ -1200,7 +1255,7 @@ func TestMCPEvalSemanticTool(t *testing.T) {
 			_, _ = w.Write([]byte(`{
 				"decision": true,
 				"confidence": 0.94,
-				"reason": "critérios atendidos",
+				"reason": "criteria met",
 				"latency_ms": 15
 			}`))
 		}))
@@ -1216,7 +1271,7 @@ func TestMCPEvalSemanticTool(t *testing.T) {
 					"endpoint":  mockServer.URL,
 					"api_key":   "dummy-token",
 					"state":     "package main",
-					"question":  "possui declaração de pacote?",
+					"question":  "does it declare a package?",
 					"threshold": 0.8,
 				},
 			},
@@ -1225,23 +1280,23 @@ func TestMCPEvalSemanticTool(t *testing.T) {
 		callRes := runRPC(t, s, string(reqBytes))
 		callResult, ok := callRes["result"].(map[string]any)
 		if !ok {
-			t.Fatalf("esperava result em tools/call, obteve: %v", callRes)
+			t.Fatalf("expected result in tools/call, got: %v", callRes)
 		}
 		if callResult["isError"] == true {
-			t.Fatalf("esperava isError=false para mock server válido: %v", callResult)
+			t.Fatalf("expected isError=false for valid mock server: %v", callResult)
 		}
 		content, ok := callResult["content"].([]any)
 		if !ok || len(content) == 0 {
-			t.Fatalf("esperava content no retorno, obteve: %v", callResult)
+			t.Fatalf("expected content in response, got: %v", callResult)
 		}
 		first, _ := content[0].(map[string]any)
 		text, _ := first["text"].(string)
-		if !strings.Contains(text, "critérios atendidos") || !strings.Contains(text, "0.94") {
-			t.Errorf("conteúdo retornado não reflete a decisão: %q", text)
+		if !strings.Contains(text, "criteria met") || !strings.Contains(text, "0.94") {
+			t.Errorf("returned content does not reflect decision: %q", text)
 		}
 	})
 
-	t.Run("tools/call seguranca SEC-01 token redaction", func(t *testing.T) {
+	t.Run("tools/call security SEC-01 token redaction", func(t *testing.T) {
 		secretKey := "mcp-secret-token-xyz-123"
 		mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "error with key "+secretKey, http.StatusInternalServerError)
@@ -1270,12 +1325,12 @@ func TestMCPEvalSemanticTool(t *testing.T) {
 			first, _ := content[0].(map[string]any)
 			text, _ := first["text"].(string)
 			if strings.Contains(text, secretKey) {
-				t.Fatalf("SEC-01 violação no MCP: token secreto exposto em text: %s", text)
+				t.Fatalf("SEC-01 violation in MCP: secret token exposed in text: %s", text)
 			}
 		}
 	})
 
-	t.Run("tools/call seguranca SEC-02 limite maximo de state 512KB", func(t *testing.T) {
+	t.Run("tools/call security SEC-02 max state size 512KB", func(t *testing.T) {
 		largeState := strings.Repeat("X", 513*1024)
 		callPayload := map[string]any{
 			"jsonrpc": "2.0",
@@ -1287,7 +1342,7 @@ func TestMCPEvalSemanticTool(t *testing.T) {
 					"endpoint": "http://127.0.0.1:9999",
 					"api_key":  "token",
 					"state":    largeState,
-					"question": "grande?",
+					"question": "too large?",
 				},
 			},
 		}
@@ -1295,19 +1350,19 @@ func TestMCPEvalSemanticTool(t *testing.T) {
 		callRes := runRPC(t, s, string(reqBytes))
 		callResult, _ := callRes["result"].(map[string]any)
 		if callResult["isError"] != true {
-			t.Errorf("SEC-02: esperava isError=true para state excedendo 512KB")
+			t.Errorf("SEC-02: expected isError=true for state exceeding 512KB")
 		}
 		content, _ := callResult["content"].([]any)
 		if len(content) > 0 {
 			first, _ := content[0].(map[string]any)
 			text, _ := first["text"].(string)
-			if !strings.Contains(strings.ToLower(text), "tamanho") && !strings.Contains(strings.ToLower(text), "limite") && !strings.Contains(strings.ToLower(text), "512") && !strings.Contains(strings.ToLower(text), "large") {
-				t.Errorf("SEC-02: esperava menção ao limite de tamanho do state, obteve: %s", text)
+			if !strings.Contains(strings.ToLower(text), "size") && !strings.Contains(strings.ToLower(text), "limit") && !strings.Contains(strings.ToLower(text), "512") && !strings.Contains(strings.ToLower(text), "large") {
+				t.Errorf("SEC-02: expected mention of state size limit, got: %s", text)
 			}
 		}
 	})
 
-	t.Run("tools/call com mode choice e choices validos", func(t *testing.T) {
+	t.Run("tools/call with choice mode and valid choices", func(t *testing.T) {
 		mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
@@ -1315,7 +1370,7 @@ func TestMCPEvalSemanticTool(t *testing.T) {
 				"selected": "feature",
 				"confidence": 0.93,
 				"options": {"feature": 0.93, "bugfix": 0.07},
-				"reason": "Nova capacidade adicionada",
+				"reason": "New capability added",
 				"latency_ms": 12
 			}`))
 		}))
@@ -1333,7 +1388,7 @@ func TestMCPEvalSemanticTool(t *testing.T) {
 					"mode":      "choice",
 					"choices":   []any{"feature", "bugfix"},
 					"state":     "func NewFeature() {}",
-					"question":  "Classifique a mudança",
+					"question":  "Classify the change",
 					"threshold": 0.8,
 				},
 			},
@@ -1342,24 +1397,24 @@ func TestMCPEvalSemanticTool(t *testing.T) {
 		callRes := runRPC(t, s, string(reqBytes))
 		callResult, ok := callRes["result"].(map[string]any)
 		if !ok || callResult["isError"] == true {
-			t.Fatalf("esperava sucesso em pipeline_eval_semantic mode=choice, obteve: %v", callRes)
+			t.Fatalf("expected success for pipeline_eval_semantic mode=choice, got: %v", callRes)
 		}
 		content, _ := callResult["content"].([]any)
 		first, _ := content[0].(map[string]any)
 		text, _ := first["text"].(string)
 		if !strings.Contains(text, `"selected": "feature"`) {
-			t.Errorf("resposta não contém selected=\"feature\": %s", text)
+			t.Errorf("response missing selected=\"feature\": %s", text)
 		}
 	})
 
-	t.Run("tools/call com mode score e max_score", func(t *testing.T) {
+	t.Run("tools/call with score mode and max_score", func(t *testing.T) {
 		mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(`{
 				"score": 8.8,
 				"max_score": 10.0,
-				"reason": "Boa legibilidade",
+				"reason": "Good readability",
 				"latency_ms": 14
 			}`))
 		}))
@@ -1377,7 +1432,7 @@ func TestMCPEvalSemanticTool(t *testing.T) {
 					"mode":      "score",
 					"max_score": 10,
 					"state":     "func CleanCode() {}",
-					"question":  "Avalie a legibilidade",
+					"question":  "Evaluate readability",
 					"threshold": 0.8,
 				},
 			},
@@ -1386,17 +1441,17 @@ func TestMCPEvalSemanticTool(t *testing.T) {
 		callRes := runRPC(t, s, string(reqBytes))
 		callResult, ok := callRes["result"].(map[string]any)
 		if !ok || callResult["isError"] == true {
-			t.Fatalf("esperava sucesso em pipeline_eval_semantic mode=score, obteve: %v", callRes)
+			t.Fatalf("expected success for pipeline_eval_semantic mode=score, got: %v", callRes)
 		}
 		content, _ := callResult["content"].([]any)
 		first, _ := content[0].(map[string]any)
 		text, _ := first["text"].(string)
 		if !strings.Contains(text, `"score": 8.8`) {
-			t.Errorf("resposta não contém score=8.8: %s", text)
+			t.Errorf("response missing score=8.8: %s", text)
 		}
 	})
 
-	t.Run("tools/call com preset yagni sem question explicita", func(t *testing.T) {
+	t.Run("tools/call with yagni preset and no explicit question", func(t *testing.T) {
 		var receivedBody bytes.Buffer
 		mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			_, _ = io.Copy(&receivedBody, r.Body)
@@ -1405,7 +1460,7 @@ func TestMCPEvalSemanticTool(t *testing.T) {
 			_, _ = w.Write([]byte(`{
 				"decision": true,
 				"confidence": 0.96,
-				"reason": "Implementação direta e minimalista",
+				"reason": "Direct and minimalist implementation",
 				"latency_ms": 11
 			}`))
 		}))
@@ -1429,10 +1484,10 @@ func TestMCPEvalSemanticTool(t *testing.T) {
 		callRes := runRPC(t, s, string(reqBytes))
 		callResult, ok := callRes["result"].(map[string]any)
 		if !ok || callResult["isError"] == true {
-			t.Fatalf("esperava sucesso em pipeline_eval_semantic com preset=yagni, obteve: %v", callRes)
+			t.Fatalf("expected success for pipeline_eval_semantic with preset=yagni, got: %v", callRes)
 		}
 		if !strings.Contains(strings.ToLower(receivedBody.String()), "yagni") {
-			t.Errorf("payload enviado ao sensor não contém pergunta do preset yagni: %s", receivedBody.String())
+			t.Errorf("payload sent to sensor missing yagni preset question: %s", receivedBody.String())
 		}
 	})
 }
@@ -1441,7 +1496,7 @@ func TestMCPToolsListDebt(t *testing.T) {
 	tmpDir := t.TempDir()
 	goCode := `package store
 
-// shortcut: cache em memória sem LRU | upgrade: adicionar evicção acima de 50k itens
+// shortcut: in-memory cache without LRU | upgrade: add eviction above 50k items
 type Cache struct{}
 `
 	if err := os.WriteFile(filepath.Join(tmpDir, "cache.go"), []byte(goCode), 0644); err != nil {
@@ -1450,12 +1505,12 @@ type Cache struct{}
 
 	s := NewServer(tmpDir)
 
-	t.Run("tools/list contem pipeline_list_debt", func(t *testing.T) {
+	t.Run("tools/list contains pipeline_list_debt", func(t *testing.T) {
 		req := `{"jsonrpc":"2.0","id":160,"method":"tools/list"}`
 		res := runRPC(t, s, req)
 		result, ok := res["result"].(map[string]any)
 		if !ok {
-			t.Fatalf("result ausente em tools/list: %v", res)
+			t.Fatalf("missing result in tools/list: %v", res)
 		}
 		tools, _ := result["tools"].([]any)
 		found := false
@@ -1467,11 +1522,11 @@ type Cache struct{}
 			}
 		}
 		if !found {
-			t.Fatalf("ferramenta pipeline_list_debt não encontrada em tools/list")
+			t.Fatalf("tool pipeline_list_debt not found in tools/list")
 		}
 	})
 
-	t.Run("tools/call pipeline_list_debt retorna inventario JSON", func(t *testing.T) {
+	t.Run("tools/call pipeline_list_debt returns JSON inventory", func(t *testing.T) {
 		callPayload := map[string]any{
 			"jsonrpc": "2.0",
 			"id":      161,
@@ -1487,11 +1542,11 @@ type Cache struct{}
 		callRes := runRPC(t, s, string(reqBytes))
 		callResult, ok := callRes["result"].(map[string]any)
 		if !ok || callResult["isError"] == true {
-			t.Fatalf("pipeline_list_debt retornou erro: %v", callRes)
+			t.Fatalf("pipeline_list_debt returned error: %v", callRes)
 		}
 		content, _ := callResult["content"].([]any)
 		if len(content) == 0 {
-			t.Fatalf("content vazio em pipeline_list_debt")
+			t.Fatalf("empty content in pipeline_list_debt")
 		}
 		first, _ := content[0].(map[string]any)
 		text, _ := first["text"].(string)
@@ -1505,19 +1560,19 @@ type Cache struct{}
 			} `json:"items"`
 		}
 		if err := json.Unmarshal([]byte(text), &summary); err != nil {
-			t.Fatalf("retorno de pipeline_list_debt não é JSON válido: %v; raw: %s", err, text)
+			t.Fatalf("pipeline_list_debt response is not valid JSON: %v; raw: %s", err, text)
 		}
 		if summary.Total != 1 || len(summary.Items) != 1 {
-			t.Fatalf("summary.Total = %d, len(Items) = %d, esperado 1/1", summary.Total, len(summary.Items))
+			t.Fatalf("summary.Total = %d, len(Items) = %d, want 1/1", summary.Total, len(summary.Items))
 		}
-		if summary.Items[0].File != "cache.go" || summary.Items[0].Limit != "cache em memória sem LRU" {
-			t.Errorf("Items[0] inesperado: %+v", summary.Items[0])
+		if summary.Items[0].File != "cache.go" || summary.Items[0].Limit != "in-memory cache without LRU" {
+			t.Errorf("unexpected Items[0]: %+v", summary.Items[0])
 		}
 	})
 }
 
 func TestMCPGeminiProviderAndCatalogRouting(t *testing.T) {
-	t.Run("pipeline_eval_semantic com provider gemini", func(t *testing.T) {
+	t.Run("pipeline_eval_semantic with gemini provider", func(t *testing.T) {
 		apiKey := "mcp-gem-secret"
 		var capturedReq *http.Request
 		var capturedBody []byte
@@ -1555,63 +1610,66 @@ func TestMCPGeminiProviderAndCatalogRouting(t *testing.T) {
 
 		result, ok := res["result"].(map[string]any)
 		if !ok || result["isError"] == true {
-			t.Fatalf("pipeline_eval_semantic retornou erro: %v", res)
+			t.Fatalf("pipeline_eval_semantic returned error: %v", res)
 		}
 
 		if capturedReq.Header.Get("x-goog-api-key") != apiKey {
-			t.Errorf("Header x-goog-api-key = %q, esperado %q", capturedReq.Header.Get("x-goog-api-key"), apiKey)
+			t.Errorf("Header x-goog-api-key = %q, want %q", capturedReq.Header.Get("x-goog-api-key"), apiKey)
 		}
 
 		var payload map[string]any
 		if err := json.Unmarshal(capturedBody, &payload); err != nil {
-			t.Fatalf("Body enviado ao mock não é JSON: %v", err)
+			t.Fatalf("body sent to mock is not valid JSON: %v", err)
 		}
 		genCfg, ok := payload["generationConfig"].(map[string]any)
 		if !ok {
-			t.Fatalf("generationConfig ausente: %v", payload)
+			t.Fatalf("missing generationConfig: %v", payload)
 		}
 		thinkingCfg, ok := genCfg["thinkingConfig"].(map[string]any)
 		if !ok || thinkingCfg["thinkingLevel"] != "low" {
-			t.Errorf("thinkingLevel esperado 'low', obteve: %v", thinkingCfg)
+			t.Errorf("expected thinkingLevel 'low', got: %v", thinkingCfg)
 		}
 
 		content, _ := result["content"].([]any)
 		if len(content) == 0 {
-			t.Fatalf("content vazio")
+			t.Fatalf("empty content")
 		}
 		first, _ := content[0].(map[string]any)
 		text, _ := first["text"].(string)
 		if !strings.Contains(text, "true") && !strings.Contains(text, "0.93") {
-			t.Errorf("resultado não contém decisão/confiança esperada: %s", text)
+			t.Errorf("result missing expected decision/confidence: %s", text)
 		}
 	})
 
-	t.Run("resources/read em pipeline://catalog inclui informacao de model routing", func(t *testing.T) {
+	t.Run("resources/read on pipeline://catalog includes model routing info", func(t *testing.T) {
 		s := NewServer("../..")
 		req := `{"jsonrpc":"2.0","id":101,"method":"resources/read","params":{"uri":"pipeline://catalog"}}`
 		res := runRPC(t, s, req)
 
 		result, ok := res["result"].(map[string]any)
 		if !ok {
-			t.Fatalf("result ausente no resources/read: %v", res)
+			t.Fatalf("missing result in resources/read: %v", res)
 		}
 		contents, ok := result["contents"].([]any)
 		if !ok || len(contents) == 0 {
-			t.Fatalf("contents vazio no resources/read: %v", result)
+			t.Fatalf("empty contents in resources/read: %v", result)
 		}
 		first, ok := contents[0].(map[string]any)
 		if !ok {
-			t.Fatalf("formato de content inválido: %v", contents)
+			t.Fatalf("invalid content format: %v", contents)
 		}
 		text, _ := first["text"].(string)
+		if !strings.Contains(text, "# Native Skills Catalog (.agents/skills)") {
+			t.Errorf("skills catalog missing expected English header:\n%s", text)
+		}
 		if !strings.Contains(text, "gemini-4-hydrogen-") {
-			t.Errorf("catálogo de skills não inclui informação de model routing (esperado 'gemini-4-hydrogen-'):\n%s", text)
+			t.Errorf("skills catalog missing model routing info (expected 'gemini-4-hydrogen-'):\n%s", text)
 		}
 	})
 }
 
 func TestMCPHelpfulErrors(t *testing.T) {
-	t.Run("pipeline_eval_semantic sem state retorna erro estruturado", func(t *testing.T) {
+	t.Run("pipeline_eval_semantic without state returns structured error", func(t *testing.T) {
 		s := NewServer("../..")
 		callPayload := map[string]any{
 			"jsonrpc": "2.0",
@@ -1629,33 +1687,33 @@ func TestMCPHelpfulErrors(t *testing.T) {
 
 		result, ok := res["result"].(map[string]any)
 		if !ok {
-			t.Fatalf("result ausente: %v", res)
+			t.Fatalf("missing result: %v", res)
 		}
 		if result["isError"] != true {
-			t.Errorf("isError = %v, esperado true", result["isError"])
+			t.Errorf("isError = %v, want true", result["isError"])
 		}
 		content, _ := result["content"].([]any)
 		if len(content) == 0 {
-			t.Fatalf("content vazio")
+			t.Fatalf("empty content")
 		}
 		first, _ := content[0].(map[string]any)
 		text, _ := first["text"].(string)
 
-		if !strings.HasPrefix(text, "ERRO:") {
-			t.Errorf("texto do erro deve começar com 'ERRO:', obteve:\n%s", text)
+		if !strings.HasPrefix(text, "ERROR:") {
+			t.Errorf("error text should start with 'ERROR:', got:\n%s", text)
 		}
-		for _, want := range []string{"Causa:", "Dica:", "Comando sugerido:"} {
+		for _, want := range []string{"Cause:", "Hint:", "Suggested command:"} {
 			if !strings.Contains(text, want) {
-				t.Errorf("texto do erro deve conter %q, obteve:\n%s", want, text)
+				t.Errorf("error text should contain %q, got:\n%s", want, text)
 			}
 		}
 	})
 
-	t.Run("pipeline_manage_modules com module invalido orienta action list", func(t *testing.T) {
+	t.Run("pipeline_manage_modules with invalid module suggests action list", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		cfgPath := filepath.Join(tmpDir, ".pipeline-ai.json")
 		if err := os.WriteFile(cfgPath, []byte(`{"project_name":"test","project_type":"cli","protected_paths":["cmd/"],"editor_agents":["dev-implementation"]}`), 0o644); err != nil {
-			t.Fatalf("erro ao criar .pipeline-ai.json de teste: %v", err)
+			t.Fatalf("failed to create test .pipeline-ai.json: %v", err)
 		}
 		s := NewServer(tmpDir)
 		callPayload := map[string]any{
@@ -1666,7 +1724,7 @@ func TestMCPHelpfulErrors(t *testing.T) {
 				"name": "pipeline_manage_modules",
 				"arguments": map[string]any{
 					"action": "enable",
-					"module": "invalido",
+					"module": "invalid",
 				},
 			},
 		}
@@ -1675,23 +1733,23 @@ func TestMCPHelpfulErrors(t *testing.T) {
 
 		result, ok := res["result"].(map[string]any)
 		if !ok {
-			t.Fatalf("result ausente: %v", res)
+			t.Fatalf("missing result: %v", res)
 		}
 		if result["isError"] != true {
-			t.Errorf("isError = %v, esperado true", result["isError"])
+			t.Errorf("isError = %v, want true", result["isError"])
 		}
 		content, _ := result["content"].([]any)
 		if len(content) == 0 {
-			t.Fatalf("content vazio")
+			t.Fatalf("empty content")
 		}
 		first, _ := content[0].(map[string]any)
 		text, _ := first["text"].(string)
 
-		if !strings.Contains(text, "Dica:") {
-			t.Errorf("texto do erro deve conter 'Dica:', obteve:\n%s", text)
+		if !strings.Contains(text, "Hint:") {
+			t.Errorf("error text should contain 'Hint:', got:\n%s", text)
 		}
 		if !strings.Contains(text, "list") {
-			t.Errorf("texto do erro deve orientar action 'list', obteve:\n%s", text)
+			t.Errorf("error text should suggest action 'list', got:\n%s", text)
 		}
 	})
 }
@@ -1699,24 +1757,24 @@ func TestMCPHelpfulErrors(t *testing.T) {
 func TestMCPRoutingResourceAndSemanticGate(t *testing.T) {
 	s := NewServer("../..")
 
-	t.Run("resources/read em pipeline://routing retorna JSON valido com default_model e skills", func(t *testing.T) {
+	t.Run("resources/read on pipeline://routing returns valid JSON with default_model and skills", func(t *testing.T) {
 		req := `{"jsonrpc":"2.0","id":301,"method":"resources/read","params":{"uri":"pipeline://routing"}}`
 		res := runRPC(t, s, req)
 
 		result, ok := res["result"].(map[string]any)
 		if !ok {
-			t.Fatalf("result ausente em resources/read pipeline://routing: %v", res)
+			t.Fatalf("missing result in resources/read pipeline://routing: %v", res)
 		}
 		contents, ok := result["contents"].([]any)
 		if !ok || len(contents) == 0 {
-			t.Fatalf("contents vazio em pipeline://routing: %v", result)
+			t.Fatalf("empty contents in pipeline://routing: %v", result)
 		}
 		first, ok := contents[0].(map[string]any)
 		if !ok {
-			t.Fatalf("formato de content inválido: %v", contents)
+			t.Fatalf("invalid content format: %v", contents)
 		}
 		if first["mimeType"] != "application/json" {
-			t.Errorf("mimeType = %v, esperado %q", first["mimeType"], "application/json")
+			t.Errorf("mimeType = %v, want %q", first["mimeType"], "application/json")
 		}
 		text, _ := first["text"].(string)
 		var routing struct {
@@ -1724,30 +1782,30 @@ func TestMCPRoutingResourceAndSemanticGate(t *testing.T) {
 			Skills       map[string]string `json:"skills"`
 		}
 		if err := json.Unmarshal([]byte(text), &routing); err != nil {
-			t.Fatalf("texto de pipeline://routing não é JSON válido: %v\nraw:\n%s", err, text)
+			t.Fatalf("pipeline://routing text is not valid JSON: %v\nraw:\n%s", err, text)
 		}
 		if strings.TrimSpace(routing.DefaultModel) == "" {
-			t.Errorf("default_model vazio em pipeline://routing")
+			t.Errorf("empty default_model in pipeline://routing")
 		}
 		if routing.Skills["docs-update"] != "gemini-4-hydrogen-low" {
-			t.Errorf("skills[\"docs-update\"] = %q, esperado %q", routing.Skills["docs-update"], "gemini-4-hydrogen-low")
+			t.Errorf("skills[\"docs-update\"] = %q, want %q", routing.Skills["docs-update"], "gemini-4-hydrogen-low")
 		}
 		if routing.Skills["code-reviewer"] != "gemini-4-hydrogen-high" {
-			t.Errorf("skills[\"code-reviewer\"] = %q, esperado %q", routing.Skills["code-reviewer"], "gemini-4-hydrogen-high")
+			t.Errorf("skills[\"code-reviewer\"] = %q, want %q", routing.Skills["code-reviewer"], "gemini-4-hydrogen-high")
 		}
 	})
 
-	t.Run("tools/list expoe semantic_gate em pipeline_run_pipeline", func(t *testing.T) {
+	t.Run("tools/list exposes semantic_gate in pipeline_run_pipeline", func(t *testing.T) {
 		req := `{"jsonrpc":"2.0","id":302,"method":"tools/list","params":{}}`
 		res := runRPC(t, s, req)
 
 		result, ok := res["result"].(map[string]any)
 		if !ok {
-			t.Fatalf("result ausente em tools/list: %v", res)
+			t.Fatalf("missing result in tools/list: %v", res)
 		}
 		tools, ok := result["tools"].([]any)
 		if !ok {
-			t.Fatalf("tools ausente em tools/list: %v", result)
+			t.Fatalf("missing tools in tools/list: %v", result)
 		}
 
 		var found bool
@@ -1759,16 +1817,16 @@ func TestMCPRoutingResourceAndSemanticGate(t *testing.T) {
 			found = true
 			schema, ok := tool["inputSchema"].(map[string]any)
 			if !ok {
-				t.Fatalf("inputSchema inválido em pipeline_run_pipeline")
+				t.Fatalf("invalid inputSchema in pipeline_run_pipeline")
 			}
 			props, ok := schema["properties"].(map[string]any)
 			if !ok || props["semantic_gate"] == nil {
-				t.Errorf("inputSchema de pipeline_run_pipeline deve expor 'semantic_gate'")
+				t.Errorf("inputSchema for pipeline_run_pipeline must expose 'semantic_gate'")
 			}
 			break
 		}
 		if !found {
-			t.Fatalf("ferramenta pipeline_run_pipeline não encontrada em tools/list")
+			t.Fatalf("tool pipeline_run_pipeline not found in tools/list")
 		}
 	})
 }
@@ -1780,11 +1838,11 @@ func TestMCPIncludeVulnSchema(t *testing.T) {
 
 	result, ok := res["result"].(map[string]any)
 	if !ok {
-		t.Fatalf("result ausente em tools/list: %v", res)
+		t.Fatalf("missing result in tools/list: %v", res)
 	}
 	tools, ok := result["tools"].([]any)
 	if !ok {
-		t.Fatalf("tools ausente em tools/list: %v", result)
+		t.Fatalf("missing tools in tools/list: %v", result)
 	}
 
 	requiredTools := map[string]bool{
@@ -1805,17 +1863,17 @@ func TestMCPIncludeVulnSchema(t *testing.T) {
 
 		schema, ok := tool["inputSchema"].(map[string]any)
 		if !ok {
-			t.Fatalf("inputSchema inválido em %s", name)
+			t.Fatalf("invalid inputSchema in %s", name)
 		}
 		props, ok := schema["properties"].(map[string]any)
 		if !ok || props["include_vuln"] == nil {
-			t.Errorf("inputSchema de %s deve expor a propriedade 'include_vuln'", name)
+			t.Errorf("inputSchema for %s must expose property 'include_vuln'", name)
 		}
 	}
 
 	for name, found := range requiredTools {
 		if !found {
-			t.Errorf("ferramenta %q não encontrada em tools/list", name)
+			t.Errorf("tool %q not found in tools/list", name)
 		}
 	}
 }
@@ -1829,7 +1887,7 @@ func TestMCPRoutingResourceWithNeonProfile(t *testing.T) {
   "routing_profile": "neon"
 }`
 	if err := os.WriteFile(filepath.Join(tmpDir, ".pipeline-ai.json"), []byte(cfgBody), 0o644); err != nil {
-		t.Fatalf("erro ao criar .pipeline-ai.json: %v", err)
+		t.Fatalf("failed to create .pipeline-ai.json: %v", err)
 	}
 
 	s := NewServer(tmpDir)
@@ -1838,15 +1896,15 @@ func TestMCPRoutingResourceWithNeonProfile(t *testing.T) {
 
 	result, ok := res["result"].(map[string]any)
 	if !ok {
-		t.Fatalf("result ausente em resources/read pipeline://routing: %v", res)
+		t.Fatalf("missing result in resources/read pipeline://routing: %v", res)
 	}
 	contents, ok := result["contents"].([]any)
 	if !ok || len(contents) == 0 {
-		t.Fatalf("contents vazio em pipeline://routing: %v", result)
+		t.Fatalf("empty contents in pipeline://routing: %v", result)
 	}
 	first, ok := contents[0].(map[string]any)
 	if !ok {
-		t.Fatalf("formato de content inválido: %v", contents)
+		t.Fatalf("invalid content format: %v", contents)
 	}
 	text, _ := first["text"].(string)
 
@@ -1856,17 +1914,17 @@ func TestMCPRoutingResourceWithNeonProfile(t *testing.T) {
 		Skills         map[string]string `json:"skills"`
 	}
 	if err := json.Unmarshal([]byte(text), &routing); err != nil {
-		t.Fatalf("texto de pipeline://routing não é JSON válido: %v\nraw:\n%s", err, text)
+		t.Fatalf("pipeline://routing text is not valid JSON: %v\nraw:\n%s", err, text)
 	}
 
 	if routing.RoutingProfile != "neon" {
-		t.Errorf("routing_profile = %q, esperado %q", routing.RoutingProfile, "neon")
+		t.Errorf("routing_profile = %q, want %q", routing.RoutingProfile, "neon")
 	}
 	if routing.Skills["dev-implementation"] != "gemini-4-neon" {
-		t.Errorf("skills[\"dev-implementation\"] = %q, esperado %q", routing.Skills["dev-implementation"], "gemini-4-neon")
+		t.Errorf("skills[\"dev-implementation\"] = %q, want %q", routing.Skills["dev-implementation"], "gemini-4-neon")
 	}
 	if routing.Skills["pr-resolver"] != "gemini-4-neon" {
-		t.Errorf("skills[\"pr-resolver\"] = %q, esperado %q", routing.Skills["pr-resolver"], "gemini-4-neon")
+		t.Errorf("skills[\"pr-resolver\"] = %q, want %q", routing.Skills["pr-resolver"], "gemini-4-neon")
 	}
 }
 
@@ -1881,11 +1939,11 @@ func TestMCPKronkAPIKeyRedaction(t *testing.T) {
 		provider string
 	}{
 		{
-			name:     "SEC-03 provider kronk com api_key sobrescrito redige KRONK_API_KEY",
+			name:     "SEC-03 kronk provider with overridden api_key redacts KRONK_API_KEY",
 			provider: "kronk",
 		},
 		{
-			name:     "SEC-03 provider gemini com api_key sobrescrito tambem redige KRONK_API_KEY",
+			name:     "SEC-03 gemini provider with overridden api_key also redacts KRONK_API_KEY",
 			provider: "gemini",
 		},
 	}
@@ -1921,32 +1979,32 @@ func TestMCPKronkAPIKeyRedaction(t *testing.T) {
 			}
 			reqBytes, err := json.Marshal(callPayload)
 			if err != nil {
-				t.Fatalf("falha ao serializar payload MCP: %v", err)
+				t.Fatalf("failed to serialize MCP payload: %v", err)
 			}
 			res := runRPC(t, s, string(reqBytes))
 
 			result, ok := res["result"].(map[string]any)
 			if !ok {
-				t.Fatalf("result ausente na resposta MCP: %v", res)
+				t.Fatalf("missing result in MCP response: %v", res)
 			}
 			if result["isError"] != true {
-				t.Fatalf("esperava isError=true para erro upstream, obteve: %v", result)
+				t.Fatalf("expected isError=true for upstream error, got: %v", result)
 			}
 			content, _ := result["content"].([]any)
 			if len(content) == 0 {
-				t.Fatalf("content vazio na resposta de erro MCP: %v", result)
+				t.Fatalf("empty content in MCP error response: %v", result)
 			}
 			first, _ := content[0].(map[string]any)
 			text, _ := first["text"].(string)
 
 			if strings.Contains(text, envKronkSecret) {
-				t.Errorf("SEC-03 violação: KRONK_API_KEY vazou no erro MCP:\n%s", text)
+				t.Errorf("SEC-03 violation: KRONK_API_KEY leaked in MCP error:\n%s", text)
 			}
 			if strings.Contains(text, overrideKey) {
-				t.Errorf("SEC-03 violação: api_key sobrescrita vazou no erro MCP:\n%s", text)
+				t.Errorf("SEC-03 violation: overridden api_key leaked in MCP error:\n%s", text)
 			}
 			if !strings.Contains(text, "[REDACTED]") {
-				t.Errorf("esperava marcador [REDACTED] no erro MCP sanitizado, obteve:\n%s", text)
+				t.Errorf("expected [REDACTED] marker in sanitized MCP error, got:\n%s", text)
 			}
 		})
 	}

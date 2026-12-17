@@ -11,13 +11,13 @@ import (
 	"strings"
 )
 
-// PlanEntry representa um arquivo que seria criado ou sobrescrito na instalação dry-run do plugin.
+// PlanEntry represents a file that would be created or overwritten during a dry-run plugin installation.
 type PlanEntry struct {
 	Path   string `json:"path"`
-	Action string `json:"action"` // "create" ou "overwrite"
+	Action string `json:"action"` // "create" or "overwrite"
 }
 
-// PlanResult consolida o plano de arquivos de uma instalação dry-run do plugin.
+// PlanResult aggregates the file plan for a dry-run plugin installation.
 type PlanResult struct {
 	DryRun    bool        `json:"dry_run"`
 	SrcDir    string      `json:"src_dir"`
@@ -26,7 +26,7 @@ type PlanResult struct {
 	Total     int         `json:"total"`
 }
 
-// Manifest representa o manifesto do plugin (plugin.json) de acordo com a especificação do Antigravity.
+// Manifest represents the plugin manifest (plugin.json) following the Antigravity specification.
 type Manifest struct {
 	Name             string   `json:"name"`
 	DisplayName      string   `json:"displayName,omitempty"`
@@ -40,97 +40,97 @@ type Manifest struct {
 	Disabled         bool     `json:"disabled,omitempty"`
 }
 
-// BundleReport consolida o diagnóstico de verificação do bundle.
+// BundleReport consolidates the bundle verification diagnostic.
 type BundleReport struct {
 	Dir      string    `json:"dir"`
 	Manifest *Manifest `json:"manifest"`
 	Skills   []string  `json:"skills"`
 }
 
-// ValidateManifest valida o conteúdo e campos obrigatórios do manifesto plugin.json.
+// ValidateManifest validates the contents and required fields of the plugin.json manifest.
 func ValidateManifest(data []byte) (*Manifest, error) {
 	if len(data) == 0 {
-		return nil, errors.New("payload vazio")
+		return nil, errors.New("empty payload")
 	}
 
 	var m Manifest
 	if err := json.Unmarshal(data, &m); err != nil {
-		return nil, fmt.Errorf("json inválido: %w", err)
+		return nil, fmt.Errorf("invalid json: %w", err)
 	}
 
 	if strings.TrimSpace(m.Name) == "" {
-		return nil, errors.New("campo 'name' é obrigatório")
+		return nil, errors.New("field 'name' is required")
 	}
 	if strings.TrimSpace(m.Description) == "" {
-		return nil, errors.New("campo 'description' é obrigatório")
+		return nil, errors.New("field 'description' is required")
 	}
 	if strings.TrimSpace(m.DisplayName) == "" {
-		return nil, errors.New("campo 'displayName' é obrigatório")
+		return nil, errors.New("field 'displayName' is required")
 	}
 	if strings.TrimSpace(m.Version) == "" {
-		return nil, errors.New("campo 'version' é obrigatório")
+		return nil, errors.New("field 'version' is required")
 	}
 	if strings.TrimSpace(m.Repository) == "" {
-		return nil, errors.New("campo 'repository' é obrigatório")
+		return nil, errors.New("field 'repository' is required")
 	}
 	if len(m.SuggestedPrompts) > 3 {
-		return nil, errors.New("o campo 'suggestedPrompts' não pode exceder 3 itens")
+		return nil, errors.New("field 'suggestedPrompts' cannot exceed 3 items")
 	}
 
 	return &m, nil
 }
 
-// VerifyBundle verifica a estrutura do diretório do bundle do plugin.
+// VerifyBundle verifies the directory structure of a plugin bundle.
 func VerifyBundle(dir string) error {
 	info, err := os.Stat(dir)
 	if err != nil {
-		return fmt.Errorf("diretório do bundle inválido ou inexistente: %w", err)
+		return fmt.Errorf("invalid or missing bundle directory: %w", err)
 	}
 	if !info.IsDir() {
-		return fmt.Errorf("%s não é um diretório", dir)
+		return fmt.Errorf("%s is not a directory", dir)
 	}
 
 	manifestPath := filepath.Join(dir, "plugin.json")
 	data, err := os.ReadFile(manifestPath)
 	if err != nil {
-		return fmt.Errorf("arquivo obrigatório plugin.json não encontrado: %w", err)
+		return fmt.Errorf("required file plugin.json not found: %w", err)
 	}
 	if _, err := ValidateManifest(data); err != nil {
-		return fmt.Errorf("plugin.json inválido: %w", err)
+		return fmt.Errorf("invalid plugin.json: %w", err)
 	}
 
 	rulesPath := filepath.Join(dir, "rules", "AGENTS.md")
 	if _, err := os.Stat(rulesPath); err != nil {
-		return fmt.Errorf("arquivo obrigatório rules/AGENTS.md não encontrado: %w", err)
+		return fmt.Errorf("required file rules/AGENTS.md not found: %w", err)
 	}
 
 	mcpPath := filepath.Join(dir, "mcp_config.json")
 	if _, err := os.Stat(mcpPath); err != nil {
-		return fmt.Errorf("arquivo obrigatório mcp_config.json não encontrado: %w", err)
+		return fmt.Errorf("required file mcp_config.json not found: %w", err)
 	}
 
 	hooksPath := filepath.Join(dir, "hooks.json")
 	if _, err := os.Stat(hooksPath); err != nil {
-		return fmt.Errorf("arquivo obrigatório hooks.json não encontrado: %w", err)
+		return fmt.Errorf("required file hooks.json not found: %w", err)
 	}
 
 	skillsDir := filepath.Join(dir, "skills")
 	entries, err := os.ReadDir(skillsDir)
 	if err != nil {
-		return fmt.Errorf("diretório de catálogo skills/ não encontrado: %w", err)
+		return fmt.Errorf("skills/ catalog directory not found: %w", err)
 	}
 	if len(entries) == 0 {
-		return errors.New("o catálogo de skills está vazio")
+		return errors.New("skills catalog is empty")
 	}
 
 	return nil
 }
 
-// PlanInstallToDir calcula os arquivos que InstallToDir criaria ou sobrescreveria em targetDir
-// sem criar targetDir nem escrever arquivos no disco.
+// PlanInstallToDir computes the files that InstallToDir would create or overwrite in targetDir
+// without creating targetDir or writing any files to disk.
 func PlanInstallToDir(srcDir, targetDir string) (*PlanResult, error) {
 	if err := VerifyBundle(srcDir); err != nil {
-		return nil, fmt.Errorf("não é possível instalar bundle inválido: %w", err)
+		return nil, fmt.Errorf("cannot install invalid bundle: %w", err)
 	}
 
 	var entries []PlanEntry
@@ -176,14 +176,14 @@ func PlanInstallToDir(srcDir, targetDir string) (*PlanResult, error) {
 	}, nil
 }
 
-// InstallToDir instala os arquivos do bundle no diretório de destino de forma idempotente.
+// InstallToDir idempotently installs the bundle files into the target directory.
 func InstallToDir(srcDir, targetDir string) error {
 	if err := VerifyBundle(srcDir); err != nil {
-		return fmt.Errorf("não é possível instalar bundle inválido: %w", err)
+		return fmt.Errorf("cannot install invalid bundle: %w", err)
 	}
 
 	if err := os.MkdirAll(targetDir, 0755); err != nil {
-		return fmt.Errorf("falha ao criar diretório de destino: %w", err)
+		return fmt.Errorf("failed to create target directory: %w", err)
 	}
 
 	return filepath.WalkDir(srcDir, func(path string, d os.DirEntry, err error) error {
@@ -205,7 +205,7 @@ func InstallToDir(srcDir, targetDir string) error {
 			return os.MkdirAll(dest, 0755)
 		}
 
-		// Copia arquivo de forma atômica/segura
+		// Copy file safely
 		srcFile, err := os.Open(path)
 		if err != nil {
 			return err

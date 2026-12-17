@@ -13,19 +13,19 @@ import (
 func TestValidateManifest(t *testing.T) {
 	validManifest := plugin.Manifest{
 		Name:        "pipeline-ai",
-		Description: "Governança determinística de esteiras com múltiplos agentes em IA",
+		Description: "Deterministic governance for multi-agent AI pipelines",
 		DisplayName: "Pipeline AI",
 		Version:     "0.9.0",
 		SuggestedPrompts: []string{
-			"Iniciar nova entrega com pm-triage",
-			"Validar delivery antes do PR",
+			"Start a new delivery with pm-triage",
+			"Validate delivery before opening a PR",
 		},
 		Repository: "https://github.com/rodrigodosanjosoliveira/pipeline-ai",
 	}
 
 	validJSON, err := json.Marshal(validManifest)
 	if err != nil {
-		t.Fatalf("falha ao serializar manifesto válido: %v", err)
+		t.Fatalf("failed to marshal valid manifest: %v", err)
 	}
 
 	makeJSONWithModifier := func(modify func(m *plugin.Manifest)) []byte {
@@ -42,26 +42,26 @@ func TestValidateManifest(t *testing.T) {
 		errMsg  string
 	}{
 		{
-			name:    "manifesto válido completo com 2 prompts",
+			name:    "complete valid manifest with 2 prompts",
 			data:    validJSON,
 			wantErr: false,
 		},
 		{
-			name: "manifesto válido com suggestedPrompts vazio",
+			name: "valid manifest with empty suggestedPrompts",
 			data: makeJSONWithModifier(func(m *plugin.Manifest) {
 				m.SuggestedPrompts = []string{}
 			}),
 			wantErr: false,
 		},
 		{
-			name: "manifesto válido com limite de 3 suggestedPrompts",
+			name: "valid manifest with maximum 3 suggestedPrompts",
 			data: makeJSONWithModifier(func(m *plugin.Manifest) {
 				m.SuggestedPrompts = []string{"prompt 1", "prompt 2", "prompt 3"}
 			}),
 			wantErr: false,
 		},
 		{
-			name: "inválido quando suggestedPrompts excede 3 itens",
+			name: "invalid when suggestedPrompts exceeds 3 items",
 			data: makeJSONWithModifier(func(m *plugin.Manifest) {
 				m.SuggestedPrompts = []string{"p1", "p2", "p3", "p4"}
 			}),
@@ -69,7 +69,7 @@ func TestValidateManifest(t *testing.T) {
 			errMsg:  "suggestedPrompts",
 		},
 		{
-			name: "inválido quando campo name está vazio",
+			name: "invalid when name field is empty",
 			data: makeJSONWithModifier(func(m *plugin.Manifest) {
 				m.Name = ""
 			}),
@@ -77,7 +77,7 @@ func TestValidateManifest(t *testing.T) {
 			errMsg:  "name",
 		},
 		{
-			name: "inválido quando campo name contém apenas espaços",
+			name: "invalid when name field contains only whitespace",
 			data: makeJSONWithModifier(func(m *plugin.Manifest) {
 				m.Name = "   "
 			}),
@@ -85,7 +85,7 @@ func TestValidateManifest(t *testing.T) {
 			errMsg:  "name",
 		},
 		{
-			name: "inválido quando campo description está vazio",
+			name: "invalid when description field is empty",
 			data: makeJSONWithModifier(func(m *plugin.Manifest) {
 				m.Description = ""
 			}),
@@ -93,7 +93,7 @@ func TestValidateManifest(t *testing.T) {
 			errMsg:  "description",
 		},
 		{
-			name: "inválido quando campo displayName está vazio",
+			name: "invalid when displayName field is empty",
 			data: makeJSONWithModifier(func(m *plugin.Manifest) {
 				m.DisplayName = ""
 			}),
@@ -101,7 +101,7 @@ func TestValidateManifest(t *testing.T) {
 			errMsg:  "displayName",
 		},
 		{
-			name: "inválido quando campo version está vazio",
+			name: "invalid when version field is empty",
 			data: makeJSONWithModifier(func(m *plugin.Manifest) {
 				m.Version = ""
 			}),
@@ -109,7 +109,7 @@ func TestValidateManifest(t *testing.T) {
 			errMsg:  "version",
 		},
 		{
-			name: "inválido quando campo repository está vazio",
+			name: "invalid when repository field is empty",
 			data: makeJSONWithModifier(func(m *plugin.Manifest) {
 				m.Repository = ""
 			}),
@@ -117,12 +117,12 @@ func TestValidateManifest(t *testing.T) {
 			errMsg:  "repository",
 		},
 		{
-			name:    "JSON malformado",
-			data:    []byte(`{"name": "teste", "description": `),
+			name:    "malformed JSON",
+			data:    []byte(`{"name": "test", "description": `),
 			wantErr: true,
 		},
 		{
-			name:    "payload vazio",
+			name:    "empty payload",
 			data:    []byte(""),
 			wantErr: true,
 		},
@@ -136,25 +136,25 @@ func TestValidateManifest(t *testing.T) {
 			}
 			if tt.wantErr {
 				if tt.errMsg != "" && !strings.Contains(strings.ToLower(err.Error()), strings.ToLower(tt.errMsg)) {
-					t.Errorf("ValidateManifest() erro = %q não contém esperado %q", err.Error(), tt.errMsg)
+					t.Errorf("ValidateManifest() error = %q, want it to contain %q", err.Error(), tt.errMsg)
 				}
 				return
 			}
 			if m == nil {
-				t.Fatalf("ValidateManifest() retornou manifest nil para caso válido")
+				t.Fatalf("ValidateManifest() returned nil manifest for valid input")
 			}
 			if m.Name != "pipeline-ai" {
-				t.Errorf("manifest.Name = %q, esperado %q", m.Name, "pipeline-ai")
+				t.Errorf("manifest.Name = %q, want %q", m.Name, "pipeline-ai")
 			}
 		})
 	}
 }
 
 func FuzzValidateManifest(f *testing.F) {
-	// Seed inicial válido
+	// Initial valid seed
 	validManifest := plugin.Manifest{
 		Name:             "pipeline-ai",
-		Description:      "Governança determinística de esteiras com múltiplos agentes em IA",
+		Description:      "Deterministic governance for multi-agent AI pipelines",
 		DisplayName:      "Pipeline AI",
 		Version:          "0.9.0",
 		SuggestedPrompts: []string{"prompt 1", "prompt 2"},
@@ -163,7 +163,7 @@ func FuzzValidateManifest(f *testing.F) {
 	validJSON, _ := json.Marshal(validManifest)
 	f.Add(validJSON)
 
-	// Seeds com bordas
+	// Edge-case seeds
 	f.Add([]byte("{}"))
 	f.Add([]byte(`{"name": "", "version": "1.0.0"}`))
 	f.Add([]byte(`{"suggestedPrompts": ["1", "2", "3", "4"]}`))
@@ -171,12 +171,12 @@ func FuzzValidateManifest(f *testing.F) {
 	f.Add([]byte(""))
 
 	f.Fuzz(func(t *testing.T, data []byte) {
-		// O validador nunca deve entrar em pânico com dados arbitrários
+		// The validator must never panic on arbitrary input
 		_, _ = plugin.ValidateManifest(data)
 	})
 }
 
-// helper para criar estrutura de bundle completa e válida em diretório temporário
+// setupValidBundle creates a complete, valid bundle structure in a temporary directory.
 func setupValidBundle(t *testing.T) string {
 	t.Helper()
 	bundleDir := t.TempDir()
@@ -184,47 +184,47 @@ func setupValidBundle(t *testing.T) string {
 	// 1. plugin.json
 	manifest := plugin.Manifest{
 		Name:             "pipeline-ai",
-		Description:      "Kit de governança",
+		Description:      "Governance kit",
 		DisplayName:      "Pipeline AI",
 		Version:          "0.9.0",
-		SuggestedPrompts: []string{"Iniciar entrega"},
+		SuggestedPrompts: []string{"Start delivery"},
 		Repository:       "https://github.com/rodrigodosanjosoliveira/pipeline-ai",
 	}
 	mData, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
-		t.Fatalf("falha ao gerar json do manifesto: %v", err)
+		t.Fatalf("failed to marshal manifest json: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(bundleDir, "plugin.json"), mData, 0644); err != nil {
-		t.Fatalf("falha ao gravar plugin.json: %v", err)
+		t.Fatalf("failed to write plugin.json: %v", err)
 	}
 
 	// 2. rules/AGENTS.md
 	rulesDir := filepath.Join(bundleDir, "rules")
 	if err := os.MkdirAll(rulesDir, 0755); err != nil {
-		t.Fatalf("falha ao criar pasta rules: %v", err)
+		t.Fatalf("failed to create rules directory: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(rulesDir, "AGENTS.md"), []byte("# Regras do bundle\n"), 0644); err != nil {
-		t.Fatalf("falha ao gravar AGENTS.md: %v", err)
+	if err := os.WriteFile(filepath.Join(rulesDir, "AGENTS.md"), []byte("# Bundle rules\n"), 0644); err != nil {
+		t.Fatalf("failed to write AGENTS.md: %v", err)
 	}
 
 	// 3. mcp_config.json
 	if err := os.WriteFile(filepath.Join(bundleDir, "mcp_config.json"), []byte(`{"mcpServers":{}}`), 0644); err != nil {
-		t.Fatalf("falha ao gravar mcp_config.json: %v", err)
+		t.Fatalf("failed to write mcp_config.json: %v", err)
 	}
 
 	// 4. hooks.json
 	if err := os.WriteFile(filepath.Join(bundleDir, "hooks.json"), []byte(`{"hooks":{}}`), 0644); err != nil {
-		t.Fatalf("falha ao gravar hooks.json: %v", err)
+		t.Fatalf("failed to write hooks.json: %v", err)
 	}
 
-	// 5. skills/ com catálogo de skills (pelo menos 1 skill com SKILL.md)
+	// 5. skills/ catalog with at least 1 skill containing SKILL.md
 	skillDir := filepath.Join(bundleDir, "skills", "pm-triage")
 	if err := os.MkdirAll(skillDir, 0755); err != nil {
-		t.Fatalf("falha ao criar pasta de skill: %v", err)
+		t.Fatalf("failed to create skill directory: %v", err)
 	}
-	skillContent := "---\nname: pm-triage\ndescription: Triage de demandas\n---\n# PM Triage\n"
+	skillContent := "---\nname: pm-triage\ndescription: Task triage\n---\n# PM Triage\n"
 	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte(skillContent), 0644); err != nil {
-		t.Fatalf("falha ao gravar SKILL.md: %v", err)
+		t.Fatalf("failed to write SKILL.md: %v", err)
 	}
 
 	return bundleDir
@@ -238,14 +238,14 @@ func TestVerifyBundle(t *testing.T) {
 		errMsg  string
 	}{
 		{
-			name: "bundle completo e válido",
+			name: "complete valid bundle",
 			setup: func(t *testing.T) string {
 				return setupValidBundle(t)
 			},
 			wantErr: false,
 		},
 		{
-			name: "bundle sem plugin.json",
+			name: "bundle missing plugin.json",
 			setup: func(t *testing.T) string {
 				dir := setupValidBundle(t)
 				_ = os.Remove(filepath.Join(dir, "plugin.json"))
@@ -255,7 +255,7 @@ func TestVerifyBundle(t *testing.T) {
 			errMsg:  "plugin.json",
 		},
 		{
-			name: "bundle sem rules/AGENTS.md",
+			name: "bundle missing rules/AGENTS.md",
 			setup: func(t *testing.T) string {
 				dir := setupValidBundle(t)
 				_ = os.Remove(filepath.Join(dir, "rules", "AGENTS.md"))
@@ -265,7 +265,7 @@ func TestVerifyBundle(t *testing.T) {
 			errMsg:  "AGENTS.md",
 		},
 		{
-			name: "bundle sem mcp_config.json",
+			name: "bundle missing mcp_config.json",
 			setup: func(t *testing.T) string {
 				dir := setupValidBundle(t)
 				_ = os.Remove(filepath.Join(dir, "mcp_config.json"))
@@ -275,7 +275,7 @@ func TestVerifyBundle(t *testing.T) {
 			errMsg:  "mcp_config.json",
 		},
 		{
-			name: "bundle sem hooks.json",
+			name: "bundle missing hooks.json",
 			setup: func(t *testing.T) string {
 				dir := setupValidBundle(t)
 				_ = os.Remove(filepath.Join(dir, "hooks.json"))
@@ -285,7 +285,7 @@ func TestVerifyBundle(t *testing.T) {
 			errMsg:  "hooks.json",
 		},
 		{
-			name: "bundle sem catálogo de skills",
+			name: "bundle missing skills catalog",
 			setup: func(t *testing.T) string {
 				dir := setupValidBundle(t)
 				_ = os.RemoveAll(filepath.Join(dir, "skills"))
@@ -295,7 +295,7 @@ func TestVerifyBundle(t *testing.T) {
 			errMsg:  "skills",
 		},
 		{
-			name: "bundle com pasta skills vazia",
+			name: "bundle with empty skills directory",
 			setup: func(t *testing.T) string {
 				dir := setupValidBundle(t)
 				_ = os.RemoveAll(filepath.Join(dir, "skills"))
@@ -306,9 +306,9 @@ func TestVerifyBundle(t *testing.T) {
 			errMsg:  "skills",
 		},
 		{
-			name: "bundle apontando para diretório inexistente",
+			name: "bundle pointing to nonexistent directory",
 			setup: func(t *testing.T) string {
-				return filepath.Join(t.TempDir(), "diretorio-inexistente")
+				return filepath.Join(t.TempDir(), "nonexistent-dir")
 			},
 			wantErr: true,
 		},
@@ -319,11 +319,11 @@ func TestVerifyBundle(t *testing.T) {
 			bundleDir := tt.setup(t)
 			err := plugin.VerifyBundle(bundleDir)
 			if (err != nil) != tt.wantErr {
-				t.Fatalf("VerifyBundle() erro = %v, wantErr = %v", err, tt.wantErr)
+				t.Fatalf("VerifyBundle() error = %v, wantErr = %v", err, tt.wantErr)
 			}
 			if tt.wantErr && tt.errMsg != "" {
 				if !strings.Contains(strings.ToLower(err.Error()), strings.ToLower(tt.errMsg)) {
-					t.Errorf("VerifyBundle() erro = %q não contém %q", err.Error(), tt.errMsg)
+					t.Errorf("VerifyBundle() error = %q, want it to contain %q", err.Error(), tt.errMsg)
 				}
 			}
 		})
@@ -338,14 +338,14 @@ func TestInstallToDir(t *testing.T) {
 		wantErr bool
 	}{
 		{
-			name: "instalação completa em diretório limpo",
+			name: "full installation into clean directory",
 			setup: func(t *testing.T) (string, string) {
 				src := setupValidBundle(t)
 				target := filepath.Join(t.TempDir(), "installed-plugin")
 				return src, target
 			},
 			verify: func(t *testing.T, srcDir, targetDir string) {
-				// Verifica arquivos essenciais instalados no target
+				// Verify essential files installed in target
 				requiredFiles := []string{
 					"plugin.json",
 					filepath.Join("rules", "AGENTS.md"),
@@ -357,53 +357,53 @@ func TestInstallToDir(t *testing.T) {
 					p := filepath.Join(targetDir, rf)
 					info, err := os.Stat(p)
 					if err != nil {
-						t.Errorf("arquivo obrigatório não instalado: %s (erro: %v)", rf, err)
+						t.Errorf("required file not installed: %s (error: %v)", rf, err)
 						continue
 					}
 					if info.IsDir() {
-						t.Errorf("esperado arquivo, obtido diretório: %s", rf)
+						t.Errorf("expected file, got directory: %s", rf)
 					}
 				}
 
-				// Compara conteúdo do plugin.json
+				// Compare plugin.json contents
 				srcContent, _ := os.ReadFile(filepath.Join(srcDir, "plugin.json"))
 				targetContent, _ := os.ReadFile(filepath.Join(targetDir, "plugin.json"))
 				if string(srcContent) != string(targetContent) {
-					t.Errorf("conteúdo de plugin.json diverge entre src e target")
+					t.Errorf("plugin.json contents differ between src and target")
 				}
 			},
 			wantErr: false,
 		},
 		{
-			name: "instalação idempotente em diretório já existente com arquivos",
+			name: "idempotent installation into existing directory with files",
 			setup: func(t *testing.T) (string, string) {
 				src := setupValidBundle(t)
 				target := filepath.Join(t.TempDir(), "idempotent-plugin")
-				// Primeira instalação
+				// First installation
 				if err := plugin.InstallToDir(src, target); err != nil {
-					t.Fatalf("primeira chamada de InstallToDir falhou: %v", err)
+					t.Fatalf("first InstallToDir call failed: %v", err)
 				}
 				return src, target
 			},
 			verify: func(t *testing.T, srcDir, targetDir string) {
-				// Após segunda instalação (executada no teste), arquivos devem continuar íntegros
+				// After second installation (executed by test), files must remain intact
 				manifestPath := filepath.Join(targetDir, "plugin.json")
 				if _, err := os.Stat(manifestPath); err != nil {
-					t.Fatalf("plugin.json ausente após instalação idempotente: %v", err)
+					t.Fatalf("plugin.json missing after idempotent install: %v", err)
 				}
 			},
 			wantErr: false,
 		},
 		{
-			name: "origem inexistente deve retornar erro",
+			name: "nonexistent source must return error",
 			setup: func(t *testing.T) (string, string) {
-				return filepath.Join(t.TempDir(), "origem-inexistente"), filepath.Join(t.TempDir(), "target")
+				return filepath.Join(t.TempDir(), "nonexistent-src"), filepath.Join(t.TempDir(), "target")
 			},
 			verify:  nil,
 			wantErr: true,
 		},
 		{
-			name: "origem com bundle corrompido/incompleto deve retornar erro",
+			name: "corrupted/incomplete source bundle must return error",
 			setup: func(t *testing.T) (string, string) {
 				src := setupValidBundle(t)
 				_ = os.Remove(filepath.Join(src, "plugin.json"))
@@ -420,7 +420,7 @@ func TestInstallToDir(t *testing.T) {
 			srcDir, targetDir := tt.setup(t)
 			err := plugin.InstallToDir(srcDir, targetDir)
 			if (err != nil) != tt.wantErr {
-				t.Fatalf("InstallToDir() erro = %v, wantErr = %v", err, tt.wantErr)
+				t.Fatalf("InstallToDir() error = %v, wantErr = %v", err, tt.wantErr)
 			}
 			if !tt.wantErr && tt.verify != nil {
 				tt.verify(t, srcDir, targetDir)
@@ -433,14 +433,14 @@ func TestOfficialPluginBundleVersion(t *testing.T) {
 	manifestPath := filepath.Join("..", "..", "plugin", "plugin.json")
 	data, err := os.ReadFile(manifestPath)
 	if err != nil {
-		t.Fatalf("falha ao ler %s: %v", manifestPath, err)
+		t.Fatalf("failed to read %s: %v", manifestPath, err)
 	}
 	m, err := plugin.ValidateManifest(data)
 	if err != nil {
-		t.Fatalf("ValidateManifest(%s) retornou erro: %v", manifestPath, err)
+		t.Fatalf("ValidateManifest(%s) returned error: %v", manifestPath, err)
 	}
 	if m.Version != "0.15.0" {
-		t.Errorf("plugin/plugin.json Version = %q, esperado %q", m.Version, "0.15.0")
+		t.Errorf("plugin/plugin.json Version = %q, want %q", m.Version, "0.15.0")
 	}
 }
 
@@ -450,24 +450,24 @@ func TestPlanInstallToDir_DryRunReadOnly(t *testing.T) {
 
 	plan, err := plugin.PlanInstallToDir(srcDir, targetDir)
 	if err != nil {
-		t.Fatalf("PlanInstallToDir(%s, %s) retornou erro inesperado: %v", srcDir, targetDir, err)
+		t.Fatalf("PlanInstallToDir(%s, %s) returned unexpected error: %v", srcDir, targetDir, err)
 	}
 	if !plan.DryRun {
-		t.Errorf("plan.DryRun = false, esperado true")
+		t.Errorf("plan.DryRun = false, want true")
 	}
 	if plan.Total != len(plan.Entries) {
-		t.Errorf("plan.Total = %d, mas len(plan.Entries) = %d", plan.Total, len(plan.Entries))
+		t.Errorf("plan.Total = %d, but len(plan.Entries) = %d", plan.Total, len(plan.Entries))
 	}
 	if plan.Total <= 0 {
-		t.Fatalf("plan.Total = %d, esperado > 0", plan.Total)
+		t.Fatalf("plan.Total = %d, want > 0", plan.Total)
 	}
 	for _, e := range plan.Entries {
 		if e.Action != "create" {
-			t.Errorf("entry %q tem Action = %q, esperado %q", e.Path, e.Action, "create")
+			t.Errorf("entry %q has Action = %q, want %q", e.Path, e.Action, "create")
 		}
 	}
 
 	if _, err := os.Stat(targetDir); !os.IsNotExist(err) {
-		t.Errorf("PlanInstallToDir criou targetDir %s no disco (err = %v), esperado não existir", targetDir, err)
+		t.Errorf("PlanInstallToDir created targetDir %s on disk (err = %v), expected it not to exist", targetDir, err)
 	}
 }

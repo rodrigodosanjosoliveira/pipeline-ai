@@ -18,21 +18,21 @@ func TestOpenAndGet(t *testing.T) {
 		errSubstring string
 	}{
 		{
-			name:       "sucesso abrindo delivery com ttl padrao",
+			name:       "succeeds opening delivery with default ttl",
 			deliveryID: "DEL-001",
 			taskCode:   "TASK-001",
 			ttl:        2 * time.Hour,
 			wantErr:    false,
 		},
 		{
-			name:       "sucesso com task code opcional ou vazio",
+			name:       "succeeds with optional or empty task code",
 			deliveryID: "DEL-002",
 			taskCode:   "",
 			ttl:        30 * time.Minute,
 			wantErr:    false,
 		},
 		{
-			name:         "falha com delivery id vazio",
+			name:         "fails with empty delivery id",
 			deliveryID:   "",
 			taskCode:     "TASK-003",
 			ttl:          1 * time.Hour,
@@ -40,7 +40,7 @@ func TestOpenAndGet(t *testing.T) {
 			errSubstring: "delivery_id",
 		},
 		{
-			name:         "falha com ttl zero",
+			name:         "fails with zero ttl",
 			deliveryID:   "DEL-004",
 			taskCode:     "TASK-004",
 			ttl:          0,
@@ -48,7 +48,7 @@ func TestOpenAndGet(t *testing.T) {
 			errSubstring: "ttl",
 		},
 		{
-			name:         "falha com ttl negativo",
+			name:         "fails with negative ttl",
 			deliveryID:   "DEL-005",
 			taskCode:     "TASK-005",
 			ttl:          -10 * time.Minute,
@@ -64,42 +64,42 @@ func TestOpenAndGet(t *testing.T) {
 			err := Open(root, tt.deliveryID, tt.taskCode, tt.ttl)
 			if tt.wantErr {
 				if err == nil {
-					t.Fatalf("Open esperava erro, obteve nil")
+					t.Fatalf("Open expected error, got nil")
 				}
 				if tt.errSubstring != "" && !errors.Is(err, ErrInvalidParams) && !errors.Is(err, err) {
-					t.Logf("erro recebido conforme esperado: %v", err)
+					t.Logf("received expected error: %v", err)
 				}
 				return
 			}
 
 			if err != nil {
-				t.Fatalf("Open retornou erro inesperado: %v", err)
+				t.Fatalf("Open returned unexpected error: %v", err)
 			}
 
-			// Verifica se arquivo .pipeline-state/active-delivery.json foi criado
+			// Verify that .pipeline-state/active-delivery.json was created
 			stateFile := filepath.Join(root, ".pipeline-state", "active-delivery.json")
 			if _, err := os.Stat(stateFile); os.IsNotExist(err) {
-				t.Fatalf("arquivo %s não foi criado", stateFile)
+				t.Fatalf("file %s was not created", stateFile)
 			}
 
 			got, err := Get(root)
 			if err != nil {
-				t.Fatalf("Get retornou erro inesperado: %v", err)
+				t.Fatalf("Get returned unexpected error: %v", err)
 			}
 			if got == nil {
-				t.Fatalf("Get retornou nil para delivery recém-aberta")
+				t.Fatalf("Get returned nil for newly opened delivery")
 			}
 			if got.DeliveryID != tt.deliveryID {
-				t.Errorf("got.DeliveryID = %q, quer %q", got.DeliveryID, tt.deliveryID)
+				t.Errorf("got.DeliveryID = %q, want %q", got.DeliveryID, tt.deliveryID)
 			}
 			if got.TaskCode != tt.taskCode {
-				t.Errorf("got.TaskCode = %q, quer %q", got.TaskCode, tt.taskCode)
+				t.Errorf("got.TaskCode = %q, want %q", got.TaskCode, tt.taskCode)
 			}
 			if got.OpenedAt.IsZero() {
-				t.Errorf("got.OpenedAt não deveria ser zero")
+				t.Errorf("got.OpenedAt should not be zero")
 			}
 			if got.ExpiresAt.IsZero() || !got.ExpiresAt.After(got.OpenedAt) {
-				t.Errorf("got.ExpiresAt (%v) deve ser posterior a OpenedAt (%v)", got.ExpiresAt, got.OpenedAt)
+				t.Errorf("got.ExpiresAt (%v) must be after OpenedAt (%v)", got.ExpiresAt, got.OpenedAt)
 			}
 		})
 	}
@@ -114,7 +114,7 @@ func TestIsActive(t *testing.T) {
 		wantErrText string
 	}{
 		{
-			name: "retorna true quando dentro do TTL",
+			name: "returns true when within TTL",
 			setup: func(t *testing.T, root string) {
 				if err := Open(root, "DEL-010", "TASK-010", 1*time.Hour); err != nil {
 					t.Fatalf("setup Open: %v", err)
@@ -124,7 +124,7 @@ func TestIsActive(t *testing.T) {
 			wantErrIs:  nil,
 		},
 		{
-			name: "retorna false e indica expiracao quando ExpiresAt no passado",
+			name: "returns false and indicates expiration when ExpiresAt is in the past",
 			setup: func(t *testing.T, root string) {
 				stateDir := filepath.Join(root, ".pipeline-state")
 				if err := os.MkdirAll(stateDir, 0o755); err != nil {
@@ -139,24 +139,24 @@ func TestIsActive(t *testing.T) {
 			},
 			wantActive:  false,
 			wantErrIs:   ErrExpired,
-			wantErrText: "expirada",
+			wantErrText: "expired",
 		},
 		{
-			name: "retorna false quando nenhuma delivery foi aberta",
+			name: "returns false when no delivery has been opened",
 			setup: func(t *testing.T, root string) {
-				// diretório vazio, sem .pipeline-state
+				// empty directory without .pipeline-state
 			},
 			wantActive: false,
 			wantErrIs:  ErrNoActiveDelivery,
 		},
 		{
-			name: "retorna false quando arquivo JSON corrompido",
+			name: "returns false when JSON file is corrupted",
 			setup: func(t *testing.T, root string) {
 				stateDir := filepath.Join(root, ".pipeline-state")
 				if err := os.MkdirAll(stateDir, 0o755); err != nil {
 					t.Fatalf("mkdir: %v", err)
 				}
-				if err := os.WriteFile(filepath.Join(stateDir, "active-delivery.json"), []byte("{corrompido:"), 0o644); err != nil {
+				if err := os.WriteFile(filepath.Join(stateDir, "active-delivery.json"), []byte("{corrupted:"), 0o644); err != nil {
 					t.Fatalf("write: %v", err)
 				}
 			},
@@ -174,15 +174,15 @@ func TestIsActive(t *testing.T) {
 
 			active, err := IsActive(root)
 			if active != tt.wantActive {
-				t.Errorf("IsActive = %v, quer %v", active, tt.wantActive)
+				t.Errorf("IsActive = %v, want %v", active, tt.wantActive)
 			}
 
 			if tt.wantErrIs != nil && !errors.Is(err, tt.wantErrIs) {
-				t.Errorf("erro %v não é do tipo esperado %v", err, tt.wantErrIs)
+				t.Errorf("error %v does not match expected %v", err, tt.wantErrIs)
 			}
 			if tt.wantErrText != "" && (err == nil || !errors.Is(err, tt.wantErrIs)) {
-				// Log do erro recebido
-				t.Logf("erro recebido: %v", err)
+				// Log received error
+				t.Logf("received error: %v", err)
 			}
 		})
 	}
@@ -191,42 +191,42 @@ func TestIsActive(t *testing.T) {
 func TestClose(t *testing.T) {
 	root := t.TempDir()
 
-	// 1. Abre uma delivery válida
+	// 1. Open a valid delivery
 	if err := Open(root, "DEL-001", "TASK-001", 1*time.Hour); err != nil {
 		t.Fatalf("Open: %v", err)
 	}
 
 	active, err := IsActive(root)
 	if err != nil || !active {
-		t.Fatalf("esperava delivery ativa antes do close: active=%v, err=%v", active, err)
+		t.Fatalf("expected active delivery before close: active=%v, err=%v", active, err)
 	}
 
-	// 2. Executa Close
+	// 2. Run Close
 	if err := Close(root); err != nil {
-		t.Fatalf("Close falhou: %v", err)
+		t.Fatalf("Close failed: %v", err)
 	}
 
-	// 3. Após Close, IsActive deve retornar false
+	// 3. After Close, IsActive must return false
 	activeAfter, _ := IsActive(root)
 	if activeAfter {
-		t.Errorf("IsActive retornou true após Close")
+		t.Errorf("IsActive returned true after Close")
 	}
 
-	// 4. Arquivo active-delivery.json deve ser removido ou limpo
+	// 4. active-delivery.json file must be removed or cleared
 	stateFile := filepath.Join(root, ".pipeline-state", "active-delivery.json")
 	if info, err := os.Stat(stateFile); err == nil {
 		if info.Size() > 0 {
-			// Se o arquivo ainda existe, Get não deve retornar delivery ativa
+			// If the file still exists, Get must not return an active delivery
 			got, _ := Get(root)
 			if got != nil && got.DeliveryID != "" {
-				t.Errorf("arquivo de estado ainda contém delivery ativa após Close: %+v", got)
+				t.Errorf("state file still contains an active delivery after Close: %+v", got)
 			}
 		}
 	}
 
-	// 5. Close repetido deve ser idempotente
+	// 5. Repeated Close must be idempotent
 	if err := Close(root); err != nil {
-		t.Errorf("Close idempotente retornou erro: %v", err)
+		t.Errorf("idempotent Close returned error: %v", err)
 	}
 }
 
@@ -243,7 +243,7 @@ func FuzzActiveDeliveryJSON(f *testing.F) {
 		_ = os.MkdirAll(stateDir, 0o755)
 		_ = os.WriteFile(filepath.Join(stateDir, "active-delivery.json"), data, 0o644)
 
-		// Nunca deve causar panic
+		// Must never panic
 		_, _ = Get(root)
 		_, _ = IsActive(root)
 	})
