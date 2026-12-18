@@ -1231,7 +1231,7 @@
           checklist: [
             "Why editing code directly in the main session breaks invariants",
             "Zero-token triage with pipeline-ai triage classify + Clarity Gate (DEL-053)",
-            "PreToolUse hook, active-delivery.json with TTL, CLAUDE.md scaffold (DEL-063), and worktree (DEL-055)",
+            "PreToolUse hook, per-agent file-pattern RBAC (agent_permissions, DEL-069), active-delivery.json with TTL, CLAUDE.md scaffold (DEL-063), and worktree (DEL-055)",
             "End-to-end flow with pr-resolver (DEL-054), pipeline-ai queue (DEL-056), and pipeline-validate"
           ],
           steps: [
@@ -1258,16 +1258,16 @@
               short: "PreToolUse",
               badge: "SETUP",
               heading: "PreToolUse hook intercepts every write before it hits disk",
-              body: "The <code>pipeline-ai hook</code> reads <code>.pipeline-ai.json</code> and intercepts write calls to <code>internal/</code> and <code>cmd/</code>. The scaffold (<code>pipeline-ai init</code>) provisions <code>AGENTS.md</code>, <code>GEMINI.md</code>, and <code>CLAUDE.md</code> (<code>DEL-063</code>) with the same rules; if the caller is not an authorized agent in <code>editor_agents</code> or there is no valid <code>active-delivery.json</code>, the operation is blocked with a non-zero exit code.",
+              body: "The <code>pipeline-ai hook</code> reads <code>.pipeline-ai.json</code> and intercepts write calls to <code>internal/</code> and <code>cmd/</code> with Zero-Trust precedence: <code>immutable_paths</code> &gt; per-agent file-pattern RBAC <code>agent_permissions</code> (<code>deny</code> over <code>allow</code> globs with symlink hardening, <code>DEL-069</code>) &gt; <code>protected_paths</code>/<code>editor_agents</code> &gt; active delivery. The scaffold (<code>pipeline-ai init</code>) provisions <code>AGENTS.md</code>, <code>GEMINI.md</code>, and <code>CLAUDE.md</code> (<code>DEL-063</code>) with the same rules; unauthorized operations are blocked with a non-zero exit code.",
               keyIdea: "Governance that relies only on prompts fails; PreToolUse hook governance is deterministic (fail-closed).",
               diff: [
                 { t: "add", text: ".agents/hooks.json -> PreToolUse: pipeline-ai hook" },
-                { t: "add", text: "Multi-agent scaffold: AGENTS.md, GEMINI.md, and CLAUDE.md (DEL-063)" },
-                { t: "add", text: "Automatic block outside editor_agents (.pipeline-ai.json)" }
+                { t: "add", text: "Per-agent file-pattern RBAC: agent_permissions allow/deny globs (DEL-069)" },
+                { t: "add", text: "Multi-agent scaffold: AGENTS.md, GEMINI.md, and CLAUDE.md (DEL-063)" }
               ],
               metrics: [
                 { label: "Hook Mode", value: "Fail-Closed", delta: "blocks by default", tone: "sage" },
-                { label: "Protected Paths", value: "internal/ cmd/", delta: "via .pipeline-ai.json", tone: "blue" },
+                { label: "RBAC Engine", value: "Per-Agent", delta: "allow/deny globs (DEL-069)", tone: "blue" },
                 { label: "Gate Latency", value: "< 8 ms", delta: "native Go binary", tone: "lavender" }
               ],
               caption: "PreToolUse intercepts and blocks unauthorized writes",
@@ -1301,7 +1301,7 @@
               diff: [
                 { t: "add", text: "pipeline-ai pr comments -json + pr-resolver skill (DEL-054)" },
                 { t: "add", text: "pipeline-ai queue &lt;add|next|done|fail|list&gt; (DEL-056)" },
-                { t: "add", text: "pipeline-validate docs-ai/deliveries/DEL-065/report.md -> PASSED" }
+                { t: "add", text: "pipeline-validate docs-ai/deliveries/DEL-071/report.md -> PASSED" }
               ],
               metrics: [
                 { label: "Gates Executed", value: "5 / 5", delta: "100% deterministic", tone: "sage" },
@@ -1593,7 +1593,7 @@
             "Native -vuln sensor with govulncheck, auto-trigger, and BoundOutput",
             "YAGNI Decision Ladder and Debt Ledger (// shortcut: and pipeline-ai debt)",
             "Cross-platform .goreleaser.yaml (CGO_ENABLED=0, DEL-063) and hardened release.yml (SEC-CI-01..04, DEL-064)",
-            "Passive DORA telemetry with ByProvider and ByModel breakdown"
+            "Passive DORA telemetry with ByProvider/ByModel breakdown and SHA-256 hash-chained hook audit log (hook_audit, DEL-070)"
           ],
           steps: [
             {
@@ -1657,17 +1657,17 @@
               short: "DORA & Tiers",
               badge: "RECAP",
               heading: "Passive DORA telemetry and semantic breakdown by Provider and Model",
-              body: "Every <code>pipeline-ai run</code> execution and delivery close automatically feeds the 4 DORA metrics (Deployment Frequency, Lead Time, Change Failure Rate, MTTR) and the semantic breakdown by <code>Provider</code> and <code>Model</code> in the Generative UI Dashboard (<code>DEL-050</code>), available via <code>pipeline-ai metrics</code> and <code>pipeline-ai dashboard</code>.",
-              keyIdea: "Passive observability closes the loop: you improve the pipeline using real DORA and model data.",
+              body: "Every <code>pipeline-ai run</code> execution and delivery close automatically feeds the 4 DORA metrics (Deployment Frequency, Lead Time, Change Failure Rate, MTTR) and the semantic breakdown by <code>Provider</code> and <code>Model</code> in the Generative UI Dashboard (<code>DEL-050</code>). In parallel, <code>hook_audit</code> records append-only SHA-256 hash-chained <code>PreToolUse</code> decisions in <code>.pipeline-state/hook-audit.jsonl</code> with intrinsic self-tampering protection, verified via <code>pipeline-ai metrics audit</code> (<code>DEL-070</code>) alongside <code>pipeline-ai metrics</code> and <code>pipeline-ai dashboard</code>.",
+              keyIdea: "Passive observability closes the loop: you improve the pipeline using real DORA, model, and tamper-evident audit data.",
               diff: [
-                { t: "add", text: "DORA: DF, Lead Time, CFR, inferred MTTR" },
-                { t: "add", text: "Generative UI Dashboard: ByProvider & ByModel semantic breakdown (DEL-050)" },
-                { t: "add", text: "pipeline-ai dashboard -> local interactive HTML" }
+                { t: "add", text: "DORA: DF, Lead Time, CFR, inferred MTTR + ByProvider/ByModel (DEL-050)" },
+                { t: "add", text: "Append-only SHA-256 hook_audit log + self-tampering guard (DEL-070)" },
+                { t: "add", text: "pipeline-ai metrics audit -json & pipeline-ai dashboard" }
               ],
               metrics: [
                 { label: "DORA Metrics", value: "4 / 4", delta: "passive collection", tone: "sage" },
-                { label: "AI Visibility", value: "ByModel", delta: "provider + tier", tone: "lavender" },
-                { label: "Dashboard", value: "Local HTML", delta: "zero external infra", tone: "blue" }
+                { label: "Hook Audit", value: "SHA-256", delta: "hash-chained (DEL-070)", tone: "lavender" },
+                { label: "Dashboard", value: "Local HTML", delta: "ByModel + zero infra", tone: "blue" }
               ],
               caption: "Passive DORA telemetry + Provider and Model breakdown",
               diagram: "dora-4"

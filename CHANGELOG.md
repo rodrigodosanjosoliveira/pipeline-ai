@@ -4,7 +4,11 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.16.0] - 2026-12-17
+
+### Added
+- **Deterministic Per-Agent File-Pattern RBAC (`DEL-069`, Issue #96):** Added optional `agent_permissions` (`allow`/`deny`) in `.pipeline-ai.json`, pure stdlib `O(P*N)` DP glob engine (`internal/config/rbac.go`), Zero-Trust `PreToolUse` precedence (`immutable_paths` > RBAC `deny` > RBAC `allow` > `protected_paths`/`editor_agents` > active delivery restricted to `agent == ""`), dangling-symlink/loop and relative-path CWD hardening, `doctor` RBAC rule reporting, and default RBAC rules in scaffold templates.
+- **Append-Only SHA-256 Hash-Chained Hook Audit Log (`DEL-070`, Issue #97):** Added pure stdlib package `internal/audit` and optional `hook_audit` configuration (deny-only by default, `log_allow` opt-in, `.pipeline-state/hook-audit.jsonl`), intrinsic case-insensitive and lexical self-tampering protection in `PreToolUse`, intermediate-ancestor symlink refusal, bounded size rotation (`max_bytes`/`max_backups`), strict byte-exact canonical JSONL verification (`ReadEntries`/`VerifyChain`), `DORAMetrics.HookAudit`, and `pipeline-ai metrics audit [-dir] [-json]` (exits `1` on tamper).
 
 ### Changed
 - **Full English Migration (`DEL-067`):** Migrated the entire repository—CLI help/usage/schema, Go runtime and error messages, MCP tool/resource descriptions, HTML dashboard, interactive GitHub Pages guide (`docs/interactive/index.html`), all 17 skills and 3 rules (`.agents/`, `plugin/`, and embedded scaffold templates with automated byte-for-byte parity testing), root/GitHub governance files, and core `docs-ai/` documentation—to canonical English.
@@ -13,6 +17,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - `internal/report` & `internal/validate`: Switched canonical report sections (`# Context`, `# Scope`, `# Implementation`, `# Tests`, `# Code Review`, `# Final Checklist`), finding levels (`ERROR` / `WARNING`), and CLI verdicts (`PASSED` / `FAILED`) to English while keeping backward-compatible Portuguese section aliases so historical reports (`DEL-001`..`DEL-066`) continue to pass validation.
   - `docs-ai/` core filenames renamed to English (`DECISIONS.md`, `01-GLOBAL-INVARIANTS.md`, `03-MODULE-QUICK-MAP.md`, `PROJECT-CREATION-GUIDE.md`, `pipeline-flow.mmd`, and `docs-ai/articles/` with legacy PT-BR articles archived under `docs-ai/articles/pt-br/`). `pipeline://invariants` checks `01-GLOBAL-INVARIANTS.md` first with fallback to `01-INVARIANTES-GLOBAIS.md`.
 - **Scaffold Template Parity Fix (`DEL-067`):** Synced all 17 skills (including `pr-resolver`) across `.agents/skills/`, `plugin/skills/`, and `internal/scaffold/templates/agents/skills/`, eliminating prior drift and enforcing parity via `TestTemplatesAgentsSkillsParity`.
+
+### Fixed
+- **Doctor `core.hooksPath`, `KRONK_API_KEY` Redaction & Node 24 CI (`DEL-066`):** Validated active `core.hooksPath` in `pipeline-ai doctor`, hardened `KRONK_API_KEY` redaction (`SEC-03`), updated GitHub Actions to Node 24, and cleaned up delivery reports.
+
+### Documentation
+- **English Diagram, Docs Freshness Sync & Interactive Guide (`DEL-068`, `DEL-071`):** Regenerated English `docs-ai/pipeline-ai.png`, synchronized repository documentation, updated `docs/interactive/index.html` with `DEL-069` and `DEL-070` per rule D-46, updated `SECURITY.md` and `README.md`, and bumped version to `v0.16.0`.
 
 ## [0.15.0] - 2026-12-16
 
