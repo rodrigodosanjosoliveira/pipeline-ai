@@ -111,6 +111,57 @@ func TestScaffoldTemplatesDefaultAgentPermissions(t *testing.T) {
 						tmpl.name, c.agent, c.relPath, got, reason, c.wantAllowed)
 				}
 			}
+
+			for _, imm := range requiredDefaultImmutablePaths {
+				target := filepath.Join(dir, filepath.FromSlash(imm))
+				if !cfg.IsImmutable(target) {
+					t.Errorf("SEC-01 template %s: expected %q to be immutable (immutable_paths=%v)", tmpl.name, imm, cfg.ImmutablePaths)
+				}
+			}
+		})
+	}
+}
+
+var requiredDefaultImmutablePaths = []string{
+	".pipeline-ai.json",
+	".agents/hooks.json",
+	".pipeline-state/active-delivery.json",
+}
+
+func TestRepoAndExampleConfigsImmutableDefaultsAndRBAC(t *testing.T) {
+	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatalf("resolve repo root: %v", err)
+	}
+
+	configs := []struct {
+		name string
+		dir  string
+	}{
+		{name: "root", dir: repoRoot},
+		{name: "examples/api", dir: filepath.Join(repoRoot, "examples", "api")},
+		{name: "examples/desktop", dir: filepath.Join(repoRoot, "examples", "desktop")},
+	}
+
+	for _, tc := range configs {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, err := config.Load(tc.dir)
+			if err != nil {
+				t.Fatalf("config.Load(%s): %v", tc.dir, err)
+			}
+
+			for _, imm := range requiredDefaultImmutablePaths {
+				target := filepath.Join(cfg.Root(), filepath.FromSlash(imm))
+				if !cfg.IsImmutable(target) {
+					t.Errorf("SEC-01 %s config: expected %q to be immutable (immutable_paths=%v)", tc.name, imm, cfg.ImmutablePaths)
+				}
+			}
+
+			for _, requiredAgent := range []string{"dev-implementation", "test-writer", "docs-update"} {
+				if _, ok := cfg.AgentPermissions[requiredAgent]; !ok {
+					t.Errorf("%s config missing agent_permissions entry for %q", tc.name, requiredAgent)
+				}
+			}
 		})
 	}
 }

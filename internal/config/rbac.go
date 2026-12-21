@@ -6,6 +6,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // normalizeAgentName canonicalizes an agent identifier for case-insensitive,
@@ -13,7 +14,7 @@ import (
 // Calling ToLower(ToUpper(...)) guarantees Unicode case-folding consistency
 // for characters whose ToUpper and ToLower mappings are asymmetric (e.g., 'ſ'/'S', 'ı'/'I').
 func normalizeAgentName(name string) string {
-	return strings.ToLower(strings.ToUpper(strings.TrimSpace(name)))
+	return foldCase(strings.TrimSpace(name))
 }
 
 func (c *Config) validateAgentPermissions() error {
@@ -51,6 +52,9 @@ func (c *Config) validateAgentPermissions() error {
 		}
 		for _, p := range perm.Deny {
 			if err := validateGlobPattern(p); err != nil {
+				return fmt.Errorf("agent_permissions[%q].deny: %w", rawAgent, err)
+			}
+			if err := validateFoldedGlobPattern(p); err != nil {
 				return fmt.Errorf("agent_permissions[%q].deny: %w", rawAgent, err)
 			}
 		}
@@ -96,11 +100,105 @@ func validateGlobPattern(raw string) error {
 		if seg == "**" {
 			continue
 		}
-		if _, err := path.Match(seg, ""); err != nil {
+		if err := validateSegmentSyntax(seg); err != nil {
 			return fmt.Errorf("invalid glob syntax in pattern %q: %w", raw, err)
 		}
 	}
 	return nil
+}
+
+// validateFoldedGlobPattern ensures that Unicode case-folding a deny pattern
+// does not produce invalid path.Match syntax (e.g., "[A-_]" folding to "[a-_]").
+func validateFoldedGlobPattern(raw string) error {
+	slash := strings.ReplaceAll(strings.TrimSpace(raw), "\\", "/")
+	for _, seg := range splitPatternSegments(slash) {
+		if seg == "**" {
+			continue
+		}
+		if err := validateSegmentSyntax(foldCase(seg)); err != nil {
+			return fmt.Errorf("invalid case-folded glob syntax in pattern %q: %w", raw, err)
+		}
+	}
+	return nil
+}
+
+// validateSegmentSyntax validates both top-level path.Match syntax and every
+// character-class range expression "[...]" inside seg. Go's path.Match silently
+// treats inverted ranges (lo > hi, such as "[A-_]" folded to "[a-_]") as empty
+// matches instead of errors, so inverted ranges are explicitly rejected.
+func validateSegmentSyntax(seg string) error {
+	if _, err := path.Match(seg, ""); err != nil {
+		return err
+	}
+	for i := 0; i < len(seg); {
+		if seg[i] == '\\' {
+			i++
+			if i < len(seg) {
+				_, w := utf8.DecodeRuneInString(seg[i:])
+				i += w
+			}
+			continue
+		}
+		if seg[i] != '[' {
+			_, w := utf8.DecodeRuneInString(seg[i:])
+			i += w
+			continue
+		}
+		i++ // skip '['
+		if i < len(seg) && seg[i] == '^' {
+			i++
+		}
+		nrange := 0
+		closed := false
+		for i < len(seg) {
+			if seg[i] == ']' && nrange > 0 {
+				i++
+				closed = true
+				break
+			}
+			lo, next, err := decodePatternRune(seg, i)
+			if err != nil {
+				return err
+			}
+			i = next
+			if i < len(seg) && seg[i] == '-' {
+				i++
+				if i >= len(seg) || seg[i] == ']' {
+					return path.ErrBadPattern
+				}
+				hi, nextHi, err := decodePatternRune(seg, i)
+				if err != nil {
+					return err
+				}
+				i = nextHi
+				if lo > hi {
+					return fmt.Errorf("%w: inverted character range %q-%q", path.ErrBadPattern, lo, hi)
+				}
+			}
+			nrange++
+		}
+		if !closed {
+			return path.ErrBadPattern
+		}
+	}
+	return nil
+}
+
+func decodePatternRune(s string, i int) (rune, int, error) {
+	if i >= len(s) {
+		return 0, i, path.ErrBadPattern
+	}
+	if s[i] == '\\' {
+		i++
+		if i >= len(s) {
+			return 0, i, path.ErrBadPattern
+		}
+	}
+	r, w := utf8.DecodeRuneInString(s[i:])
+	if r == utf8.RuneError && w == 1 {
+		return 0, i, path.ErrBadPattern
+	}
+	return r, i + w, nil
 }
 
 func hasWindowsDrivePrefix(p string) bool {
@@ -142,7 +240,7 @@ func (c *Config) CheckAgentWrite(agentType, absPath string) (allowed bool, reaso
 	}
 
 	for _, pattern := range perm.Deny {
-		if matchGlob(pattern, rel) {
+		if matchGlobFold(pattern, rel) {
 			return false, fmt.Sprintf("path %q matches deny pattern %q", rel, pattern)
 		}
 	}
@@ -205,12 +303,36 @@ func splitPathSegments(rel string) []string {
 	return segs
 }
 
+// matchGlobFold reports whether slash-separated relative path rel matches
+// pattern using Unicode case-insensitive matching. Used for RBAC deny rules so
+// case-variant filenames cannot bypass deny filters on case-insensitive
+// filesystems (APFS/NTFS), while allow rules remain strictly case-sensitive.
+// If path.Match ever reports an error at runtime, it fails closed (returns true).
+func matchGlobFold(pattern, rel string) bool {
+	return matchGlobInternal(foldCase(pattern), foldCase(rel), true)
+}
+
 // matchGlob reports whether slash-separated relative path rel matches pattern.
 // It supports path.Match wildcards per segment, trailing "/" as "/**", and "**"
 // matching zero or more directory segments using O(P*N) dynamic programming.
 func matchGlob(pattern, rel string) bool {
+	return matchGlobInternal(pattern, rel, false)
+}
+
+func matchGlobInternal(pattern, rel string, failClosedOnErr bool) bool {
 	patSegs := splitPatternSegments(pattern)
 	pathSegs := splitPathSegments(rel)
+
+	if failClosedOnErr {
+		for _, pat := range patSegs {
+			if pat == "**" {
+				continue
+			}
+			if err := validateSegmentSyntax(pat); err != nil {
+				return true
+			}
+		}
+	}
 
 	n := len(pathSegs)
 	prev := make([]bool, n+1)
@@ -228,7 +350,13 @@ func matchGlob(pattern, rel string) bool {
 			for j := 1; j <= n; j++ {
 				if prev[j-1] {
 					matched, err := path.Match(pat, pathSegs[j-1])
-					if err == nil && matched {
+					if err != nil {
+						if failClosedOnErr {
+							return true
+						}
+						continue
+					}
+					if matched {
 						curr[j] = true
 					}
 				}

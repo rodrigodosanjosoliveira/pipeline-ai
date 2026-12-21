@@ -2,9 +2,11 @@ package scaffold
 
 import (
 	"bytes"
+	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -219,4 +221,77 @@ func TestTemplatesAgentsSkillsParity(t *testing.T) {
 	tmplRules := readDirTree(filepath.Join(repoRoot, "internal", "scaffold", "templates", "agents", "rules"))
 	agentsRules := readDirTree(filepath.Join(repoRoot, ".agents", "rules"))
 	compareTrees("internal/scaffold/templates/agents/rules", tmplRules, ".agents/rules", agentsRules)
+
+	// SEC-05: Byte-for-byte parity of hooks.json across templates, .agents, and plugin.
+	tmplHooksPath := filepath.Join(repoRoot, "internal", "scaffold", "templates", "agents", "hooks.json")
+	agentsHooksPath := filepath.Join(repoRoot, ".agents", "hooks.json")
+	pluginHooksPath := filepath.Join(repoRoot, "plugin", "hooks.json")
+
+	tmplHooks, err := os.ReadFile(tmplHooksPath)
+	if err != nil {
+		t.Fatalf("failed to read %s: %v", tmplHooksPath, err)
+	}
+	agentsHooks, err := os.ReadFile(agentsHooksPath)
+	if err != nil {
+		t.Fatalf("failed to read %s: %v", agentsHooksPath, err)
+	}
+	pluginHooks, err := os.ReadFile(pluginHooksPath)
+	if err != nil {
+		t.Fatalf("failed to read %s: %v", pluginHooksPath, err)
+	}
+
+	if !bytes.Equal(tmplHooks, agentsHooks) {
+		t.Errorf("content drift detected for hooks.json between internal/scaffold/templates/agents/hooks.json and .agents/hooks.json")
+	}
+	if !bytes.Equal(tmplHooks, pluginHooks) {
+		t.Errorf("content drift detected for hooks.json between internal/scaffold/templates/agents/hooks.json and plugin/hooks.json")
+	}
+
+	// SEC-05: Verify PreToolUse matcher covers the expanded edit tool surface.
+	var parsed map[string]struct {
+		PreToolUse []struct {
+			Matcher string `json:"matcher"`
+		} `json:"PreToolUse"`
+	}
+	if err := json.Unmarshal(tmplHooks, &parsed); err != nil {
+		t.Fatalf("hooks.json is not valid JSON: %v", err)
+	}
+	guard, ok := parsed["pipeline-guard"]
+	if !ok || len(guard.PreToolUse) == 0 {
+		t.Fatalf("hooks.json missing pipeline-guard.PreToolUse entry")
+	}
+	matcher := guard.PreToolUse[0].Matcher
+	re, err := regexp.Compile("^(?:" + matcher + ")$")
+	if err != nil {
+		t.Fatalf("invalid PreToolUse matcher regex %q: %v", matcher, err)
+	}
+	reFold, err := regexp.Compile("(?i)^(?:" + matcher + ")$")
+	if err != nil {
+		t.Fatalf("invalid case-folded PreToolUse matcher regex %q: %v", matcher, err)
+	}
+
+	requiredSnakeTools := []string{
+		"write_to_file",
+		"replace_file_content",
+		"multi_replace_file_content",
+		"write_file",
+		"edit_file",
+		"create_file",
+		"patch_file",
+		"apply_patch",
+		"delete_file",
+		"move_file",
+	}
+	for _, tool := range requiredSnakeTools {
+		if !re.MatchString(tool) {
+			t.Errorf("SEC-05 PreToolUse matcher %q does not match required tool %q", matcher, tool)
+		}
+	}
+
+	requiredLegacyTools := []string{"Edit", "Write", "MultiEdit", "NotebookEdit"}
+	for _, tool := range requiredLegacyTools {
+		if !reFold.MatchString(tool) {
+			t.Errorf("SEC-05 PreToolUse matcher %q does not cover legacy tool %q", matcher, tool)
+		}
+	}
 }

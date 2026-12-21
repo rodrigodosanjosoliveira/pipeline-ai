@@ -153,6 +153,43 @@ func CheckConfig(rootDir string) CheckResult {
 	}
 }
 
+// CheckGovernanceHardening verifies that governance configuration files are
+// protected against RBAC self-modification when agent_permissions is configured.
+func CheckGovernanceHardening(rootDir string) CheckResult {
+	const name = "Governance Hardening"
+	cfg, err := config.Load(rootDir)
+	if err != nil {
+		return CheckResult{
+			Name:    name,
+			Status:  StatusWarn,
+			Message: fmt.Sprintf("skipped: unable to load %s (%v)", config.FileName, err),
+		}
+	}
+
+	if len(cfg.AgentPermissions) == 0 {
+		return CheckResult{
+			Name:    name,
+			Status:  StatusPass,
+			Message: "agent_permissions not configured (no RBAC self-modification surface)",
+		}
+	}
+
+	cfgPath := filepath.Join(cfg.Root(), config.FileName)
+	if !cfg.IsImmutable(cfgPath) {
+		return CheckResult{
+			Name:    name,
+			Status:  StatusWarn,
+			Message: fmt.Sprintf("agent_permissions is configured, but %s is not protected by immutable_paths; add %q to immutable_paths to prevent RBAC self-modification", config.FileName, config.FileName),
+		}
+	}
+
+	return CheckResult{
+		Name:    name,
+		Status:  StatusPass,
+		Message: fmt.Sprintf("%s is protected by immutable_paths (%d immutable paths configured)", config.FileName, len(cfg.ImmutablePaths)),
+	}
+}
+
 // CheckGit verifies the git repository and local hook installation.
 func CheckGit(rootDir string) CheckResult {
 	gitDir := filepath.Join(rootDir, ".git")
@@ -254,6 +291,7 @@ func Collect(rootDir string) ([]CheckResult, bool) {
 	results = append(results, CheckGo())
 	results = append(results, CheckToolchain()...)
 	results = append(results, CheckConfig(rootDir))
+	results = append(results, CheckGovernanceHardening(rootDir))
 	results = append(results, CheckGit(rootDir))
 	results = append(results, CheckAgents(rootDir))
 

@@ -37,6 +37,13 @@ type hookInput struct {
 	ToolInput *struct {
 		FilePath     string `json:"file_path"`
 		NotebookPath string `json:"notebook_path"`
+		Path         string `json:"path"`
+		Source       string `json:"source"`
+		Destination  string `json:"destination"`
+		OldPath      string `json:"old_path"`
+		NewPath      string `json:"new_path"`
+		From         string `json:"from"`
+		To           string `json:"to"`
 	} `json:"tool_input"`
 }
 
@@ -49,10 +56,39 @@ var editTools = map[string]bool{
 	"write_to_file":              true,
 	"replace_file_content":       true,
 	"multi_replace_file_content": true,
-	"Edit":                       true,
-	"Write":                      true,
-	"MultiEdit":                  true,
-	"NotebookEdit":               true,
+	"write_file":                 true,
+	"edit_file":                  true,
+	"create_file":                true,
+	"patch_file":                 true,
+	"apply_patch":                true,
+	"delete_file":                true,
+	"move_file":                  true,
+	"edit":                       true,
+	"write":                      true,
+	"multiedit":                  true,
+	"notebookedit":               true,
+}
+
+var destructiveTreeTools = map[string]bool{
+	"delete_file": true,
+	"move_file":   true,
+}
+
+var antigravityPathKeys = []string{
+	"TargetFile", "target_file",
+	"file_path", "FilePath",
+	"path", "Path",
+	"NotebookPath", "notebook_path",
+	"source", "Source",
+	"source_path", "SourcePath",
+	"old_path", "OldPath",
+	"from", "From",
+	"destination", "Destination",
+	"dest", "Dest",
+	"destination_path", "DestinationPath",
+	"new_path", "NewPath",
+	"target_path", "TargetPath",
+	"to", "To",
 }
 
 func (in *hookInput) isAntigravity() bool {
@@ -66,25 +102,43 @@ func (in *hookInput) toolName() string {
 	return in.ToolName
 }
 
-func (in *hookInput) filePath() string {
+// filePaths extracts all non-empty path values from Antigravity ToolCall.Args
+// and legacy ToolInput in deterministic order, deduplicating identical entries.
+// Extracting every path key prevents shadowing attacks (e.g., safe file_path +
+// protected notebook_path or safe source + immutable destination on move_file).
+func (in *hookInput) filePaths() []string {
+	var paths []string
+	seen := make(map[string]bool)
+	add := func(raw string) {
+		s := strings.TrimSpace(raw)
+		if s == "" || seen[s] {
+			return
+		}
+		seen[s] = true
+		paths = append(paths, s)
+	}
+
 	if in.ToolCall != nil && in.ToolCall.Args != nil {
-		for _, k := range []string{"TargetFile", "target_file", "file_path", "FilePath", "path", "Path", "NotebookPath", "notebook_path"} {
+		for _, k := range antigravityPathKeys {
 			if val, ok := in.ToolCall.Args[k]; ok {
-				if s, ok := val.(string); ok && strings.TrimSpace(s) != "" {
-					return strings.TrimSpace(s)
+				if s, ok := val.(string); ok {
+					add(s)
 				}
 			}
 		}
 	}
 	if in.ToolInput != nil {
-		if s := strings.TrimSpace(in.ToolInput.FilePath); s != "" {
-			return s
-		}
-		if s := strings.TrimSpace(in.ToolInput.NotebookPath); s != "" {
-			return s
-		}
+		add(in.ToolInput.FilePath)
+		add(in.ToolInput.NotebookPath)
+		add(in.ToolInput.Path)
+		add(in.ToolInput.Source)
+		add(in.ToolInput.Destination)
+		add(in.ToolInput.OldPath)
+		add(in.ToolInput.NewPath)
+		add(in.ToolInput.From)
+		add(in.ToolInput.To)
 	}
-	return ""
+	return paths
 }
 
 func (in *hookInput) resolveAgent() (string, error) {
@@ -108,19 +162,16 @@ func (in *hookInput) resolveAgent() (string, error) {
 	return sub, nil
 }
 
-func resolveTargetPath(rawPath, startDir, cfgRoot string) string {
+// anchorTargetPath anchors rawPath against absStart without collapsing ".."
+// segments lexically, preserving raw path components so symlink expansion
+// resolves symlinks before subsequent ".." segments (POSIX kernel semantics).
+func anchorTargetPath(rawPath, absStart string) string {
 	norm := strings.ReplaceAll(rawPath, "\\", "/")
 	if filepath.IsAbs(norm) || isWindowsDrivePath(norm) {
-		return norm
+		return filepath.FromSlash(norm)
 	}
-	base := strings.TrimSpace(startDir)
-	if base == "" || !filepath.IsAbs(base) {
-		base = cfgRoot
-	}
-	if base == "" {
-		return norm
-	}
-	return filepath.Join(base, filepath.FromSlash(norm))
+	sep := string(os.PathSeparator)
+	return strings.TrimRight(absStart, sep) + sep + filepath.FromSlash(norm)
 }
 
 func isWindowsDrivePath(p string) bool {
@@ -144,6 +195,82 @@ func (in *hookInput) startDir() string {
 	return "."
 }
 
+type targetResolutionError struct {
+	err error
+}
+
+func (e targetResolutionError) Error() string { return e.err.Error() }
+func (e targetResolutionError) Unwrap() error { return e.err }
+
+func canonicalRootKey(root string) string {
+	if resolved, err := config.ResolvePath(root); err == nil {
+		return resolved
+	}
+	if abs, err := filepath.Abs(root); err == nil {
+		return abs
+	}
+	return filepath.Clean(root)
+}
+
+func searchDirForTarget(absTarget string) string {
+	if info, err := os.Lstat(absTarget); err == nil && info.IsDir() {
+		return absTarget
+	}
+	return filepath.Dir(absTarget)
+}
+
+// loadApplicableConfigs discovers every pipeline config that governs either the
+// absolutized session start directory or the anchored target file path (both
+// lexically and after POSIX-order symlink expansion), deduplicated by canonical
+// root. Any non-ErrNotFound load failure fails closed immediately.
+func loadApplicableConfigs(absStart, anchoredPath string) ([]*config.Config, error) {
+	var configs []*config.Config
+	seenRoots := make(map[string]bool)
+	addConfig := func(cfg *config.Config) {
+		key := canonicalRootKey(cfg.Root())
+		if !seenRoots[key] {
+			seenRoots[key] = true
+			configs = append(configs, cfg)
+		}
+	}
+
+	if startCfg, err := config.Load(absStart); err == nil {
+		addConfig(startCfg)
+	} else if !errors.Is(err, config.ErrNotFound) {
+		return nil, err
+	}
+
+	if isWindowsDrivePath(anchoredPath) && !filepath.IsAbs(anchoredPath) {
+		return configs, nil
+	}
+
+	lexClean := filepath.Clean(anchoredPath)
+	lexSearchDir := searchDirForTarget(lexClean)
+	if targetCfg, err := config.Load(lexSearchDir); err == nil {
+		addConfig(targetCfg)
+	} else if !errors.Is(err, config.ErrNotFound) {
+		return nil, err
+	}
+
+	// Resolve symlinks on the UNCLEANED anchoredPath so <symlink>/.. expands the
+	// symlink before popping ".." (matching real OS kernel path resolution).
+	resolvedTarget, resErr := config.ResolvePath(anchoredPath)
+	if resErr != nil {
+		if len(configs) == 0 {
+			return nil, targetResolutionError{err: resErr}
+		}
+	} else {
+		resSearchDir := searchDirForTarget(resolvedTarget)
+		if targetCfg, err := config.Load(resSearchDir); err == nil {
+			addConfig(targetCfg)
+		} else if !errors.Is(err, config.ErrNotFound) {
+			return nil, err
+		}
+	}
+
+	return configs, nil
+}
+
 // Run executes the write validation for the PreToolUse hook.
 func Run(stdin io.Reader, stdout, stderr io.Writer) int {
 	raw, err := io.ReadAll(stdin)
@@ -161,25 +288,25 @@ func Run(stdin io.Reader, stdout, stderr io.Writer) int {
 		return replyDeny(isAnti, msg, stdout)
 	}
 
-	tool := in.toolName()
-	if !editTools[tool] {
+	tool := strings.TrimSpace(in.toolName())
+	toolLower := strings.ToLower(tool)
+	if !editTools[toolLower] {
 		return replyAllow(in.isAntigravity(), stdout)
 	}
+	isDestructive := destructiveTreeTools[toolLower]
 
-	if !in.isAntigravity() && in.ToolInput == nil {
-		return replyAllow(false, stdout)
-	}
-
-	path := in.filePath()
-	if path == "" {
+	rawPaths := in.filePaths()
+	if len(rawPaths) == 0 {
 		msg := fmt.Sprintf("BLOCKED by pipeline-ai: edit tool %q invoked with missing or empty file path.\n", tool)
 		fmt.Fprint(stderr, msg)
 		return replyDeny(in.isAntigravity(), msg, stdout)
 	}
-	if strings.ContainsRune(path, 0) {
-		msg := fmt.Sprintf("BLOCKED by pipeline-ai: edit tool %q invoked with invalid NUL byte in file path.\n", tool)
-		fmt.Fprint(stderr, msg)
-		return replyDeny(in.isAntigravity(), msg, stdout)
+	for _, rp := range rawPaths {
+		if strings.ContainsRune(rp, 0) {
+			msg := fmt.Sprintf("BLOCKED by pipeline-ai: edit tool %q invoked with invalid NUL byte in file path.\n", tool)
+			fmt.Fprint(stderr, msg)
+			return replyDeny(in.isAntigravity(), msg, stdout)
+		}
 	}
 
 	agent, agentErr := in.resolveAgent()
@@ -189,87 +316,126 @@ func Run(stdin io.Reader, stdout, stderr io.Writer) int {
 		return replyDeny(in.isAntigravity(), msg, stdout)
 	}
 
-	start := in.startDir()
-	cfg, err := config.Load(start)
-	if err != nil {
-		if err == config.ErrNotFound {
-			return replyAllow(in.isAntigravity(), stdout)
-		}
-		msg := fmt.Sprintf("pipeline-hook: %v\nFix %s before editing files.\n", err, config.FileName)
+	rawStart := in.startDir()
+	absStart, absErr := filepath.Abs(rawStart)
+	if absErr != nil {
+		msg := fmt.Sprintf("BLOCKED by pipeline-ai: failed to resolve workspace directory %q: %v\n", rawStart, absErr)
 		fmt.Fprint(stderr, msg)
 		return replyDeny(in.isAntigravity(), msg, stdout)
 	}
 
-	path = resolveTargetPath(path, start, cfg.Root())
-
-	// SEC-01: Audit log self-tampering protection runs unconditionally before
-	// immutable, RBAC, editor-agent, or active-delivery checks.
-	if cfg.IsAuditLogPath(path) {
-		msg := fmt.Sprintf("BLOCKED by pipeline-ai: path %q is a protected hook audit log (no agent or active delivery may modify it).\n", path)
-		fmt.Fprint(stderr, msg)
-		recordAudit(cfg, agent, tool, path, "deny", "protected hook audit log (tampering blocked)", "", stderr)
-		return replyDeny(in.isAntigravity(), msg, stdout)
+	type allowRecord struct {
+		cfg        *config.Config
+		targetPath string
+		reason     string
 	}
+	var allowed []allowRecord
 
-	if cfg.IsImmutable(path) {
-		msg := fmt.Sprintf("BLOCKED by pipeline-ai: path %q is strictly immutable (no agent is allowed to write to it directly).\n", path)
-		fmt.Fprint(stderr, msg)
-		recordAudit(cfg, agent, tool, path, "deny", "strictly immutable path", "", stderr)
-		return replyDeny(in.isAntigravity(), msg, stdout)
-	}
+	for _, rawPath := range rawPaths {
+		path := anchorTargetPath(rawPath, absStart)
 
-	if agent != "" {
-		if allowed, rbacReason := cfg.CheckAgentWrite(agent, path); !allowed {
-			msg := rbacBlockMessage(path, agent, rbacReason)
+		configs, cfgErr := loadApplicableConfigs(absStart, path)
+		if cfgErr != nil {
+			var resErr targetResolutionError
+			if errors.As(cfgErr, &resErr) {
+				msg := fmt.Sprintf("BLOCKED by pipeline-ai: failed to safely resolve target path %q (symlink error): %v\n", rawPath, resErr.err)
+				fmt.Fprint(stderr, msg)
+				return replyDeny(in.isAntigravity(), msg, stdout)
+			}
+			msg := fmt.Sprintf("pipeline-hook: %v\nFix %s before editing files.\n", cfgErr, config.FileName)
 			fmt.Fprint(stderr, msg)
-			auditReason := "agent RBAC denied"
-			if rbacReason != "" {
-				auditReason = "agent RBAC: " + rbacReason
+			return replyDeny(in.isAntigravity(), msg, stdout)
+		}
+		if len(configs) == 0 {
+			continue
+		}
+
+		for _, cfg := range configs {
+			// SEC-04: Fail closed on symlink loops or unresolvable paths for all
+			// sessions (main session, unlisted agents, and RBAC-bound agents).
+			if err := cfg.ValidatePathResolution(path); err != nil {
+				msg := fmt.Sprintf("BLOCKED by pipeline-ai: failed to safely resolve target path %q (symlink error): %v\n", path, err)
+				fmt.Fprint(stderr, msg)
+				recordAudit(cfg, agent, tool, path, "deny", "unsafe path resolution: "+err.Error(), "", stderr)
+				return replyDeny(in.isAntigravity(), msg, stdout)
+			}
+
+			// SEC-01: Audit log self-tampering protection runs unconditionally before
+			// immutable, RBAC, editor-agent, or active-delivery checks.
+			if cfg.IsAuditLogPath(path) || (isDestructive && cfg.IsAuditLogAncestor(path)) {
+				msg := fmt.Sprintf("BLOCKED by pipeline-ai: path %q is a protected hook audit log (no agent or active delivery may modify it).\n", path)
+				fmt.Fprint(stderr, msg)
+				recordAudit(cfg, agent, tool, path, "deny", "protected hook audit log (tampering blocked)", "", stderr)
+				return replyDeny(in.isAntigravity(), msg, stdout)
+			}
+
+			if cfg.IsImmutable(path) || (isDestructive && cfg.IsImmutableAncestor(path)) {
+				msg := fmt.Sprintf("BLOCKED by pipeline-ai: path %q is strictly immutable (no agent is allowed to write to it directly).\n", path)
+				fmt.Fprint(stderr, msg)
+				recordAudit(cfg, agent, tool, path, "deny", "strictly immutable path", "", stderr)
+				return replyDeny(in.isAntigravity(), msg, stdout)
+			}
+
+			if agent != "" {
+				if ok, rbacReason := cfg.CheckAgentWrite(agent, path); !ok {
+					msg := rbacBlockMessage(path, agent, rbacReason)
+					fmt.Fprint(stderr, msg)
+					auditReason := "agent RBAC denied"
+					if rbacReason != "" {
+						auditReason = "agent RBAC: " + rbacReason
+					}
+					recordAudit(cfg, agent, tool, path, "deny", auditReason, "", stderr)
+					return replyDeny(in.isAntigravity(), msg, stdout)
+				}
+			}
+
+			isProtected := cfg.IsProtected(path) || (isDestructive && cfg.IsProtectedAncestor(path))
+			if !isProtected {
+				allowed = append(allowed, allowRecord{cfg: cfg, targetPath: path, reason: "unprotected path"})
+				continue
+			}
+			if cfg.IsEditorAgent(agent) {
+				allowed = append(allowed, allowRecord{cfg: cfg, targetPath: path, reason: "authorized editor agent"})
+				continue
+			}
+
+			// Active delivery allows edits to protected paths only for the main session.
+			// Named non-editor agents (e.g., pm-triage, code-reviewer) remain read-only.
+			if agent == "" {
+				active, activeErr := state.IsActive(cfg.Root())
+				if active {
+					allowed = append(allowed, allowRecord{cfg: cfg, targetPath: path, reason: "active delivery"})
+					continue
+				}
+				if errors.Is(activeErr, state.ErrExpired) {
+					activeDel, _ := state.Get(cfg.Root())
+					var delID, expStr string
+					if activeDel != nil {
+						delID = activeDel.DeliveryID
+						expStr = activeDel.ExpiresAt.Format(time.RFC3339)
+					}
+					msg := fmt.Sprintf("BLOCKED by pipeline-ai: active delivery %s expired at %s. Renew with 'pipeline-ai delivery open %s' or finalize with 'pipeline-ai delivery close'.\n", delID, expStr, delID)
+					fmt.Fprint(stderr, msg)
+					recordAudit(cfg, agent, tool, path, "deny", "active delivery expired", delID, stderr)
+					return replyDeny(in.isAntigravity(), msg, stdout)
+				}
+			}
+
+			msg := blockMessage(path, agent, cfg)
+			fmt.Fprint(stderr, msg)
+			auditReason := "direct edit to protected path"
+			if agent != "" {
+				auditReason = "unauthorized agent on protected path"
 			}
 			recordAudit(cfg, agent, tool, path, "deny", auditReason, "", stderr)
 			return replyDeny(in.isAntigravity(), msg, stdout)
 		}
 	}
 
-	if !cfg.IsProtected(path) {
-		recordAudit(cfg, agent, tool, path, "allow", "unprotected path", "", stderr)
-		return replyAllow(in.isAntigravity(), stdout)
+	for _, rec := range allowed {
+		recordAudit(rec.cfg, agent, tool, rec.targetPath, "allow", rec.reason, "", stderr)
 	}
-	if cfg.IsEditorAgent(agent) {
-		recordAudit(cfg, agent, tool, path, "allow", "authorized editor agent", "", stderr)
-		return replyAllow(in.isAntigravity(), stdout)
-	}
-
-	// Active delivery allows edits to protected paths only for the main session.
-	// Named non-editor agents (e.g., pm-triage, code-reviewer) remain read-only.
-	if agent == "" {
-		active, activeErr := state.IsActive(cfg.Root())
-		if active {
-			recordAudit(cfg, agent, tool, path, "allow", "active delivery", "", stderr)
-			return replyAllow(in.isAntigravity(), stdout)
-		}
-		if errors.Is(activeErr, state.ErrExpired) {
-			activeDel, _ := state.Get(cfg.Root())
-			var delID, expStr string
-			if activeDel != nil {
-				delID = activeDel.DeliveryID
-				expStr = activeDel.ExpiresAt.Format(time.RFC3339)
-			}
-			msg := fmt.Sprintf("BLOCKED by pipeline-ai: active delivery %s expired at %s. Renew with 'pipeline-ai delivery open %s' or finalize with 'pipeline-ai delivery close'.\n", delID, expStr, delID)
-			fmt.Fprint(stderr, msg)
-			recordAudit(cfg, agent, tool, path, "deny", "active delivery expired", delID, stderr)
-			return replyDeny(in.isAntigravity(), msg, stdout)
-		}
-	}
-
-	msg := blockMessage(path, agent, cfg)
-	fmt.Fprint(stderr, msg)
-	auditReason := "direct edit to protected path"
-	if agent != "" {
-		auditReason = "unauthorized agent on protected path"
-	}
-	recordAudit(cfg, agent, tool, path, "deny", auditReason, "", stderr)
-	return replyDeny(in.isAntigravity(), msg, stdout)
+	return replyAllow(in.isAntigravity(), stdout)
 }
 
 // recordAudit appends a structured hook decision to the configured JSONL audit

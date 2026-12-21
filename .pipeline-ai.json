@@ -8,6 +8,11 @@
     "go.sum",
     "Taskfile.yml"
   ],
+  "immutable_paths": [
+    ".pipeline-ai.json",
+    ".agents/hooks.json",
+    ".pipeline-state/active-delivery.json"
+  ],
   "editor_agents": [
     "dev-implementation",
     "test-writer",

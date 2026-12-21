@@ -160,14 +160,34 @@ func (c *Config) IsAuditLogPath(absPath string) bool {
 	return false
 }
 
+// IsAuditLogAncestor reports whether absPath is an ancestor directory (such as
+// "." or ".pipeline-state") of the configured hook audit log path. Used by
+// destructive tree operations (delete_file, move_file) to prevent removing or
+// renaming parent directories containing the audit log.
+func (c *Config) IsAuditLogAncestor(absPath string) bool {
+	if c == nil {
+		return false
+	}
+	auditEntry := normalizeMatchPattern(c.HookAuditPath())
+	if rel, ok := c.relToRoot(absPath); ok && isAncestorOf(rel, auditEntry) {
+		return true
+	}
+	if lexRel, ok := c.lexicalRelToRoot(absPath); ok && isAncestorOf(lexRel, auditEntry) {
+		return true
+	}
+	return false
+}
+
 func matchesAuditRel(rel, auditRel string) bool {
 	if rel == "" || auditRel == "" {
 		return false
 	}
-	if strings.EqualFold(rel, auditRel) {
+	relFold := foldCase(rel)
+	auditFold := foldCase(auditRel)
+	if relFold == auditFold {
 		return true
 	}
-	return strings.HasPrefix(strings.ToLower(rel), strings.ToLower(auditRel)+".")
+	return strings.HasPrefix(relFold, auditFold+".")
 }
 
 // lexicalRelToRoot normalizes absPath relative to c.root without expanding

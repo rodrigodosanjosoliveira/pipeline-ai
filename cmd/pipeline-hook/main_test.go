@@ -108,9 +108,9 @@ func TestRun(t *testing.T) {
 	}
 }
 
-// TestRootLevelFieldRegression pins the bug that existed in the bash version: the path
-// arrives in tool_input.file_path. A payload with file_path at the root must not
-// block anything because that is not the real PreToolUse format.
+// TestRootLevelFieldRegression verifies that legacy edit payloads missing tool_input
+// (such as root-level file_path without tool_input) fail closed rather than silently
+// allowing edits.
 func TestRootLevelFieldRegression(t *testing.T) {
 	root := setupProject(t, cfgBody)
 	protected := filepath.Join(root, "internal", "auth", "token.go")
@@ -118,8 +118,8 @@ func TestRootLevelFieldRegression(t *testing.T) {
 	payload := `{"tool_name":"Edit","cwd":"` + root + `","file_path":"` + protected + `"}`
 
 	var stdout, stderr bytes.Buffer
-	if got := run(strings.NewReader(payload), &stdout, &stderr); got != exitAllow {
-		t.Errorf("run = %d, want %d: root-level field is not the PreToolUse format", got, exitAllow)
+	if got := run(strings.NewReader(payload), &stdout, &stderr); got != exitBlock {
+		t.Errorf("run = %d, want %d: legacy edit payload missing tool_input must fail closed", got, exitBlock)
 	}
 }
 

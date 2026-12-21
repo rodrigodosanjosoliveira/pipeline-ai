@@ -1231,7 +1231,7 @@
           checklist: [
             "Why editing code directly in the main session breaks invariants",
             "Zero-token triage with pipeline-ai triage classify + Clarity Gate (DEL-053)",
-            "PreToolUse hook, per-agent file-pattern RBAC (agent_permissions, DEL-069), active-delivery.json with TTL, CLAUDE.md scaffold (DEL-063), and worktree (DEL-055)",
+            "PreToolUse hook hardening (DEL-072): 14 edit tools, immutable defaults, asymmetric case-sensitivity, target-path config discovery, per-agent RBAC (DEL-069), active-delivery TTL, CLAUDE.md scaffold (DEL-063), and worktree (DEL-055)",
             "End-to-end flow with pr-resolver (DEL-054), pipeline-ai queue (DEL-056), and pipeline-validate"
           ],
           steps: [
@@ -1258,16 +1258,16 @@
               short: "PreToolUse",
               badge: "SETUP",
               heading: "PreToolUse hook intercepts every write before it hits disk",
-              body: "The <code>pipeline-ai hook</code> reads <code>.pipeline-ai.json</code> and intercepts write calls to <code>internal/</code> and <code>cmd/</code> with Zero-Trust precedence: <code>immutable_paths</code> &gt; per-agent file-pattern RBAC <code>agent_permissions</code> (<code>deny</code> over <code>allow</code> globs with symlink hardening, <code>DEL-069</code>) &gt; <code>protected_paths</code>/<code>editor_agents</code> &gt; active delivery. The scaffold (<code>pipeline-ai init</code>) provisions <code>AGENTS.md</code>, <code>GEMINI.md</code>, and <code>CLAUDE.md</code> (<code>DEL-063</code>) with the same rules; unauthorized operations are blocked with a non-zero exit code.",
-              keyIdea: "Governance that relies only on prompts fails; PreToolUse hook governance is deterministic (fail-closed).",
+              body: "The <code>pipeline-ai hook</code> discovers <code>.pipeline-ai.json</code> from both the working directory and each target/symlink-target path, resolving symlinks left-to-right per POSIX (40-hop fail-closed loop limit) across all 14 edit tools (including <code>delete_file</code> and <code>move_file</code> with multi-key extraction and ancestor guards, <code>DEL-072</code>). It enforces Zero-Trust precedence: audit-log self-protection &gt; default <code>immutable_paths</code> (<code>.pipeline-ai.json</code>, <code>.agents/hooks.json</code>, <code>.pipeline-state/active-delivery.json</code>) &gt; asymmetric case-sensitive RBAC <code>agent_permissions</code> (case-folded <code>deny</code> over strict case-sensitive <code>allow</code>, <code>DEL-069</code>/<code>DEL-072</code>) &gt; <code>protected_paths</code>/<code>editor_agents</code> &gt; active delivery, verified by <code>pipeline-ai doctor</code> Governance Hardening.",
+              keyIdea: "Governance that relies only on prompts fails; PreToolUse hook governance is deterministic (fail-closed) across symlinks, case-variants, cross-repo paths, and destructive directory ops.",
               diff: [
-                { t: "add", text: ".agents/hooks.json -> PreToolUse: pipeline-ai hook" },
-                { t: "add", text: "Per-agent file-pattern RBAC: agent_permissions allow/deny globs (DEL-069)" },
-                { t: "add", text: "Multi-agent scaffold: AGENTS.md, GEMINI.md, and CLAUDE.md (DEL-063)" }
+                { t: "add", text: ".agents/hooks.json -> PreToolUse: 14 edit tools + immutable defaults (DEL-072)" },
+                { t: "add", text: "Asymmetric RBAC + POSIX symlink & target-path config discovery (DEL-069/072)" },
+                { t: "add", text: "pipeline-ai doctor Governance Hardening + multi-agent scaffold (DEL-063/072)" }
               ],
               metrics: [
-                { label: "Hook Mode", value: "Fail-Closed", delta: "blocks by default", tone: "sage" },
-                { label: "RBAC Engine", value: "Per-Agent", delta: "allow/deny globs (DEL-069)", tone: "blue" },
+                { label: "Hook Mode", value: "Fail-Closed", delta: "14 tools + loop guard", tone: "sage" },
+                { label: "RBAC Engine", value: "Asymmetric", delta: "fold deny / strict allow", tone: "blue" },
                 { label: "Gate Latency", value: "< 8 ms", delta: "native Go binary", tone: "lavender" }
               ],
               caption: "PreToolUse intercepts and blocks unauthorized writes",
