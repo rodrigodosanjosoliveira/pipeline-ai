@@ -18,13 +18,13 @@ The core tool is the unified **`pipeline-ai`** CLI, statically compiled in pure 
 | `pipeline-ai dashboard` | Generates an interactive, responsive HTML dashboard (Generative UI) with DORA metrics, pipeline state, and deliveries (DEL-022). |
 | `pipeline-ai metrics` | Telemetry and observability engine with deterministic calculation of the four DORA metrics and PreToolUse audit log verification (`summary`, `list`, `audit`, `-json`) (DEL-020, DEL-070). |
 | `pipeline-ai handoff` | Automated parser and validator for inter-skill handoff contracts (`validate`) hardened with fuzz testing (C12). |
-| `pipeline-ai hook` | `PreToolUse` hook that enforces `immutable_paths`, per-agent file-pattern RBAC (`agent_permissions`), `protected_paths`/`editor_agents` governance, and append-only SHA-256 hash-chained decision auditing (`hook_audit`) (D-11, DEL-069, DEL-070). |
+| `pipeline-ai hook` | Fail-closed `PreToolUse` hook covering 14 edit tools with default immutable governance files, asymmetric case-sensitivity, target-path config discovery, POSIX symlink resolution, per-agent RBAC (`agent_permissions`), and SHA-256 hash-chained decision auditing (`hook_audit`) (D-11, DEL-069, DEL-070, DEL-072). |
 | `pipeline-ai validate` | Validates the delivery report before committing and opening a PR, enforcing strict Git safeguards (D-14). Supports `-json`. |
 | `pipeline-ai sync` | Synchronizes and updates skills (`.agents/skills`), rules, and hooks in existing projects without touching business code (`-dry-run`, `-json`) (D-40, D-47). |
 | `pipeline-ai delivery` | Manages the active delivery lifecycle (`open`, `close`, `status`, `-json`), with TTL support and temporal governance (D-21, D-40). |
 | `pipeline-ai sensor` | Runs quality sensors (`fmt`, `vet`, `test`) with structured output, *Bounded Output*, *Smart Test Filtering*, partial-result metadata (`truncated`, `omitted_bytes`, `failed_tests`), and false-positive safeguards (`-json`, `-max-output-bytes`, `-verbose-output`) (D-24, D-39). |
 | `pipeline-ai module` | Dynamically manages optional modules (`list`, `enable`, `disable`, `-json`) in `.pipeline-ai.json` (D-25, D-40). |
-| `pipeline-ai doctor` | Diagnoses local environment integrity (Go 1.24+, git, gh, pre-push hook, and `.pipeline-ai.json`). Supports `--json` for automation and CI. |
+| `pipeline-ai doctor` | Diagnoses local environment integrity (Go 1.24+, git, gh, pre-push hook, `.pipeline-ai.json`, and Governance Hardening for `immutable_paths`). Supports `--json` for automation and CI. |
 | `pipeline-ai debt` | Lists and audits the deterministic inventory of deliberate shortcuts (`// shortcut: <limit> \| upgrade: <trigger>`) in Go code (`-dir`, `-json`) (D-38). |
 | `pipeline-ai eval` | Runs calibrated semantic evaluation (`Jev`, `Gemini`, and `Kronk` providers) in `noul`, `choice`, and `score` modes, via `-preset` or in batch via `-presets` (D-34, D-35, D-38, D-41). |
 | `pipeline-ai triage` | Zero-token deterministic hybrid triage classifier (`classify`) with security surface detection, skill recommendations, and **Clarity Gate** (`-text`, `-paths`, `-labels`, `-json`) (DEL-053). |
@@ -189,7 +189,9 @@ Example configuration for a desktop project (`examples/desktop/.pipeline-ai.json
     "Taskfile.yml"
   ],
   "immutable_paths": [
-    ".pipeline-ai.json"
+    ".pipeline-ai.json",
+    ".agents/hooks.json",
+    ".pipeline-state/active-delivery.json"
   ],
   "editor_agents": [
     "dev-implementation",
@@ -200,20 +202,18 @@ Example configuration for a desktop project (`examples/desktop/.pipeline-ai.json
     "dev-implementation": {
       "deny": [
         "**/*_test.go",
-        "**/*.test.ts",
-        "**/*.test.tsx",
-        "**/*.spec.ts",
-        "**/*.spec.tsx"
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/__tests__/**"
       ]
     },
     "test-writer": {
       "allow": [
         "**/*_test.go",
         "**/testdata/**",
-        "**/*.test.ts",
-        "**/*.test.tsx",
-        "**/*.spec.ts",
-        "**/*.spec.tsx"
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/__tests__/**"
       ]
     },
     "docs-update": {
@@ -226,8 +226,7 @@ Example configuration for a desktop project (`examples/desktop/.pipeline-ai.json
     }
   },
   "enabled_modules": [
-    "release-ops",
-    "data-model"
+    "release-ops"
   ],
   "security_surface_paths": [
     "internal/auth/",
@@ -254,9 +253,9 @@ Example configuration for a desktop project (`examples/desktop/.pipeline-ai.json
   3. `agent_permissions.<agent>.allow` (when non-empty, enforces default-deny on unmatched paths)
   4. `protected_paths` / `editor_agents` (named non-editor agents cannot write to protected paths even when listed in `agent_permissions`)
   5. Active delivery TTL (allows writes to non-immutable `protected_paths` strictly for the main session, never bypassing RBAC or `editor_agents`)
-- **Glob Semantics:** Patterns are relative to the project root, validated against traversal (`..`), absolute paths, NUL bytes, and malformed syntax, and matched in `O(P*N)` time (immune to ReDoS) with standard `path.Match` wildcards (`*`, `?`, `[...]`) plus recursive `**` (zero or more directory segments). A trailing slash (`docs-ai/`) is treated as a recursive directory glob (`docs-ai/**`) matching everything beneath `docs-ai`, whereas a bare path without a trailing slash (`docs-ai`) matches only that exact path segment.
-- **Hardening Recommendation:** When using deny-only rules (such as `dev-implementation` with `deny: ["**/*_test.go"]`), add `.pipeline-ai.json` to `immutable_paths` so no agent can weaken its own RBAC ruleset.
-- **Diagnostics:** `pipeline-ai doctor` validates `agent_permissions` and reports the configured rule count (e.g., `3 agent RBAC rules`).
+- **Glob Semantics & Asymmetric Case-Sensitivity:** Patterns are relative to the project root, validated against traversal (`..`), absolute paths, NUL bytes, malformed syntax, and inverted character-class ranges after case folding (e.g., `[A-_]` → `[a-_]`), and matched in `O(P*N)` time (immune to ReDoS) with standard `path.Match` wildcards (`*`, `?`, `[...]`) plus recursive `**` (zero or more directory segments). A trailing slash (`docs-ai/`) is treated as a recursive directory glob (`docs-ai/**`) matching everything beneath `docs-ai`, whereas a bare path without a trailing slash (`docs-ai`) matches only that exact path segment. To prevent bypasses on both case-insensitive (macOS/Windows) and case-sensitive (Linux) filesystems, security denials (`immutable_paths`, `protected_paths`, `security_surface_paths`, `hook_audit`, and RBAC `deny` with fail-closed runtime error handling) use Unicode case-folding, whereas RBAC `allow` remains strictly case-sensitive so a test agent cannot create production-compiled files such as `foo_TEST.go` on Linux.
+- **Hardening & Target-Path Enforcement (DEL-072):** By default, root, scaffold templates, and examples protect `.pipeline-ai.json`, `.agents/hooks.json`, and `.pipeline-state/active-delivery.json` in `immutable_paths` (evaluated both lexically and after POSIX left-to-right symlink resolution with a strict 40-hop limit that fails closed on loops across all sessions). The `PreToolUse` hook covers all 14 edit tools case-insensitively (`write_to_file`, `replace_file_content`, `multi_replace_file_content`, `write_file`, `edit_file`, `create_file`, `patch_file`, `apply_patch`, `delete_file`, `move_file`, `edit`, `write`, `multiedit`, `notebookedit`), extracts all path keys (including `move_file` source and destination), enforces destructive directory/ancestor guards on `delete_file`/`move_file`, discovers `.pipeline-ai.json` from both the working directory and each target/symlink-target path, and fails closed when legacy `ToolInput` is `nil`.
+- **Diagnostics:** `pipeline-ai doctor` validates `agent_permissions` (reporting the configured rule count, e.g., `3 agent RBAC rules`) and runs the **Governance Hardening** check, emitting a warning whenever `agent_permissions` is configured without `.pipeline-ai.json` in `immutable_paths`.
 
 ### PreToolUse Hook Audit Log (`hook_audit`)
 

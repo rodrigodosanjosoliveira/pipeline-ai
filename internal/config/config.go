@@ -365,6 +365,9 @@ func (c *Config) IsEditorAgent(agentType string) bool {
 // IsProtected reports whether the absolute path absPath falls under any
 // protected_path. Paths outside the project root are never protected.
 func (c *Config) IsProtected(absPath string) bool {
+	if c == nil {
+		return false
+	}
 	rel, ok := c.relToRoot(absPath)
 	if !ok {
 		return false
@@ -372,19 +375,63 @@ func (c *Config) IsProtected(absPath string) bool {
 	return matchesAny(rel, c.ProtectedPaths)
 }
 
-// IsImmutable reports whether the absolute path absPath falls under any
-// immutable_path. Paths outside the project root are never immutable.
-func (c *Config) IsImmutable(absPath string) bool {
-	rel, ok := c.relToRoot(absPath)
-	if !ok {
+// IsProtectedAncestor reports whether absPath is an ancestor directory (such as
+// "." or a parent folder) of any configured protected_path. Used by destructive
+// tree operations (delete_file, move_file) to prevent deleting/moving a parent
+// directory containing protected code.
+func (c *Config) IsProtectedAncestor(absPath string) bool {
+	if c == nil {
 		return false
 	}
-	return matchesAny(rel, c.ImmutablePaths)
+	if rel, ok := c.relToRoot(absPath); ok && isAncestorOfAny(rel, c.ProtectedPaths) {
+		return true
+	}
+	if lexRel, ok := c.lexicalRelToRoot(absPath); ok && isAncestorOfAny(lexRel, c.ProtectedPaths) {
+		return true
+	}
+	return false
+}
+
+// IsImmutable reports whether the absolute path absPath falls under any
+// immutable_path. It checks both the symlink-expanded path (catching aliases
+// and dangling symlinks pointing into immutable paths) and the lexical path
+// (catching immutable paths replaced by symlinks pointing outside root).
+func (c *Config) IsImmutable(absPath string) bool {
+	if c == nil {
+		return false
+	}
+	if rel, ok := c.relToRoot(absPath); ok && matchesAny(rel, c.ImmutablePaths) {
+		return true
+	}
+	if lexRel, ok := c.lexicalRelToRoot(absPath); ok && matchesAny(lexRel, c.ImmutablePaths) {
+		return true
+	}
+	return false
+}
+
+// IsImmutableAncestor reports whether absPath is an ancestor directory (such as
+// "." or ".agents") of any configured immutable_path. Used by destructive tree
+// operations (delete_file, move_file) to block removing/renaming parent folders
+// containing immutable files.
+func (c *Config) IsImmutableAncestor(absPath string) bool {
+	if c == nil {
+		return false
+	}
+	if rel, ok := c.relToRoot(absPath); ok && isAncestorOfAny(rel, c.ImmutablePaths) {
+		return true
+	}
+	if lexRel, ok := c.lexicalRelToRoot(absPath); ok && isAncestorOfAny(lexRel, c.ImmutablePaths) {
+		return true
+	}
+	return false
 }
 
 // IsSecuritySurface reports whether the relative path relPath touches the
 // security surface. It takes a relative path because the source is `git diff --name-only`.
 func (c *Config) IsSecuritySurface(relPath string) bool {
+	if c == nil {
+		return false
+	}
 	return matchesAny(filepath.ToSlash(relPath), c.SecuritySurfacePaths)
 }
 
@@ -398,14 +445,85 @@ func (c *Config) RelPath(absPath string) (string, bool) {
 	return c.relToRoot(absPath)
 }
 
+// joinRawAbs anchors rawPath to base without collapsing ".." segments lexically,
+// preserving raw path components so symlink resolution can expand symlinks before
+// evaluating subsequent ".." segments (matching POSIX kernel semantics).
+func joinRawAbs(base, rawPath string) (string, error) {
+	if strings.ContainsRune(rawPath, 0) || strings.TrimSpace(rawPath) == "" {
+		return "", fmt.Errorf("config: invalid empty or NUL path %q", rawPath)
+	}
+	norm := strings.ReplaceAll(rawPath, "\\", "/")
+	if hasWindowsDrivePrefix(norm) && !filepath.IsAbs(norm) {
+		return "", fmt.Errorf("config: unsupported non-absolute Windows drive path %q", rawPath)
+	}
+	if filepath.IsAbs(norm) {
+		return filepath.FromSlash(norm), nil
+	}
+	if strings.TrimSpace(base) == "" {
+		return "", fmt.Errorf("config: cannot anchor relative path %q without project root", rawPath)
+	}
+	absBase, err := filepath.Abs(base)
+	if err != nil {
+		return "", fmt.Errorf("config: failed to resolve base path %q: %w", base, err)
+	}
+	sep := string(os.PathSeparator)
+	return strings.TrimRight(absBase, sep) + sep + filepath.FromSlash(norm), nil
+}
+
+// ResolvePath normalizes backslashes and resolves symlinks (including dangling
+// symlinks and ancestor symlinks) for absPath without premature lexical Clean,
+// failing closed on symlink loops or chains exceeding maxSymlinkHops.
+func ResolvePath(absPath string) (string, error) {
+	if strings.ContainsRune(absPath, 0) || strings.TrimSpace(absPath) == "" {
+		return "", fmt.Errorf("config: invalid empty or NUL path %q", absPath)
+	}
+	norm := strings.ReplaceAll(absPath, "\\", "/")
+	if hasWindowsDrivePrefix(norm) && !filepath.IsAbs(norm) {
+		return "", fmt.Errorf("config: unsupported non-absolute Windows drive path %q", absPath)
+	}
+	var rawAbs string
+	if filepath.IsAbs(norm) {
+		rawAbs = filepath.FromSlash(norm)
+	} else {
+		wd, err := os.Getwd()
+		if err != nil {
+			return "", fmt.Errorf("config: failed to determine working directory for %q: %w", absPath, err)
+		}
+		rawAbs, err = joinRawAbs(wd, norm)
+		if err != nil {
+			return "", err
+		}
+	}
+	return resolveSymlinkAncestors(rawAbs)
+}
+
+// ValidatePathResolution verifies that absPath can be safely normalized and
+// resolved without symlink loops (exceeding maxSymlinkHops) or unexpected
+// filesystem errors. Valid existing or non-existent paths (inside or cleanly
+// outside the project root) return nil.
+func (c *Config) ValidatePathResolution(absPath string) error {
+	var root string
+	if c != nil {
+		root = c.root
+	}
+	rawAbs, err := joinRawAbs(root, absPath)
+	if err != nil {
+		return err
+	}
+	if _, err := resolveSymlinkAncestors(rawAbs); err != nil {
+		return err
+	}
+	return nil
+}
+
 // maxSymlinkHops caps recursive symlink expansion to prevent infinite loops.
 const maxSymlinkHops = 40
 
 // relToRoot converts an input path to a slash-separated path relative to the
-// project root. Relative paths are anchored to c.root (not process CWD),
-// backslashes are normalized to forward slashes, symlinks (including dangling
-// symlinks) are expanded, and symlink loops or out-of-root paths fail closed
-// with ok=false.
+// project root. Relative paths are anchored to c.root (not process CWD) without
+// premature lexical Clean, backslashes are normalized to forward slashes,
+// symlinks (including dangling symlinks) are expanded before ".." resolution,
+// and symlink loops or out-of-root paths fail closed with ok=false.
 func (c *Config) relToRoot(absPath string) (string, bool) {
 	if strings.ContainsRune(absPath, 0) || strings.TrimSpace(absPath) == "" {
 		return "", false
@@ -414,26 +532,20 @@ func (c *Config) relToRoot(absPath string) (string, bool) {
 		return "", false
 	}
 
-	norm := strings.ReplaceAll(absPath, "\\", "/")
-	if hasWindowsDrivePrefix(norm) && !filepath.IsAbs(norm) {
+	absRoot, err := filepath.Abs(c.root)
+	if err != nil {
 		return "", false
 	}
-
-	canonicalRoot, err := resolveSymlinkAncestors(c.root)
+	canonicalRoot, err := resolveSymlinkAncestors(absRoot)
 	if err != nil {
 		return "", false
 	}
 
-	candidate := norm
-	if !filepath.IsAbs(norm) {
-		candidate = filepath.Join(c.root, filepath.FromSlash(norm))
-	}
-
-	clean, err := filepath.Abs(candidate)
+	rawAbs, err := joinRawAbs(absRoot, absPath)
 	if err != nil {
 		return "", false
 	}
-	clean, err = resolveSymlinkAncestors(clean)
+	clean, err := resolveSymlinkAncestors(rawAbs)
 	if err != nil {
 		return "", false
 	}
@@ -449,80 +561,178 @@ func (c *Config) relToRoot(absPath string) (string, bool) {
 	return rel, true
 }
 
-// resolveSymlinkAncestors resolves symlinks in absPath, including dangling
-// symlinks whose targets do not yet exist and symlinks in ancestor directories.
-// It returns an error on symlink loops (exceeding maxSymlinkHops) or unexpected
-// filesystem errors so callers can fail closed.
+// resolveSymlinkAncestors resolves symlinks in absPath component-by-component
+// strictly left-to-right (expanding symlinks before applying subsequent ".."
+// segments, matching POSIX kernel semantics), including dangling symlinks whose
+// targets do not yet exist and symlinks in ancestor directories. It strictly
+// caps total symlink hops at maxSymlinkHops and returns an error on symlink
+// loops, long chains, or unexpected filesystem errors so callers can fail closed.
 func resolveSymlinkAncestors(absPath string) (string, error) {
-	current := filepath.Clean(absPath)
-	var tail []string
+	resolved, queue := splitRootAndParts(absPath)
 	hops := 0
 
-	for {
-		if resolved, err := filepath.EvalSymlinks(current); err == nil {
-			for i := len(tail) - 1; i >= 0; i-- {
-				resolved = filepath.Join(resolved, tail[i])
-			}
-			return resolved, nil
-		} else {
-			info, lstatErr := os.Lstat(current)
-			if lstatErr == nil {
-				if info.Mode()&os.ModeSymlink != 0 {
-					hops++
-					if hops > maxSymlinkHops {
-						return "", fmt.Errorf("config: symlink loop detected while resolving %q", absPath)
-					}
-					target, readErr := os.Readlink(current)
-					if readErr != nil {
-						return "", fmt.Errorf("config: failed to read symlink %q: %w", current, readErr)
-					}
-					if !filepath.IsAbs(target) {
-						resolvedDir, dirErr := filepath.EvalSymlinks(filepath.Dir(current))
-						if dirErr != nil {
-							return "", fmt.Errorf("config: failed to resolve symlink parent %q: %w", filepath.Dir(current), dirErr)
-						}
-						target = filepath.Join(resolvedDir, target)
-					}
-					for i := len(tail) - 1; i >= 0; i-- {
-						target = filepath.Join(target, tail[i])
-					}
-					current = filepath.Clean(target)
-					tail = tail[:0]
-					continue
-				}
-				return "", fmt.Errorf("config: failed to resolve path %q: %w", current, err)
-			}
-			if !errors.Is(lstatErr, os.ErrNotExist) {
-				return "", fmt.Errorf("config: failed to inspect path %q: %w", current, lstatErr)
-			}
-			parent := filepath.Dir(current)
-			if parent == current {
-				return "", fmt.Errorf("config: failed to resolve filesystem root for %q: %w", absPath, err)
-			}
-			tail = append(tail, filepath.Base(current))
-			current = parent
+	for len(queue) > 0 {
+		part := queue[0]
+		queue = queue[1:]
+		if part == "" || part == "." {
+			continue
 		}
+		if part == ".." {
+			resolved = filepath.Dir(resolved)
+			continue
+		}
+
+		next := filepath.Join(resolved, part)
+		info, err := os.Lstat(next)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				if !hasParentSegment(queue) {
+					for _, rem := range queue {
+						if rem == "" || rem == "." {
+							continue
+						}
+						next = filepath.Join(next, rem)
+					}
+					return next, nil
+				}
+				resolved = next
+				continue
+			}
+			return "", fmt.Errorf("config: failed to inspect path %q while resolving symlink: %w", next, err)
+		}
+
+		if info.Mode()&os.ModeSymlink != 0 {
+			hops++
+			if hops > maxSymlinkHops {
+				return "", fmt.Errorf("config: symlink loop or chain exceeding %d hops detected while resolving %q", maxSymlinkHops, absPath)
+			}
+			target, readErr := os.Readlink(next)
+			if readErr != nil {
+				return "", fmt.Errorf("config: failed to read symlink %q: %w", next, readErr)
+			}
+			var tParts []string
+			if filepath.IsAbs(target) {
+				var tRoot string
+				tRoot, tParts = splitRootAndParts(target)
+				resolved = tRoot
+			} else {
+				tParts = splitPathComponents(target)
+			}
+			merged := make([]string, 0, len(tParts)+len(queue))
+			merged = append(merged, tParts...)
+			merged = append(merged, queue...)
+			queue = merged
+			continue
+		}
+
+		resolved = next
 	}
+
+	return resolved, nil
 }
 
-// matchesAny applies path pattern matching rules to rel.
+func splitRootAndParts(p string) (string, []string) {
+	vol := filepath.VolumeName(p)
+	afterVol := filepath.FromSlash(p[len(vol):])
+	sep := string(os.PathSeparator)
+	root := vol
+	if strings.HasPrefix(afterVol, sep) {
+		root = vol + sep
+		afterVol = strings.TrimLeft(afterVol, sep)
+	}
+	return root, splitPathComponents(afterVol)
+}
+
+func splitPathComponents(p string) []string {
+	p = filepath.FromSlash(p)
+	if p == "" || p == "." {
+		return nil
+	}
+	raw := strings.Split(p, string(os.PathSeparator))
+	parts := make([]string, 0, len(raw))
+	for _, seg := range raw {
+		if seg == "" || seg == "." {
+			continue
+		}
+		parts = append(parts, seg)
+	}
+	return parts
+}
+
+func hasParentSegment(parts []string) bool {
+	for _, seg := range parts {
+		if seg == ".." {
+			return true
+		}
+	}
+	return false
+}
+
+// foldCase canonicalizes strings for Unicode case-insensitive comparison.
+// Calling ToLower(ToUpper(...)) guarantees consistency for characters whose
+// ToUpper and ToLower mappings are asymmetric (e.g., Kelvin sign U+212A 'K', 'ſ').
+func foldCase(s string) string {
+	return strings.ToLower(strings.ToUpper(s))
+}
+
+func normalizeMatchRel(rel string) string {
+	r := strings.ReplaceAll(strings.TrimSpace(rel), "\\", "/")
+	for strings.HasPrefix(r, "./") {
+		r = strings.TrimPrefix(r, "./")
+	}
+	r = strings.TrimSuffix(r, "/")
+	return foldCase(r)
+}
+
+func normalizeMatchPattern(p string) string {
+	p = strings.ReplaceAll(strings.TrimSpace(p), "\\", "/")
+	for strings.HasPrefix(p, "./") {
+		p = strings.TrimPrefix(p, "./")
+	}
+	p = strings.TrimSuffix(p, "/")
+	return foldCase(p)
+}
+
+func isAncestorOf(rel, entryFold string) bool {
+	if entryFold == "" {
+		return false
+	}
+	relFold := normalizeMatchRel(rel)
+	if relFold == "" {
+		return false
+	}
+	if relFold == "." {
+		return true
+	}
+	return strings.HasPrefix(entryFold, relFold+"/")
+}
+
+func isAncestorOfAny(rel string, patterns []string) bool {
+	for _, p := range patterns {
+		entry := normalizeMatchPattern(p)
+		if isAncestorOf(rel, entry) {
+			return true
+		}
+	}
+	return false
+}
+
+// matchesAny applies Unicode case-insensitive path pattern matching rules to rel.
 //
 // Rules:
-//   - a pattern ending with "/" matches the directory and everything beneath it
-//   - a pattern without a trailing "/" matches the exact path or as a directory prefix
+//   - a pattern (with or without trailing "/") matches the exact path/directory
+//     and everything beneath it, without matching sibling prefixes.
 func matchesAny(rel string, patterns []string) bool {
+	relFold := normalizeMatchRel(rel)
+	if relFold == "" || relFold == "." {
+		return false
+	}
 	for _, p := range patterns {
-		p = strings.TrimSpace(filepath.ToSlash(p))
-		if p == "" {
+		dir := normalizeMatchPattern(p)
+		if dir == "" {
 			continue
 		}
-		if strings.HasSuffix(p, "/") {
-			if strings.HasPrefix(rel, p) {
-				return true
-			}
-			continue
-		}
-		if rel == p || strings.HasPrefix(rel, p+"/") {
+		if relFold == dir || strings.HasPrefix(relFold, dir+"/") {
 			return true
 		}
 	}
