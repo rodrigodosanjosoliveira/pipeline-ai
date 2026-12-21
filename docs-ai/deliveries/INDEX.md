@@ -7,6 +7,7 @@ Order: most recent first.
 
 | ID | Task | Title | Type | Date | Status |
 |---|---|---|---|---|---|
+| DEL-073 | TASK-073 | Audit Log Cross-Process Resilience, Rotated Backup Verification & Dashboard HookAudit Panel | feat | 2026-12-21 | in review |
 | DEL-072 | TASK-072 | PreToolUse Hook Hardening & Bypass Closure (Immutable Defaults, Asymmetric Case-Sensitivity, Target-Path Config Discovery, POSIX Symlink Resolution & Expanded Edit Tool Surface) | fix | 2026-12-21 | in review |
 | DEL-071 | TASK-071 | Release v0.16.0 — Canonical English Migration, Per-Agent RBAC, SHA-256 Hook Audit Log & Interactive Guide | chore | 2026-12-17 | in review |
 | DEL-070 | TASK-070 | Append-Only SHA-256 Hash-Chained JSONL Audit Log for PreToolUse Hook Decisions | feat | 2026-12-17 | completed |

@@ -1332,6 +1332,11 @@ func runMetrics(args []string, agentMode bool, stdout, stderr io.Writer) int {
 			if dora.HookAudit.ChainError != "" {
 				fmt.Fprintf(stdout, "  Chain Error:             %s\n", dora.HookAudit.ChainError)
 			}
+			if dora.HookAudit.RotatedFiles > 0 {
+				activeCount := dora.HookAudit.FilesVerified - dora.HookAudit.RotatedFiles
+				fmt.Fprintf(stdout, "  Files Verified:          %d (active: %d, rotated: %d)\n",
+					dora.HookAudit.FilesVerified, activeCount, dora.HookAudit.RotatedFiles)
+			}
 			fmt.Fprintf(stdout, "  Total Entries:           %d (deny: %d, allow: %d)\n",
 				dora.HookAudit.TotalEntries, dora.HookAudit.DenyTotal, dora.HookAudit.AllowTotal)
 			if len(dora.HookAudit.FalsePositiveCandidates) > 0 {
@@ -1396,7 +1401,7 @@ func runMetrics(args []string, agentMode bool, stdout, stderr io.Writer) int {
 		}
 
 		logPath := filepath.Join(baseDir, filepath.FromSlash(auditRel))
-		sum, err := audit.SummarizeFile(logPath)
+		sum, err := audit.SummarizeFileInRoot(baseDir, logPath)
 		if err != nil {
 			fmt.Fprintf(stderr, "metrics audit: failed to summarize audit log: %v\n", err)
 			return 1
@@ -1424,6 +1429,11 @@ func runMetrics(args []string, agentMode bool, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "  Chain Integrity: %s\n", chainStatus)
 		if sum.ChainError != "" {
 			fmt.Fprintf(stdout, "  Chain Error:     %s\n", sum.ChainError)
+		}
+		if sum.RotatedFiles > 0 {
+			activeCount := sum.FilesVerified - sum.RotatedFiles
+			fmt.Fprintf(stdout, "  Files Verified:  %d (active: %d, rotated: %d)\n",
+				sum.FilesVerified, activeCount, sum.RotatedFiles)
 		}
 		fmt.Fprintf(stdout, "  Total Entries:   %d (deny: %d, allow: %d)\n",
 			sum.TotalEntries, sum.DenyTotal, sum.AllowTotal)

@@ -249,6 +249,280 @@ func TestCLIMetricsAudit(t *testing.T) {
 			t.Errorf("expected ChainValid=true and DenyTotal=1, got %+v", sum)
 		}
 	})
+
+	t.Run("SEC-03 rotated backups aggregated in metrics audit text and JSON modes", func(t *testing.T) {
+		dir := t.TempDir()
+		logPath := filepath.Join(dir, filepath.FromSlash(config.DefaultHookAuditPath))
+
+		opts := audit.Options{RootDir: dir, MaxBytes: 350, MaxBackups: 3}
+		for i, reason := range []string{"rotated-oldest", "rotated-mid", "active-latest"} {
+			if _, err := audit.Append(logPath, audit.Entry{
+				AgentType:  "dev-implementation",
+				Tool:       "Edit",
+				TargetPath: "internal/hook/hook_test.go",
+				Decision:   "deny",
+				Reason:     reason,
+			}, opts); err != nil {
+				t.Fatalf("Append[%d]: %v", i, err)
+			}
+		}
+
+		// Text mode
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"metrics", "audit", "-dir", dir}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("metrics audit exit = %d, want 0 (stderr: %s)", code, stderr.String())
+		}
+		outLower := strings.ToLower(stdout.String())
+		if !strings.Contains(stdout.String(), "VALID") {
+			t.Errorf("expected VALID in text output, got:\n%s", stdout.String())
+		}
+		if !strings.Contains(outLower, "rotated") {
+			t.Errorf("expected rotated file info in text output when RotatedFiles > 0, got:\n%s", stdout.String())
+		}
+
+		// JSON mode
+		stdout.Reset()
+		stderr.Reset()
+		code = run([]string{"metrics", "audit", "-dir", dir, "-json"}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("metrics audit -json exit = %d, want 0 (stderr: %s)", code, stderr.String())
+		}
+		var sum audit.Summary
+		if err := json.Unmarshal(stdout.Bytes(), &sum); err != nil {
+			t.Fatalf("invalid JSON: %v\nraw:\n%s", err, stdout.String())
+		}
+		if !sum.ChainValid || sum.TotalEntries != 3 || sum.DenyTotal != 3 || sum.FilesVerified != 3 || sum.RotatedFiles != 2 {
+			t.Errorf("unexpected rotated JSON summary: %+v", sum)
+		}
+	})
+
+	t.Run("SEC-03 tampered rotated backup .1 causes metrics audit to exit 1 and report TAMPERED", func(t *testing.T) {
+		dir := t.TempDir()
+		logPath := filepath.Join(dir, filepath.FromSlash(config.DefaultHookAuditPath))
+
+		opts := audit.Options{RootDir: dir, MaxBytes: 350, MaxBackups: 3}
+		for i, reason := range []string{"backup-entry", "active-entry"} {
+			if _, err := audit.Append(logPath, audit.Entry{
+				AgentType:  "dev-implementation",
+				Tool:       "Edit",
+				TargetPath: "internal/hook/hook_test.go",
+				Decision:   "deny",
+				Reason:     reason,
+			}, opts); err != nil {
+				t.Fatalf("Append[%d]: %v", i, err)
+			}
+		}
+
+		b1 := logPath + ".1"
+		raw, err := os.ReadFile(b1)
+		if err != nil {
+			t.Fatalf("ReadFile .1: %v", err)
+		}
+		tampered := strings.Replace(string(raw), "backup-entry", "FORGED", 1)
+		if err := os.WriteFile(b1, []byte(tampered), 0o600); err != nil {
+			t.Fatalf("WriteFile tampered .1: %v", err)
+		}
+
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"metrics", "audit", "-dir", dir}, &stdout, &stderr)
+		if code != 1 {
+			t.Fatalf("metrics audit(tampered .1) exit = %d, want 1", code)
+		}
+		combined := stdout.String() + "\n" + stderr.String()
+		if !strings.Contains(combined, "TAMPERED") || !strings.Contains(combined, "hook-audit.jsonl.1") {
+			t.Errorf("expected TAMPERED and hook-audit.jsonl.1 in output, got:\n%s", combined)
+		}
+
+		stdout.Reset()
+		stderr.Reset()
+		code = run([]string{"metrics", "audit", "-dir", dir, "-json"}, &stdout, &stderr)
+		if code != 1 {
+			t.Fatalf("metrics audit -json(tampered .1) exit = %d, want 1", code)
+		}
+		var sum audit.Summary
+		if err := json.Unmarshal(stdout.Bytes(), &sum); err != nil {
+			t.Fatalf("invalid JSON: %v\nraw:\n%s", err, stdout.String())
+		}
+		if sum.ChainValid || !strings.Contains(sum.ChainError, "hook-audit.jsonl.1") {
+			t.Errorf("expected ChainValid=false mentioning hook-audit.jsonl.1, got: %+v", sum)
+		}
+	})
+
+	t.Run("SEC-03 deleted active log while .1 backup exists causes metrics audit to exit 1", func(t *testing.T) {
+		dir := t.TempDir()
+		logPath := filepath.Join(dir, filepath.FromSlash(config.DefaultHookAuditPath))
+
+		opts := audit.Options{RootDir: dir, MaxBytes: 350, MaxBackups: 3}
+		for i, reason := range []string{"backup-entry", "active-entry"} {
+			if _, err := audit.Append(logPath, audit.Entry{
+				AgentType:  "dev-implementation",
+				Tool:       "Edit",
+				TargetPath: "internal/hook/hook_test.go",
+				Decision:   "deny",
+				Reason:     reason,
+			}, opts); err != nil {
+				t.Fatalf("Append[%d]: %v", i, err)
+			}
+		}
+
+		if err := os.Remove(logPath); err != nil {
+			t.Fatalf("Remove active log: %v", err)
+		}
+
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"metrics", "audit", "-dir", dir}, &stdout, &stderr)
+		if code != 1 {
+			t.Fatalf("metrics audit(missing active with .1) exit = %d, want 1", code)
+		}
+		if !strings.Contains(stdout.String()+"\n"+stderr.String(), "TAMPERED") {
+			t.Errorf("expected TAMPERED when active log deleted while .1 exists, got:\n%s", stdout.String())
+		}
+
+		stdout.Reset()
+		stderr.Reset()
+		code = run([]string{"metrics", "audit", "-dir", dir, "-json"}, &stdout, &stderr)
+		if code != 1 {
+			t.Fatalf("metrics audit -json(missing active with .1) exit = %d, want 1", code)
+		}
+		var sum audit.Summary
+		if err := json.Unmarshal(stdout.Bytes(), &sum); err != nil {
+			t.Fatalf("invalid JSON: %v\nraw:\n%s", err, stdout.String())
+		}
+		if sum.ChainValid || strings.TrimSpace(sum.ChainError) == "" {
+			t.Errorf("expected ChainValid=false with ChainError, got: %+v", sum)
+		}
+	})
+
+	t.Run("BLOCKER-1 parent and intermediate symlinked directories exit 1 and report TAMPERED", func(t *testing.T) {
+		cases := []struct {
+			name  string
+			setup func(t *testing.T, dir string)
+		}{
+			{
+				name: "parent .pipeline-state symlink to empty external dir",
+				setup: func(t *testing.T, dir string) {
+					outsideEmpty := t.TempDir()
+					if err := os.Symlink(outsideEmpty, filepath.Join(dir, ".pipeline-state")); err != nil {
+						t.Fatalf("symlink .pipeline-state: %v", err)
+					}
+				},
+			},
+			{
+				name: "parent .pipeline-state symlink to forged valid audit log dir",
+				setup: func(t *testing.T, dir string) {
+					forgedDir := t.TempDir()
+					if _, err := audit.Append(filepath.Join(forgedDir, "hook-audit.jsonl"), audit.Entry{
+						AgentType:  "dev-implementation",
+						Tool:       "Edit",
+						TargetPath: "internal/safe.go",
+						Decision:   "allow",
+						Reason:     "forged",
+					}, audit.Options{}); err != nil {
+						t.Fatalf("Append forged: %v", err)
+					}
+					if err := os.Symlink(forgedDir, filepath.Join(dir, ".pipeline-state")); err != nil {
+						t.Fatalf("symlink .pipeline-state -> forged: %v", err)
+					}
+				},
+			},
+			{
+				name: "intermediate symlink for custom hook_audit.path",
+				setup: func(t *testing.T, dir string) {
+					outsideDir := t.TempDir()
+					if err := os.MkdirAll(filepath.Join(outsideDir, "audit"), 0o750); err != nil {
+						t.Fatalf("mkdir outside/audit: %v", err)
+					}
+					cfgBody := `{
+						"version": 1,
+						"project_type": "cli",
+						"protected_paths": ["internal/"],
+						"hook_audit": {"path": "logs/audit/hooks.jsonl"}
+					}`
+					if err := os.WriteFile(filepath.Join(dir, config.FileName), []byte(cfgBody), 0o644); err != nil {
+						t.Fatalf("write config: %v", err)
+					}
+					if err := os.Symlink(outsideDir, filepath.Join(dir, "logs")); err != nil {
+						t.Fatalf("symlink logs: %v", err)
+					}
+				},
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				dir := t.TempDir()
+				tc.setup(t, dir)
+
+				var stdout, stderr bytes.Buffer
+				code := run([]string{"metrics", "audit", "-dir", dir}, &stdout, &stderr)
+				if code != 1 {
+					t.Fatalf("metrics audit exit = %d, want 1 (stdout=%s stderr=%s)", code, stdout.String(), stderr.String())
+				}
+				if !strings.Contains(stdout.String()+"\n"+stderr.String(), "TAMPERED") {
+					t.Errorf("expected TAMPERED in output, got:\nstdout:%s\nstderr:%s", stdout.String(), stderr.String())
+				}
+
+				stdout.Reset()
+				stderr.Reset()
+				code = run([]string{"metrics", "audit", "-dir", dir, "-json"}, &stdout, &stderr)
+				if code != 1 {
+					t.Fatalf("metrics audit -json exit = %d, want 1", code)
+				}
+				var sum audit.Summary
+				if err := json.Unmarshal(stdout.Bytes(), &sum); err != nil {
+					t.Fatalf("invalid JSON: %v\nraw:\n%s", err, stdout.String())
+				}
+				if sum.ChainValid || strings.TrimSpace(sum.ChainError) == "" {
+					t.Errorf("expected ChainValid=false with ChainError, got: %+v", sum)
+				}
+			})
+		}
+	})
+
+	t.Run("BLOCKER-2 case-variant tampered or orphaned HOOK-AUDIT.JSONL.1 exits 1 and reports TAMPERED", func(t *testing.T) {
+		for _, orphan := range []bool{false, true} {
+			subName := "tampered_with_active"
+			if orphan {
+				subName = "orphaned_without_active"
+			}
+			t.Run(subName, func(t *testing.T) {
+				dir := t.TempDir()
+				logPath := filepath.Join(dir, filepath.FromSlash(config.DefaultHookAuditPath))
+				if _, err := audit.Append(logPath, audit.Entry{
+					AgentType:  "dev-implementation",
+					Tool:       "Edit",
+					TargetPath: "internal/a_test.go",
+					Decision:   "deny",
+					Reason:     "RBAC deny",
+				}, audit.Options{RootDir: dir}); err != nil {
+					t.Fatalf("Append: %v", err)
+				}
+
+				upperBackup := filepath.Join(dir, ".pipeline-state", "HOOK-AUDIT.JSONL.1")
+				if orphan {
+					raw, _ := os.ReadFile(logPath)
+					_ = os.Remove(logPath)
+					if err := os.WriteFile(upperBackup, raw, 0o600); err != nil {
+						t.Fatalf("write orphaned HOOK-AUDIT.JSONL.1: %v", err)
+					}
+				} else {
+					if err := os.WriteFile(upperBackup, []byte(`{"forged":true}`+"\n"), 0o600); err != nil {
+						t.Fatalf("write tampered HOOK-AUDIT.JSONL.1: %v", err)
+					}
+				}
+
+				var stdout, stderr bytes.Buffer
+				code := run([]string{"metrics", "audit", "-dir", dir}, &stdout, &stderr)
+				if code != 1 {
+					t.Fatalf("metrics audit exit = %d, want 1 (stdout=%s stderr=%s)", code, stdout.String(), stderr.String())
+				}
+				if !strings.Contains(stdout.String()+"\n"+stderr.String(), "TAMPERED") {
+					t.Errorf("expected TAMPERED in output, got:\nstdout:%s\nstderr:%s", stdout.String(), stderr.String())
+				}
+			})
+		}
+	})
 }
 
 func TestCLIMetricsSummaryIncludesHookAudit(t *testing.T) {
@@ -290,6 +564,36 @@ func TestCLIMetricsSummaryIncludesHookAudit(t *testing.T) {
 	if parsed.HookAudit == nil || parsed.HookAudit.DenyTotal != 1 || !parsed.HookAudit.ChainValid {
 		t.Errorf("unexpected hook_audit in metrics summary JSON: %+v", parsed.HookAudit)
 	}
+
+	t.Run("metrics summary prints Files Verified when rotated backups exist", func(t *testing.T) {
+		rotDir := t.TempDir()
+		rotLog := filepath.Join(rotDir, filepath.FromSlash(config.DefaultHookAuditPath))
+		opts := audit.Options{RootDir: rotDir, MaxBytes: 350, MaxBackups: 3}
+		for i, reason := range []string{"rotated-1", "rotated-2", "active-3"} {
+			if _, err := audit.Append(rotLog, audit.Entry{
+				AgentType:  "dev-implementation",
+				Tool:       "Edit",
+				TargetPath: "internal/hook/hook_test.go",
+				Decision:   "deny",
+				Reason:     reason,
+			}, opts); err != nil {
+				t.Fatalf("Append[%d]: %v", i, err)
+			}
+		}
+
+		var outBuf, errBuf bytes.Buffer
+		c := run([]string{"metrics", "summary", "-dir", rotDir}, &outBuf, &errBuf)
+		if c != 0 {
+			t.Fatalf("metrics summary exit = %d, want 0 (stderr: %s)", c, errBuf.String())
+		}
+		out := outBuf.String()
+		if !strings.Contains(out, "VALID") {
+			t.Errorf("metrics summary missing VALID:\n%s", out)
+		}
+		if !strings.Contains(out, "Files Verified:") {
+			t.Errorf("metrics summary missing 'Files Verified:' when rotated backups exist:\n%s", out)
+		}
+	})
 }
 
 func TestCLISchemaMetricsIncludesAudit(t *testing.T) {

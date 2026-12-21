@@ -516,6 +516,21 @@ func TestIsAuditLogPath(t *testing.T) {
 			want: true,
 		},
 		{
+			name: "SEC-01 cross-process lockfile absolute path is protected",
+			path: auditFile + ".lock",
+			want: true,
+		},
+		{
+			name: "SEC-01 cross-process lockfile relative path is protected",
+			path: ".pipeline-state/hook-audit.jsonl.lock",
+			want: true,
+		},
+		{
+			name: "SEC-01 cross-process lockfile uppercase matches case-insensitively",
+			path: ".Pipeline-State/HOOK-AUDIT.JSONL.LOCK",
+			want: true,
+		},
+		{
 			name: "SEC-01 symlink pointing to active audit log",
 			path: linkToAudit,
 			want: true,
@@ -599,6 +614,9 @@ func TestIsAuditLogPath(t *testing.T) {
 		}
 		if !customCfg.IsAuditLogPath(filepath.Join(customRoot, "var", "audit", "decisions.jsonl.1")) {
 			t.Errorf("expected custom audit backup .1 to be protected")
+		}
+		if !customCfg.IsAuditLogPath(filepath.Join(customRoot, "var", "audit", "decisions.jsonl.lock")) {
+			t.Errorf("expected custom audit lockfile .lock to be protected")
 		}
 		if !customCfg.IsAuditLogPath(filepath.Join(customRoot, "VAR", "AUDIT", "DECISIONS.JSONL")) {
 			t.Errorf("expected uppercase custom audit path to be protected case-insensitively")

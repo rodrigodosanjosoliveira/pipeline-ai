@@ -15,8 +15,8 @@ The core tool is the unified **`pipeline-ai`** CLI, statically compiled in pure 
 | `pipeline-ai init` | Scaffolding utility that initializes complete new projects in 1 command using embedded templates, with `-non-interactive`, `-dry-run`, and `-json` support (D-40, D-47). |
 | `pipeline-ai run` | Deterministic Pipeline Runner that executes `doctor` → `sensor` → `validate` in batch with active delivery auto-detection, *Bounded Output* (`-max-output-bytes`, `-verbose-output`), and telemetry (D-27, D-39). |
 | `pipeline-ai plugin` | Official Antigravity plugin validator and installer (`verify`, `install`, `-dry-run`, `-json`) (DEL-023, D-40, D-47). |
-| `pipeline-ai dashboard` | Generates an interactive, responsive HTML dashboard (Generative UI) with DORA metrics, pipeline state, and deliveries (DEL-022). |
-| `pipeline-ai metrics` | Telemetry and observability engine with deterministic calculation of the four DORA metrics and PreToolUse audit log verification (`summary`, `list`, `audit`, `-json`) (DEL-020, DEL-070). |
+| `pipeline-ai dashboard` | Generates an interactive, responsive HTML dashboard (Generative UI) with DORA metrics, semantic breakdown, `PreToolUse Hook Audit Log` panel, pipeline state, and deliveries (DEL-022, DEL-073). |
+| `pipeline-ai metrics` | Telemetry and observability engine with deterministic calculation of the four DORA metrics and PreToolUse audit log verification across active and rotated files (`summary`, `list`, `audit`, `-json`) (DEL-020, DEL-070, DEL-073). |
 | `pipeline-ai handoff` | Automated parser and validator for inter-skill handoff contracts (`validate`) hardened with fuzz testing (C12). |
 | `pipeline-ai hook` | Fail-closed `PreToolUse` hook covering 14 edit tools with default immutable governance files, asymmetric case-sensitivity, target-path config discovery, POSIX symlink resolution, per-agent RBAC (`agent_permissions`), and SHA-256 hash-chained decision auditing (`hook_audit`) (D-11, DEL-069, DEL-070, DEL-072). |
 | `pipeline-ai validate` | Validates the delivery report before committing and opening a PR, enforcing strict Git safeguards (D-14). Supports `-json`. |
@@ -273,8 +273,9 @@ Example configuration for a desktop project (`examples/desktop/.pipeline-ai.json
 
 - **Deny-Only by Default:** Enabled out of the box (`enabled: true`) at `.pipeline-state/hook-audit.jsonl` (gitignored under `.pipeline-state/`), logging every `deny` decision while omitting `allow` decisions unless `log_allow: true` is opted in.
 - **Tamper-Evident SHA-256 Hash Chain:** Each JSONL record stores `ts`, `agent_type`, `tool`, `target_path`, `decision`, `reason`, `delivery_id`, `prev_hash`, and `hash` (linking back to the previous record's SHA-256 digest from a 64-zero genesis hash), written with `0600` permissions and zero file-content or secret leakage.
-- **Bounded Rotation:** When the active file reaches `max_bytes` (default `1 MiB`), it rotates up to `max_backups` generations (default `3`, e.g., `.1`, `.2`, `.3`), with each rotated file maintaining its own self-contained hash chain.
-- **Intrinsic Self-Tampering Protection:** `pipeline-ai hook` unconditionally denies and logs any edit targeting the configured audit log or its rotated backups, even for authorized `editor_agents` or during an active delivery. Path validation fails closed on traversal (`..`), absolute paths, control characters, and symlink escapes.
+- **Bounded Rotation & Full Backup Verification (DEL-073):** When the active file reaches `max_bytes` (default `1 MiB`), it rotates up to `max_backups` generations (default `3`, e.g., `.1`, `.2`, `.3`), with each rotated file maintaining its own self-contained hash chain. Verification and aggregation (`pipeline-ai metrics audit`, `pipeline-ai metrics summary`, and the HTML dashboard) discover active and numeric rotated backups case-insensitively (bounded at `maxScannedBackups = 100`), detect missing-active-with-backups tampering, and report total `Files Verified` (active + rotated).
+- **Cross-Process OS File Locking & TOCTOU Hardening (DEL-073):** Concurrent hook processes coordinate writes and rotations via pure Go stdlib OS locks (`flock` on Unix, Win32 `LockFileEx`/`UnlockFileEx` on Windows, `CGO_ENABLED=0`) on `<logPath>.lock` (`0600`), while `SummarizeFile` / `SummarizeFileInRoot` acquire shared read locks without creating side-effect lockfiles when absent. Opens enforce `O_NOFOLLOW|O_NONBLOCK`, post-open `IsRegular()` checks (refusing symlinks and FIFOs), and parent/intermediate directory symlink refusal (`HasAuditFilesInRoot` / `SummarizeFileInRoot`).
+- **Intrinsic Self-Tampering Protection:** `pipeline-ai hook` unconditionally denies and logs any edit targeting the configured audit log, its `.lock` file, or its rotated backups, even for authorized `editor_agents` or during an active delivery. Path validation fails closed on traversal (`..`), absolute paths, control characters, and symlink escapes.
 
 ---
 
@@ -524,7 +525,9 @@ pipeline-ai metrics audit
 pipeline-ai metrics audit -dir . -json
 ```
 
-`pipeline-ai metrics audit` verifies the SHA-256 hash chain across every canonical JSONL entry, surfaces denial counts by agent, target path, reason, and repeated-denial false-positive candidates, and exits with code `0` when the chain is valid or `1` if tampering or corruption is detected.
+`pipeline-ai metrics audit` verifies the SHA-256 hash chain across every canonical JSONL entry in both the active log and all rotated numeric backup files (`.1..N`, case-insensitive discovery bounded at 100 files, flagging missing-active-with-backups as tampering), displays `Files Verified (active + rotated)`, surfaces denial counts by agent, target path, reason, and repeated-denial false-positive candidates, and exits with code `0` when all chains are valid or `1` if tampering or corruption is detected.
+
+The interactive HTML dashboard (`pipeline-ai dashboard`, Tab 1 `#tab-dora`) renders the same verified audit data in a dedicated **PreToolUse Hook Audit Log** panel featuring the `VALID`/`TAMPERED` chain badge, `Files Verified` count, total/denied/allowed counters, agent/path/reason breakdowns, and false-positive candidates table (XSS-safe via Go `html/template`).
 
 Atomic, fail-safe persistence in `.pipeline-state/metrics.json` (including `SemanticSummary` aggregation for Jev evaluations across `noul`, `choice`, and `score` modes and `HookAudit` summaries), backed by parsers hardened with **continuous Fuzz Testing**.
 

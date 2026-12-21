@@ -3,10 +3,14 @@ package dashboard_test
 import (
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/audit"
+	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/config"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/dashboard"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/debt"
 	"github.com/rodrigodosanjosoliveira/pipeline-ai/internal/metrics"
@@ -195,6 +199,42 @@ func TestCollectDashboardData(t *testing.T) {
 				}
 				if len(data.Pillars) < 4 {
 					t.Errorf("len(Pillars) = %d, want 4 default pillars", len(data.Pillars))
+				}
+			},
+		},
+		{
+			name: "workspace with rotated hook audit log populates DORA.HookAudit",
+			setupFn: func(t *testing.T) string {
+				dir := setupTestWorkspace(t)
+				logPath := filepath.Join(dir, filepath.FromSlash(config.DefaultHookAuditPath))
+				opts := audit.Options{RootDir: dir, MaxBytes: 350, MaxBackups: 3}
+				for i, reason := range []string{"RBAC deny rotated", "RBAC deny active"} {
+					if _, err := audit.Append(logPath, audit.Entry{
+						AgentType:  "dev-implementation",
+						Tool:       "Edit",
+						TargetPath: "internal/hook/hook_test.go",
+						Decision:   "deny",
+						Reason:     reason,
+					}, opts); err != nil {
+						t.Fatalf("audit.Append[%d]: %v", i, err)
+					}
+				}
+				return dir
+			},
+			wantErr: false,
+			checkData: func(t *testing.T, data *dashboard.DashboardData) {
+				if data == nil || data.DORA.HookAudit == nil {
+					t.Fatalf("expected non-nil DORA.HookAudit in CollectDashboardData")
+				}
+				ha := data.DORA.HookAudit
+				if !ha.ChainValid {
+					t.Errorf("HookAudit.ChainValid = false (%q), want true", ha.ChainError)
+				}
+				if ha.TotalEntries != 2 || ha.DenyTotal != 2 {
+					t.Errorf("HookAudit totals = %d/%d, want 2/2", ha.TotalEntries, ha.DenyTotal)
+				}
+				if ha.RotatedFiles != 1 || ha.FilesVerified != 2 {
+					t.Errorf("HookAudit RotatedFiles/FilesVerified = %d/%d, want 1/2", ha.RotatedFiles, ha.FilesVerified)
 				}
 			},
 		},
@@ -491,5 +531,240 @@ func TestRenderHTMLSemanticBreakdown(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestRenderHTMLHookAudit(t *testing.T) {
+	tests := []struct {
+		name            string
+		hookAudit       *audit.Summary
+		wantContains    []string
+		wantNotContains []string
+		wantOrder       [][2]string
+	}{
+		{
+			name: "SEC-05 populated valid HookAudit renders integrity, totals, rotated counts, sorted breakdowns, and false-positive candidates",
+			hookAudit: &audit.Summary{
+				TotalEntries:  12,
+				DenyTotal:     10,
+				AllowTotal:    2,
+				FilesVerified: 3,
+				RotatedFiles:  2,
+				ChainValid:    true,
+				ByAgent: map[string]int{
+					"test-writer":        2,
+					"dev-implementation": 8,
+				},
+				ByPath: map[string]int{
+					"internal/auth/token.go":     3,
+					"internal/hook/hook_test.go": 7,
+				},
+				ByReason: map[string]int{
+					"protected path": 3,
+					"RBAC deny":      7,
+				},
+				FalsePositiveCandidates: []audit.Candidate{
+					{AgentType: "dev-implementation", TargetPath: "internal/hook/hook_test.go", Count: 7},
+				},
+			},
+			wantContains: []string{
+				"PreToolUse Hook Audit Log",
+				"VALID",
+				"12",
+				"10",
+				"Denials by Agent",
+				"Denials by Path",
+				"Denials by Reason",
+				"False-Positive Candidates",
+				"dev-implementation",
+				"test-writer",
+				"internal/hook/hook_test.go",
+				"internal/auth/token.go",
+				"RBAC deny",
+				"protected path",
+			},
+			wantNotContains: []string{
+				"No PreToolUse hook audit events recorded yet.",
+			},
+			wantOrder: [][2]string{
+				{"dev-implementation", "test-writer"},
+				{"internal/hook/hook_test.go", "internal/auth/token.go"},
+				{"RBAC deny", "protected path"},
+			},
+		},
+		{
+			name: "SEC-05 tampered HookAudit renders TAMPERED badge and ChainError",
+			hookAudit: &audit.Summary{
+				TotalEntries:  4,
+				DenyTotal:     4,
+				FilesVerified: 2,
+				RotatedFiles:  1,
+				ChainValid:    false,
+				ChainError:    "hook-audit.jsonl.1: chain broken at entry 0: hash mismatch",
+				ByAgent:       map[string]int{"dev-implementation": 4},
+				ByPath:        map[string]int{"internal/a_test.go": 4},
+				ByReason:      map[string]int{"RBAC deny": 4},
+			},
+			wantContains: []string{
+				"PreToolUse Hook Audit Log",
+				"TAMPERED",
+				"hook-audit.jsonl.1: chain broken at entry 0: hash mismatch",
+			},
+		},
+		{
+			name:      "SEC-05 nil HookAudit renders clean empty-state placeholder",
+			hookAudit: nil,
+			wantContains: []string{
+				"PreToolUse Hook Audit Log",
+				"No PreToolUse hook audit events recorded yet.",
+			},
+		},
+		{
+			name: "SEC-05 XSS payloads in all HookAudit fields are HTML-escaped",
+			hookAudit: &audit.Summary{
+				TotalEntries: 3,
+				DenyTotal:    3,
+				ChainValid:   false,
+				ChainError:   "<script>alert('chain')</script>",
+				ByAgent: map[string]int{
+					"<script>alert('agent')</script>": 3,
+				},
+				ByPath: map[string]int{
+					"<script>alert('path')</script>": 3,
+				},
+				ByReason: map[string]int{
+					"<script>alert('reason')</script>": 3,
+				},
+				FalsePositiveCandidates: []audit.Candidate{
+					{
+						AgentType:  "<script>alert('fp-agent')</script>",
+						TargetPath: "<script>alert('fp-path')</script>",
+						Count:      3,
+					},
+				},
+			},
+			wantContains: []string{
+				"&lt;script&gt;alert(&#39;chain&#39;)&lt;/script&gt;",
+				"&lt;script&gt;alert(&#39;agent&#39;)&lt;/script&gt;",
+				"&lt;script&gt;alert(&#39;path&#39;)&lt;/script&gt;",
+				"&lt;script&gt;alert(&#39;reason&#39;)&lt;/script&gt;",
+				"&lt;script&gt;alert(&#39;fp-agent&#39;)&lt;/script&gt;",
+				"&lt;script&gt;alert(&#39;fp-path&#39;)&lt;/script&gt;",
+			},
+			wantNotContains: []string{
+				"<script>alert('chain')</script>",
+				"<script>alert('agent')</script>",
+				"<script>alert('path')</script>",
+				"<script>alert('reason')</script>",
+				"<script>alert('fp-agent')</script>",
+				"<script>alert('fp-path')</script>",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			data := &dashboard.DashboardData{
+				ProjectName: "pipeline-ai",
+				ProjectType: "api",
+				GeneratedAt: time.Date(2026, 12, 21, 18, 0, 0, 0, time.UTC),
+				DORA: metrics.DORAMetrics{
+					HookAudit: tt.hookAudit,
+				},
+			}
+
+			html, err := dashboard.RenderHTML(data)
+			if err != nil {
+				t.Fatalf("RenderHTML() returned unexpected error: %v", err)
+			}
+
+			for _, expected := range tt.wantContains {
+				if !strings.Contains(html, expected) {
+					t.Errorf("rendered HTML does not contain %q", expected)
+				}
+			}
+
+			if tt.hookAudit != nil && tt.hookAudit.RotatedFiles > 0 {
+				if !strings.Contains(strings.ToLower(html), "rotated") {
+					t.Errorf("rendered HTML does not display rotated file info when RotatedFiles=%d", tt.hookAudit.RotatedFiles)
+				}
+			}
+
+			for _, forbidden := range tt.wantNotContains {
+				if strings.Contains(html, forbidden) {
+					t.Errorf("rendered HTML contains forbidden/unescaped substring %q", forbidden)
+				}
+			}
+
+			for _, pair := range tt.wantOrder {
+				idxFirst := strings.Index(html, pair[0])
+				idxSecond := strings.Index(html, pair[1])
+				if idxFirst == -1 || idxSecond == -1 {
+					t.Errorf("could not verify order between %q (idx=%d) and %q (idx=%d)", pair[0], idxFirst, pair[1], idxSecond)
+					continue
+				}
+				if idxFirst >= idxSecond {
+					t.Errorf("expected %q (idx=%d) before %q (idx=%d) in HTML", pair[0], idxFirst, pair[1], idxSecond)
+				}
+			}
+		})
+	}
+}
+
+func TestRenderHTMLBreakdownPercentageClamping(t *testing.T) {
+	data := &dashboard.DashboardData{
+		ProjectName: "pipeline-ai",
+		ProjectType: "api",
+		GeneratedAt: time.Date(2026, 12, 21, 18, 0, 0, 0, time.UTC),
+		DORA: metrics.DORAMetrics{
+			Semantic: metrics.SemanticSummary{
+				TotalEvaluations: 5,
+				ByProvider: map[string]int{
+					"neg-provider": -5,
+					"pos-provider": 10,
+				},
+			},
+			HookAudit: &audit.Summary{
+				TotalEntries: 10,
+				DenyTotal:    10,
+				ChainValid:   true,
+				ByAgent: map[string]int{
+					"neg-agent": -5,
+					"pos-agent": 10,
+				},
+				ByPath: map[string]int{
+					"internal/neg.go": -10,
+					"internal/pos.go": 5,
+				},
+				ByReason: map[string]int{
+					"all-negative": -3,
+				},
+			},
+		},
+	}
+
+	html, err := dashboard.RenderHTML(data)
+	if err != nil {
+		t.Fatalf("RenderHTML() returned unexpected error: %v", err)
+	}
+
+	if strings.Contains(html, "width: -") || strings.Contains(html, "width:-") {
+		t.Errorf("rendered HTML contains negative CSS width percentage")
+	}
+
+	widthRe := regexp.MustCompile(`width:\s*([+-]?[0-9]+(?:\.[0-9]+)?)%`)
+	matches := widthRe.FindAllStringSubmatch(html, -1)
+	if len(matches) == 0 {
+		t.Fatalf("expected at least one CSS width percentage in rendered HTML")
+	}
+	for _, m := range matches {
+		pct, parseErr := strconv.ParseFloat(m[1], 64)
+		if parseErr != nil {
+			t.Errorf("failed to parse width percentage %q: %v", m[0], parseErr)
+			continue
+		}
+		if pct < 0.0 || pct > 100.0 {
+			t.Errorf("CSS width %q is out of [0.0%%, 100.0%%] bounds (got %.2f%%)", m[0], pct)
+		}
 	}
 }

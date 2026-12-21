@@ -771,12 +771,10 @@ func loadHookAuditSummary(rootDir string) *audit.Summary {
 		}
 	}
 	logPath := filepath.Join(baseDir, filepath.FromSlash(auditRel))
-	if _, err := os.Lstat(logPath); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
+	if !audit.HasAuditFilesInRoot(baseDir, logPath) {
+		return nil
 	}
-	sum, err := audit.SummarizeFile(logPath)
+	sum, err := audit.SummarizeFileInRoot(baseDir, logPath)
 	if err != nil {
 		return &audit.Summary{
 			ByAgent:    map[string]int{},
