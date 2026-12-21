@@ -1657,17 +1657,17 @@
               short: "DORA & Tiers",
               badge: "RECAP",
               heading: "Passive DORA telemetry and semantic breakdown by Provider and Model",
-              body: "Every <code>pipeline-ai run</code> execution and delivery close automatically feeds the 4 DORA metrics (Deployment Frequency, Lead Time, Change Failure Rate, MTTR) and the semantic breakdown by <code>Provider</code> and <code>Model</code> in the Generative UI Dashboard (<code>DEL-050</code>). In parallel, <code>hook_audit</code> records append-only SHA-256 hash-chained <code>PreToolUse</code> decisions in <code>.pipeline-state/hook-audit.jsonl</code> with intrinsic self-tampering protection, verified via <code>pipeline-ai metrics audit</code> (<code>DEL-070</code>) alongside <code>pipeline-ai metrics</code> and <code>pipeline-ai dashboard</code>.",
-              keyIdea: "Passive observability closes the loop: you improve the pipeline using real DORA, model, and tamper-evident audit data.",
+              body: "Every <code>pipeline-ai run</code> execution and delivery close automatically feeds the 4 DORA metrics (Deployment Frequency, Lead Time, Change Failure Rate, MTTR) and the semantic breakdown by <code>Provider</code> and <code>Model</code> in the Generative UI Dashboard (<code>DEL-050</code>). In parallel, <code>hook_audit</code> records append-only SHA-256 hash-chained <code>PreToolUse</code> decisions in <code>.pipeline-state/hook-audit.jsonl</code> using cross-process OS locking (<code>flock</code>/<code>LockFileEx</code>) with <code>O_NOFOLLOW|O_NONBLOCK</code> hardening, verifies both active and rotated backup chains (<code>.1..N</code>) via <code>pipeline-ai metrics audit</code>, and renders a dedicated <strong>PreToolUse Hook Audit Log</strong> panel in <code>pipeline-ai dashboard</code> (<code>DEL-070</code>, <code>DEL-073</code>).",
+              keyIdea: "Passive observability closes the loop: you improve the pipeline using real DORA, model, and cross-process tamper-evident audit data.",
               diff: [
                 { t: "add", text: "DORA: DF, Lead Time, CFR, inferred MTTR + ByProvider/ByModel (DEL-050)" },
-                { t: "add", text: "Append-only SHA-256 hook_audit log + self-tampering guard (DEL-070)" },
-                { t: "add", text: "pipeline-ai metrics audit -json & pipeline-ai dashboard" }
+                { t: "add", text: "Cross-process locked SHA-256 hook_audit + rotated backup verification (DEL-070/073)" },
+                { t: "add", text: "Dashboard PreToolUse Hook Audit Log panel & pipeline-ai metrics audit (DEL-073)" }
               ],
               metrics: [
                 { label: "DORA Metrics", value: "4 / 4", delta: "passive collection", tone: "sage" },
-                { label: "Hook Audit", value: "SHA-256", delta: "hash-chained (DEL-070)", tone: "lavender" },
-                { label: "Dashboard", value: "Local HTML", delta: "ByModel + zero infra", tone: "blue" }
+                { label: "Hook Audit", value: "SHA-256", delta: "cross-proc + rotated (DEL-073)", tone: "lavender" },
+                { label: "Dashboard", value: "Local HTML", delta: "HookAudit + ByModel", tone: "blue" }
               ],
               caption: "Passive DORA telemetry + Provider and Model breakdown",
               diagram: "dora-4"

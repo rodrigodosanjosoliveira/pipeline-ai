@@ -59,13 +59,20 @@ func sortedBreakdown(m map[string]int) []BreakdownItem {
 	}
 	total := 0
 	for _, count := range m {
-		total += count
+		if count > 0 {
+			total += count
+		}
 	}
 	items := make([]BreakdownItem, 0, len(m))
 	for name, count := range m {
 		pct := 0.0
-		if total > 0 {
+		if total > 0 && count > 0 {
 			pct = float64(count) * 100.0 / float64(total)
+			if pct < 0.0 {
+				pct = 0.0
+			} else if pct > 100.0 {
+				pct = 100.0
+			}
 		}
 		items = append(items, BreakdownItem{
 			Name:    name,
@@ -494,6 +501,194 @@ const dashboardHTMLTemplate = `<!DOCTYPE html>
             {{end}}
           </div>
         </div>
+      </div>
+
+      <!-- PreToolUse Hook Audit Log -->
+      <div class="pt-4 border-t border-slate-800/80 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-bold text-white">PreToolUse Hook Audit Log</h3>
+            <p class="text-xs text-slate-400">Tamper-evident SHA-256 hash-chained decision log across active and rotated audit files.</p>
+          </div>
+          {{if .DORA.HookAudit}}
+            {{if .DORA.HookAudit.ChainValid}}
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              VALID
+            </span>
+            {{else}}
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider bg-rose-500/10 text-rose-400 border border-rose-500/20">
+              TAMPERED
+            </span>
+            {{end}}
+          {{end}}
+        </div>
+
+        {{if .DORA.HookAudit}}
+        {{if .DORA.HookAudit.ChainError}}
+        <div class="bg-rose-950/50 border border-rose-500/30 rounded-xl p-4 text-xs text-rose-200 font-mono">
+          <span class="font-semibold text-rose-400">Chain Error:</span> {{.DORA.HookAudit.ChainError}}
+        </div>
+        {{end}}
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Chain Integrity</span>
+              <span class="px-2 py-0.5 text-xs rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-medium">SHA-256</span>
+            </div>
+            <div class="text-2xl font-black {{if .DORA.HookAudit.ChainValid}}text-emerald-400{{else}}text-rose-400{{end}}">
+              {{if .DORA.HookAudit.ChainValid}}VALID{{else}}TAMPERED{{end}}
+            </div>
+            <p class="text-xs text-slate-400">{{if gt .DORA.HookAudit.RotatedFiles 0}}{{.DORA.HookAudit.FilesVerified}} files verified ({{.DORA.HookAudit.RotatedFiles}} rotated){{else}}{{.DORA.HookAudit.FilesVerified}} file(s) verified{{end}}</p>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Entries</span>
+              <span class="px-2 py-0.5 text-xs rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 font-medium">Volume</span>
+            </div>
+            <div class="text-2xl font-black text-white">
+              {{.DORA.HookAudit.TotalEntries}}
+            </div>
+            <p class="text-xs text-slate-400">Audited PreToolUse decisions</p>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Denied Edits</span>
+              <span class="px-2 py-0.5 text-xs rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 font-medium">Blocked</span>
+            </div>
+            <div class="text-2xl font-black text-white">
+              {{.DORA.HookAudit.DenyTotal}}
+            </div>
+            <p class="text-xs text-slate-400">Blocked by governance or RBAC</p>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Allowed Edits</span>
+              <span class="px-2 py-0.5 text-xs rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">Permitted</span>
+            </div>
+            <div class="text-2xl font-black text-white">
+              {{.DORA.HookAudit.AllowTotal}}
+            </div>
+            <p class="text-xs text-slate-400">Logged when log_allow is enabled</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <!-- Denials by Agent -->
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Denials by Agent</span>
+              <span class="px-2 py-0.5 text-xs rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-medium">Agents</span>
+            </div>
+            {{$auditAgents := sortedBreakdown .DORA.HookAudit.ByAgent}}
+            {{if $auditAgents}}
+            <div class="space-y-3">
+              {{range $auditAgents}}
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-mono font-medium text-slate-200">{{.Name}}</span>
+                  <span class="font-mono text-slate-400"><strong class="text-slate-200">{{.Count}}</strong> ({{printf "%.1f" .Percent}}%)</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div class="h-full bg-indigo-500 rounded-full" style="width: {{printf "%.1f" .Percent}}%"></div>
+                </div>
+              </div>
+              {{end}}
+            </div>
+            {{else}}
+            <p class="text-xs text-slate-500">No agent denials recorded</p>
+            {{end}}
+          </div>
+
+          <!-- Denials by Path -->
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Denials by Path</span>
+              <span class="px-2 py-0.5 text-xs rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 font-medium">Paths</span>
+            </div>
+            {{$auditPaths := sortedBreakdown .DORA.HookAudit.ByPath}}
+            {{if $auditPaths}}
+            <div class="space-y-3">
+              {{range $auditPaths}}
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-mono font-medium text-slate-200">{{.Name}}</span>
+                  <span class="font-mono text-slate-400"><strong class="text-slate-200">{{.Count}}</strong> ({{printf "%.1f" .Percent}}%)</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div class="h-full bg-amber-500 rounded-full" style="width: {{printf "%.1f" .Percent}}%"></div>
+                </div>
+              </div>
+              {{end}}
+            </div>
+            {{else}}
+            <p class="text-xs text-slate-500">No path denials recorded</p>
+            {{end}}
+          </div>
+
+          <!-- Denials by Reason -->
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Denials by Reason</span>
+              <span class="px-2 py-0.5 text-xs rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 font-medium">Reasons</span>
+            </div>
+            {{$auditReasons := sortedBreakdown .DORA.HookAudit.ByReason}}
+            {{if $auditReasons}}
+            <div class="space-y-3">
+              {{range $auditReasons}}
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-mono font-medium text-slate-200">{{.Name}}</span>
+                  <span class="font-mono text-slate-400"><strong class="text-slate-200">{{.Count}}</strong> ({{printf "%.1f" .Percent}}%)</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div class="h-full bg-rose-500 rounded-full" style="width: {{printf "%.1f" .Percent}}%"></div>
+                </div>
+              </div>
+              {{end}}
+            </div>
+            {{else}}
+            <p class="text-xs text-slate-500">No denial reasons recorded</p>
+            {{end}}
+          </div>
+        </div>
+
+        {{if .DORA.HookAudit.FalsePositiveCandidates}}
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+          <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">False-Positive Candidates</span>
+            <span class="text-xs text-slate-500">Repeated denials (&gt;= 2) for same agent &amp; path</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="border-b border-slate-800 bg-slate-900/80 text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                  <th class="px-4 py-3">Agent</th>
+                  <th class="px-4 py-3">Target Path</th>
+                  <th class="px-4 py-3">Count</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/60">
+                {{range .DORA.HookAudit.FalsePositiveCandidates}}
+                <tr class="hover:bg-slate-800/40 transition-colors">
+                  <td class="px-4 py-3 font-mono text-xs text-indigo-400">{{.AgentType}}</td>
+                  <td class="px-4 py-3 font-mono text-xs text-slate-200">{{.TargetPath}}</td>
+                  <td class="px-4 py-3 font-mono text-xs text-amber-300 font-semibold">{{.Count}}</td>
+                </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        {{end}}
+        {{else}}
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-xs text-slate-500">
+          No PreToolUse hook audit events recorded yet.
+        </div>
+        {{end}}
       </div>
 
       <!-- Deliberate Shortcuts (Shortcuts / Debt Ledger) -->

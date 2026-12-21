@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -31,6 +32,7 @@ const MaxReasonBytes = 512
 
 const (
 	defaultMaxBackups  = 3
+	maxScannedBackups  = 100
 	maxLineBytes       = 64 * 1024
 	maxTargetPathBytes = 1024
 	maxMetadataBytes   = 128
@@ -66,11 +68,14 @@ type Candidate struct {
 	Count      int    `json:"count"`
 }
 
-// Summary aggregates metrics and chain verification state for an audit log file.
+// Summary aggregates metrics and chain verification state for an audit log file
+// and its rotated numeric backups.
 type Summary struct {
 	TotalEntries            int            `json:"total_entries"`
 	DenyTotal               int            `json:"deny_total"`
 	AllowTotal              int            `json:"allow_total"`
+	FilesVerified           int            `json:"files_verified,omitempty"`
+	RotatedFiles            int            `json:"rotated_files,omitempty"`
 	ByAgent                 map[string]int `json:"by_agent"`
 	ByPath                  map[string]int `json:"by_path"`
 	ByReason                map[string]int `json:"by_reason"`
@@ -79,7 +84,6 @@ type Summary struct {
 	ChainError              string         `json:"chain_error,omitempty"`
 }
 
-// shortcut: in-process mutex only | upgrade: add cross-process file lock if concurrent hook invocations contend
 type refMutex struct {
 	mu   sync.Mutex
 	refs int
@@ -189,6 +193,23 @@ func Append(logPath string, e Entry, opts Options) (Entry, error) {
 		return Entry{}, err
 	}
 
+	// SEC-01: Acquire cross-process file lock on <logPath>.lock to serialize
+	// chain reads, rotation, and appends across concurrent OS processes.
+	lockPath := cleanPath + ".lock"
+	if strings.TrimSpace(opts.RootDir) != "" {
+		if _, err := verifyPathUnderRoot(opts.RootDir, lockPath); err != nil {
+			return Entry{}, err
+		}
+	}
+	if err := rejectNonRegularIfExists(lockPath); err != nil {
+		return Entry{}, err
+	}
+	releaseCross, err := acquireCrossProcessLock(lockPath)
+	if err != nil {
+		return Entry{}, err
+	}
+	defer releaseCross()
+
 	// Sanitize and bound all fields against log injection and DoS (SEC-04).
 	e.TS = truncateUTF8(sanitizeField(e.TS), maxMetadataBytes)
 	if e.TS == "" {
@@ -280,7 +301,7 @@ func Append(logPath string, e Entry, opts Options) (Entry, error) {
 		return Entry{}, err
 	}
 
-	f, err := os.OpenFile(cleanPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	f, err := openNoFollow(cleanPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return Entry{}, fmt.Errorf("audit: failed to open %s: %w", cleanPath, err)
 	}
@@ -301,7 +322,15 @@ func Append(logPath string, e Entry, opts Options) (Entry, error) {
 // unknown JSON fields, trailing tokens, and non-canonical formatting all return
 // an error (SEC-03).
 func ReadEntries(logPath string) ([]Entry, error) {
-	info, err := os.Lstat(logPath)
+	if strings.TrimSpace(logPath) == "" || strings.ContainsRune(logPath, 0) {
+		return nil, errors.New("audit: invalid log path")
+	}
+	cleanPath := filepath.Clean(logPath)
+	if err := rejectSymlinkParentDir(cleanPath); err != nil {
+		return nil, err
+	}
+
+	info, err := os.Lstat(cleanPath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, nil
@@ -318,17 +347,11 @@ func ReadEntries(logPath string) ([]Entry, error) {
 		return []Entry{}, nil
 	}
 
-	f, err := os.Open(logPath)
+	f, err := openNoFollow(cleanPath, os.O_RDONLY, 0)
 	if err != nil {
 		return nil, fmt.Errorf("audit: failed to open %s: %w", logPath, err)
 	}
 	defer func() { _ = f.Close() }()
-
-	if finfo, statErr := f.Stat(); statErr != nil {
-		return nil, fmt.Errorf("audit: failed to stat %s: %w", logPath, statErr)
-	} else if !finfo.Mode().IsRegular() {
-		return nil, fmt.Errorf("audit: refusing to read non-regular file %s", logPath)
-	}
 
 	reader := bufio.NewReader(f)
 	var entries []Entry
@@ -433,14 +456,142 @@ func VerifyChain(entries []Entry) error {
 	return nil
 }
 
-// SummarizeFile reads logPath, verifies its hash chain, and aggregates denial
-// statistics and repeated-denial false-positive candidates.
-// If the log file is missing, it returns an empty summary with ChainValid=true.
-// If the log file is a symlink, non-regular file, contains malformed/non-canonical
+type rotatedBackup struct {
+	index int
+	path  string
+}
+
+func parsePositiveBackupIndex(suffix string) (int, bool) {
+	if suffix == "" {
+		return 0, false
+	}
+	for i := 0; i < len(suffix); i++ {
+		if suffix[i] < '0' || suffix[i] > '9' {
+			return 0, false
+		}
+	}
+	n, err := strconv.Atoi(suffix)
+	if err != nil || n < 1 || strconv.Itoa(n) != suffix {
+		return 0, false
+	}
+	return n, true
+}
+
+// discoverRotatedBackups scans the parent directory of logPath for numeric
+// rotated backups matching "<base>.<N>" (N >= 1) case-insensitively on the
+// filename prefix, sorted oldest-to-newest (descending N). If more than
+// maxScannedBackups exist, exceededLimit is true and the returned slice is
+// bounded to maxScannedBackups.
+func discoverRotatedBackups(logPath string) ([]rotatedBackup, bool, error) {
+	cleanPath := filepath.Clean(logPath)
+	if err := rejectSymlinkParentDir(cleanPath); err != nil {
+		return nil, false, err
+	}
+	dir := filepath.Dir(cleanPath)
+	base := filepath.Base(cleanPath)
+	prefix := base + "."
+
+	dirEntries, err := os.ReadDir(dir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, false, nil
+		}
+		return nil, false, fmt.Errorf("audit: failed to scan directory %s: %w", dir, err)
+	}
+
+	var backups []rotatedBackup
+	for _, de := range dirEntries {
+		name := de.Name()
+		if len(name) <= len(prefix) || !strings.EqualFold(name[:len(prefix)], prefix) {
+			continue
+		}
+		idx, ok := parsePositiveBackupIndex(name[len(prefix):])
+		if !ok {
+			continue
+		}
+		backups = append(backups, rotatedBackup{
+			index: idx,
+			path:  filepath.Join(dir, name),
+		})
+	}
+
+	// Sort oldest-to-newest (highest numeric suffix first, e.g., .3, .2, .1).
+	sort.Slice(backups, func(i, j int) bool {
+		if backups[i].index != backups[j].index {
+			return backups[i].index > backups[j].index
+		}
+		return backups[i].path < backups[j].path
+	})
+
+	exceededLimit := len(backups) > maxScannedBackups
+	if exceededLimit {
+		backups = backups[:maxScannedBackups]
+	}
+	return backups, exceededLimit, nil
+}
+
+// HasAuditFiles reports whether either the active audit log at logPath or any
+// numeric rotated backup (logPath.1..N, matched case-insensitively) exists on
+// disk, or whether the parent directory is a symlink/non-directory that must
+// not be silently suppressed. It never creates side-effect files.
+func HasAuditFiles(logPath string) bool {
+	if strings.TrimSpace(logPath) == "" || strings.ContainsRune(logPath, 0) {
+		return false
+	}
+	cleanPath := filepath.Clean(logPath)
+	if err := rejectSymlinkParentDir(cleanPath); err != nil {
+		return true
+	}
+	if _, err := os.Lstat(cleanPath); err == nil || !errors.Is(err, os.ErrNotExist) {
+		return true
+	}
+	backups, _, err := discoverRotatedBackups(cleanPath)
+	return err != nil || len(backups) > 0
+}
+
+// HasAuditFilesInRoot is like HasAuditFiles, additionally verifying that
+// logPath stays strictly beneath rootDir without traversing any symlinked
+// parent or intermediate directory inside rootDir. If root containment fails,
+// it returns true so callers invoke SummarizeFileInRoot and surface the tamper
+// error rather than treating the audit log as absent. It never creates files.
+func HasAuditFilesInRoot(rootDir, logPath string) bool {
+	if strings.TrimSpace(logPath) == "" || strings.ContainsRune(logPath, 0) {
+		return false
+	}
+	cleanPath := filepath.Clean(logPath)
+	if strings.TrimSpace(rootDir) != "" {
+		verifiedPath, err := verifyPathUnderRoot(rootDir, cleanPath)
+		if err != nil {
+			return true
+		}
+		cleanPath = verifiedPath
+	}
+	return HasAuditFiles(cleanPath)
+}
+
+// SummarizeFile reads logPath and all numeric rotated backups (<logPath>.1..N),
+// verifies every file's hash chain independently under a shared read lock (if a
+// lockfile exists), and aggregates denial statistics and cross-file
+// repeated-denial false-positive candidates.
+// If neither the active log nor any rotated backup exists, it returns an empty
+// summary with ChainValid=true without creating any side-effect files.
+// If any file or parent directory is a symlink, non-regular file, missing while
+// backups exist, exceeds maxScannedBackups, contains malformed/non-canonical
 // JSON, or has a broken hash chain, it records the failure in Summary
 // (ChainValid=false, ChainError) and returns a nil error so callers can render
-// structured reports cleanly.
+// structured reports.
 func SummarizeFile(logPath string) (Summary, error) {
+	return summarizeFileWithRoot("", logPath)
+}
+
+// SummarizeFileInRoot is like SummarizeFile, additionally verifying that
+// logPath and its lockfile remain strictly contained inside rootDir with no
+// symlinked parent or intermediate directories beneath rootDir.
+func SummarizeFileInRoot(rootDir, logPath string) (Summary, error) {
+	return summarizeFileWithRoot(rootDir, logPath)
+}
+
+func summarizeFileWithRoot(rootDir, logPath string) (Summary, error) {
 	sum := Summary{
 		ByAgent:    make(map[string]int),
 		ByPath:     make(map[string]int),
@@ -448,16 +599,90 @@ func SummarizeFile(logPath string) (Summary, error) {
 		ChainValid: true,
 	}
 
-	entries, err := ReadEntries(logPath)
-	if err != nil {
+	if strings.TrimSpace(logPath) == "" || strings.ContainsRune(logPath, 0) {
+		sum.ChainValid = false
+		sum.ChainError = "audit: invalid log path"
+		return sum, nil
+	}
+
+	releasePath := acquirePathLock(logPath)
+	defer releasePath()
+
+	cleanPath := filepath.Clean(logPath)
+	hasRoot := strings.TrimSpace(rootDir) != ""
+	if hasRoot {
+		verifiedPath, err := verifyPathUnderRoot(rootDir, cleanPath)
+		if err != nil {
+			sum.ChainValid = false
+			sum.ChainError = err.Error()
+			return sum, nil
+		}
+		cleanPath = verifiedPath
+		if _, err := verifyPathUnderRoot(rootDir, cleanPath+".lock"); err != nil {
+			sum.ChainValid = false
+			sum.ChainError = err.Error()
+			return sum, nil
+		}
+	}
+
+	if err := rejectSymlinkParentDir(cleanPath); err != nil {
 		sum.ChainValid = false
 		sum.ChainError = err.Error()
 		return sum, nil
 	}
 
-	if verifyErr := VerifyChain(entries); verifyErr != nil {
+	releaseCross, lockErr := acquireCrossProcessReadLock(cleanPath + ".lock")
+	if lockErr != nil {
 		sum.ChainValid = false
-		sum.ChainError = verifyErr.Error()
+		sum.ChainError = lockErr.Error()
+		return sum, nil
+	}
+	defer releaseCross()
+
+	// Re-verify parent/root containment under the shared lock to close TOCTOU windows.
+	if hasRoot {
+		if _, err := verifyPathUnderRoot(rootDir, cleanPath); err != nil {
+			sum.ChainValid = false
+			sum.ChainError = err.Error()
+			return sum, nil
+		}
+	}
+	if err := rejectSymlinkParentDir(cleanPath); err != nil {
+		sum.ChainValid = false
+		sum.ChainError = err.Error()
+		return sum, nil
+	}
+
+	_, activeStatErr := os.Lstat(cleanPath)
+	activeExists := activeStatErr == nil
+	activeMissing := errors.Is(activeStatErr, os.ErrNotExist)
+
+	backups, exceededLimit, scanErr := discoverRotatedBackups(cleanPath)
+	if scanErr != nil {
+		sum.ChainValid = false
+		sum.ChainError = scanErr.Error()
+		return sum, nil
+	}
+
+	if activeMissing && len(backups) == 0 {
+		return sum, nil
+	}
+
+	recordErr := func(msg string) {
+		sum.ChainValid = false
+		if sum.ChainError == "" {
+			sum.ChainError = msg
+		}
+	}
+
+	if !activeExists && !activeMissing {
+		recordErr(fmt.Sprintf("%s: failed to inspect: %v", filepath.Base(cleanPath), activeStatErr))
+	} else if activeMissing && len(backups) > 0 {
+		recordErr(fmt.Sprintf("%s: active audit log is missing while %d rotated backup(s) exist", filepath.Base(cleanPath), len(backups)))
+	}
+
+	if exceededLimit {
+		recordErr(fmt.Sprintf("audit: rotated backup count exceeds scan limit of %d files", maxScannedBackups))
 	}
 
 	type pairKey struct {
@@ -466,26 +691,50 @@ func SummarizeFile(logPath string) (Summary, error) {
 	}
 	pairCounts := make(map[pairKey]int)
 
-	for _, e := range entries {
-		sum.TotalEntries++
-		switch strings.ToLower(strings.TrimSpace(e.Decision)) {
-		case "deny":
-			sum.DenyTotal++
-			agent := strings.TrimSpace(e.AgentType)
-			if agent == "" {
-				agent = "main-session"
+	aggregateEntries := func(entries []Entry) {
+		for _, e := range entries {
+			sum.TotalEntries++
+			switch strings.ToLower(strings.TrimSpace(e.Decision)) {
+			case "deny":
+				sum.DenyTotal++
+				agent := strings.TrimSpace(e.AgentType)
+				if agent == "" {
+					agent = "main-session"
+				}
+				sum.ByAgent[agent]++
+				if e.TargetPath != "" {
+					sum.ByPath[e.TargetPath]++
+					pairCounts[pairKey{agent: agent, path: e.TargetPath}]++
+				}
+				if e.Reason != "" {
+					sum.ByReason[e.Reason]++
+				}
+			case "allow":
+				sum.AllowTotal++
 			}
-			sum.ByAgent[agent]++
-			if e.TargetPath != "" {
-				sum.ByPath[e.TargetPath]++
-				pairCounts[pairKey{agent: agent, path: e.TargetPath}]++
-			}
-			if e.Reason != "" {
-				sum.ByReason[e.Reason]++
-			}
-		case "allow":
-			sum.AllowTotal++
 		}
+	}
+
+	verifyAndAggregate := func(filePath string) {
+		entries, err := ReadEntries(filePath)
+		if err != nil {
+			recordErr(fmt.Sprintf("%s: %v", filepath.Base(filePath), err))
+			return
+		}
+		if verifyErr := VerifyChain(entries); verifyErr != nil {
+			recordErr(fmt.Sprintf("%s: %v", filepath.Base(filePath), verifyErr))
+		}
+		aggregateEntries(entries)
+	}
+
+	for _, b := range backups {
+		sum.RotatedFiles++
+		sum.FilesVerified++
+		verifyAndAggregate(b.path)
+	}
+	if activeExists {
+		sum.FilesVerified++
+		verifyAndAggregate(cleanPath)
 	}
 
 	for k, count := range pairCounts {
@@ -569,6 +818,41 @@ func rejectIfSymlink(path string) error {
 	}
 	if info.Mode()&os.ModeSymlink != 0 {
 		return fmt.Errorf("audit: refusing symlink path %s", path)
+	}
+	return nil
+}
+
+func rejectNonRegularIfExists(path string) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return fmt.Errorf("audit: failed to inspect %s: %w", path, err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("audit: refusing symlink path %s", path)
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("audit: refusing non-regular file %s", path)
+	}
+	return nil
+}
+
+func rejectSymlinkParentDir(cleanPath string) error {
+	parentDir := filepath.Dir(cleanPath)
+	info, err := os.Lstat(parentDir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return fmt.Errorf("audit: failed to inspect parent directory %s: %w", parentDir, err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("audit: refusing symlinked parent directory %s", parentDir)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("audit: parent path %s is not a directory", parentDir)
 	}
 	return nil
 }
