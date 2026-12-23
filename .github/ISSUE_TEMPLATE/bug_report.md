@@ -21,7 +21,7 @@ What you expected to happen.
 **Environment:**
 - OS: [e.g., Ubuntu 24.04, WSL2, macOS]
 - Go Version: [e.g., go version go1.24.0 linux/amd64]
-- pipeline-ai Version: [e.g., v0.16.0]
+- pipeline-ai Version: [e.g., v0.17.0]
 
 **Additional Context**
 Logs, terminal output, or any other relevant details.

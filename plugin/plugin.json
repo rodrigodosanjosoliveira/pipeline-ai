@@ -1,7 +1,7 @@
 {
   "name": "pipeline-ai",
   "displayName": "Pipeline-AI",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "description": "Deterministic governance toolkit, autonomous orchestration, runner, and DORA telemetry for multi-agent AI workflows.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

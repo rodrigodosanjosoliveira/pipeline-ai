@@ -6,8 +6,8 @@ We maintain security fixes for the latest stable release in the `v0.x` line and 
 
 | Version | Supported |
 | --- | --- |
-| `v0.16.x` / `main` | :white_check_mark: Yes |
-| `< v0.16.0` | :x: No |
+| `v0.17.x` / `main` | :white_check_mark: Yes |
+| `< v0.17.0` | :x: No |
 
 ## Reporting a Vulnerability
 
@@ -36,5 +36,5 @@ If you discover a security flaw in `pipeline-ai` (for example: credential leaks 
 - **`govulncheck` sensor (`pipeline-ai sensor -vuln`):** audits reachable vulnerabilities in the call graph.
 - **Mandatory secret redaction (`SEC-03`):** keys (`GEMINI_API_KEY`, `JEV_API_KEY`, `KRONK_API_KEY`, `PIPELINE_SEMANTIC_API_KEY`) are sent exclusively via HTTP headers (never in URLs) and redacted with `[REDACTED]` in error messages.
 - **Security surface (`security_surface_paths`):** changes to `go.mod`, `go.sum`, or `.github/workflows/` require a formal security audit (`require_security: true`) in `pipeline-validate`.
-- **Per-agent file-pattern RBAC (`agent_permissions`):** enforces explicit `deny`-over-`allow` glob rules in `PreToolUse` with symlink, dangling-symlink/loop, and relative-path CWD hardening.
-- **Tamper-evident SHA-256 hook audit log (`hook_audit` + `pipeline-ai metrics audit`):** records append-only hash-chained `PreToolUse` decisions with intrinsic self-tampering protection, intermediate ancestor symlink refusal, and strict canonical JSONL verification.
+- **Per-agent file-pattern RBAC & PreToolUse hardening (`agent_permissions`, `immutable_paths`):** protects `.pipeline-ai.json`, `.agents/hooks.json`, and `.pipeline-state/active-delivery.json` by default across root, scaffold templates, and examples; covers all 14 edit tools with multi-key path extraction and destructive ancestor guards; enforces explicit `deny`-over-`allow` glob rules with asymmetric Unicode case-sensitivity (`deny` case-folded, `allow` strictly case-sensitive), POSIX left-to-right symlink resolution with a 40-hop fail-closed loop limit, target-path/symlink-target config discovery, and `pipeline-ai doctor` Governance Hardening diagnostics.
+- **Tamper-evident SHA-256 hook audit log (`hook_audit` + `pipeline-ai metrics audit`):** records append-only hash-chained `PreToolUse` decisions coordinated across concurrent processes via pure Go OS file locking (`flock` on Unix, `LockFileEx` on Windows), hardened with `O_NOFOLLOW|O_NONBLOCK` and post-open `IsRegular()` TOCTOU/FIFO checks, intrinsic self-tampering protection, root-contained parent/intermediate directory symlink refusal, and case-insensitive bounded rotated backup verification (`.1..N`).
