@@ -439,8 +439,8 @@ func TestOfficialPluginBundleVersion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ValidateManifest(%s) returned error: %v", manifestPath, err)
 	}
-	if m.Version != "0.16.0" {
-		t.Errorf("plugin/plugin.json Version = %q, want %q", m.Version, "0.16.0")
+	if m.Version != "0.17.0" {
+		t.Errorf("plugin/plugin.json Version = %q, want %q", m.Version, "0.17.0")
 	}
 }
 

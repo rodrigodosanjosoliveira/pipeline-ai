@@ -4,6 +4,25 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.0] - 2026-12-23
+
+### Added
+- **Cross-Process Audit Resilience, Rotated Backup Verification & Dashboard HookAudit Panel (`DEL-073`):**
+  - Implemented pure Go stdlib (`CGO_ENABLED=0`) cross-process OS file locking on `<logPath>.lock` (`0600`) via `syscall.Flock` (`LOCK_EX`/`LOCK_SH`) on Unix and Win32 `LockFileEx`/`UnlockFileEx` on Windows, eliminating the tracked in-process-only mutex Debt Ledger shortcut (`pipeline-ai debt` now reports `0` shortcuts).
+  - Hardened file opens with `O_NOFOLLOW|O_NONBLOCK` and post-open `IsRegular()` checks to refuse symlinks, FIFOs, and TOCTOU swaps, and acquired shared read locks in `SummarizeFile`/`SummarizeFileInRoot` without creating `.lock` files as a side effect when absent.
+  - Added root-contained parent and intermediate directory symlink refusal (`HasAuditFilesInRoot`, `SummarizeFileInRoot`, `verifyPathUnderRoot`, `rejectSymlinkParentDir`) and case-insensitive, bounded rotated backup verification (`.1..N`, `maxScannedBackups = 100`) flagging missing-active-with-backups or corrupted backups as chain failures, surfacing `Files Verified (active + rotated)` in `pipeline-ai metrics audit` and `pipeline-ai metrics summary`.
+  - Added an interactive `PreToolUse Hook Audit Log` panel in Tab 1 (`#tab-dora`) of `pipeline-ai dashboard` with `VALID`/`TAMPERED` chain badge, `Files Verified` count, denial breakdowns (clamped percentages), false-positive candidates table, XSS-safe Go `html/template` rendering, and continuous fuzz testing via `FuzzRenderHTML`.
+
+### Fixed
+- **PreToolUse Hook Hardening & Bypass Closure (`DEL-072`):**
+  - Protected `.pipeline-ai.json`, `.agents/hooks.json`, and `.pipeline-state/active-delivery.json` by default in `immutable_paths` across root, scaffold templates (`api`, `cli`, `desktop`), and examples, enforcing dual lexical + symlink-resolved matching in `IsImmutable` and destructive ancestor guards (`IsImmutableAncestor`, `IsProtectedAncestor`, `IsAuditLogAncestor`).
+  - Unified asymmetric Unicode case-sensitivity (`foldCase`) across path guards (`IsProtected`, `IsImmutable`, `IsSecuritySurface`, `IsAuditLogPath`) and RBAC `deny` (fail-closed on runtime error) while keeping RBAC `allow` strictly case-sensitive and rejecting inverted folded character-class ranges (e.g., `[A-_]`).
+  - Implemented POSIX left-to-right `<symlink>/..` resolution (`resolveSymlinkAncestors` with a strict `maxSymlinkHops = 40` fail-closed loop limit across all sessions) and target-path / symlink-target `.pipeline-ai.json` discovery without cross-repository policy leakage.
+  - Expanded `PreToolUse` edit tool coverage to all 14 case-insensitive edit tools with multi-key `filePaths()` extraction (including `move_file` source and destination), fail-closed handling when legacy `ToolInput == nil`, byte-for-byte `hooks.json` parity across `.agents/`, `plugin/`, and scaffold templates, and `CheckGovernanceHardening` in `pipeline-ai doctor`.
+
+### Documentation
+- **Release `v0.17.0` Consolidation (`DEL-074`):** Unified version bump to `v0.17.0` across CLI (`cmd/pipeline-ai`), MCP server (`internal/mcp`), and official plugin bundle (`plugin/plugin.json`), updated `SECURITY.md`, `README.md`, `.github/ISSUE_TEMPLATE/bug_report.md`, and the Interactive Guide (`docs/interactive/index.html`) validation example, and reconciled `docs-ai/deliveries/INDEX.md` for `DEL-071`–`DEL-073`.
+
 ## [0.16.0] - 2026-12-17
 
 ### Added
