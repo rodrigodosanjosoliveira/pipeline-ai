@@ -7,7 +7,8 @@ Order: most recent first.
 
 | ID | Task | Title | Type | Date | Status |
 |---|---|---|---|---|---|
-| DEL-076 | TASK-076 | 8th Technical Article: Zero-Trust Governance for AI Coding Agents (Per-Agent RBAC, PreToolUse Hook Hardening & Tamper-Evident SHA-256 Audit Logs) | docs | 2026-12-28 | in review |
+| DEL-077 | TASK-077 | Architectural Decision Log Catch-Up (DECISIONS.md Sections 22–26, ADRs D-48 through D-61 covering v0.13.0–v0.17.0 & DEL-075) | docs | 2026-12-28 | in review |
+| DEL-076 | TASK-076 | 8th Technical Article: Zero-Trust Governance for AI Coding Agents (Per-Agent RBAC, PreToolUse Hook Hardening & Tamper-Evident SHA-256 Audit Logs) | docs | 2026-12-28 | completed |
 | DEL-075 | TASK-075 | CLI-to-MCP Parity Tools (pipeline_triage_classify, pipeline_pr_comments, pipeline_queue, pipeline_metrics_audit) with Root-Containment & Fail-Closed Security Hardening | feat | 2026-12-28 | completed |
 | DEL-074 | TASK-074 | Release v0.17.0 — PreToolUse Hook Hardening, Cross-Process Audit Resilience, Rotated Backup Verification & Dashboard HookAudit Panel | chore | 2026-12-23 | completed |
 | DEL-073 | TASK-073 | Audit Log Cross-Process Resilience, Rotated Backup Verification & Dashboard HookAudit Panel | feat | 2026-12-21 | completed |

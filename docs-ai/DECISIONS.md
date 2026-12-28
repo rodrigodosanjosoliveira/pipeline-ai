@@ -813,3 +813,225 @@ Standardizing non-interactive, structured behavior for AI orchestrators and suba
 
 3. **Rejected alternatives:**
    - Writing to a temporary directory and diffing: rejected as slower and unnecessary when templates are already known in memory/fs.
+
+---
+
+## 22. Supply-Chain Automation & Semantic Telemetry Breakdown (v0.13.0)
+
+### D-48 — Automatic Supply-Chain Vulnerability Trigger in Runner & Provider/Model Semantic Breakdown (DEL-050 / DEL-051)
+
+1. **Context:**
+   - After introducing the native `govulncheck` sensor (D-45) and per-provider/per-model semantic telemetry (D-44), two governance gaps remained: (a) `runner` only ran `govulncheck` when callers explicitly passed `-vuln` / `IncludeVuln: true`, allowing dependency changes in `go.mod`/`go.sum` to slip through standard `pipeline-ai run` invocations unverified; and (b) the Generative UI Dashboard rendered only aggregate `DORA.Semantic` counters without breaking down usage across providers (`ByProvider`) and models (`ByModel`).
+
+2. **Decision:**
+   - **Automatic `govulncheck` Trigger in `internal/runner` (`DEL-051`):**
+     - Added pure-Go stdlib helper `hasGoModChanges(rootDir string) bool` using `exec.CommandContext` with a 5-second timeout, checking `git status --porcelain -- go.mod go.sum` first and falling back to `git diff --name-only main...HEAD -- go.mod go.sum`.
+     - Whenever `opts.IncludeVuln` is `false` and `hasGoModChanges` detects dependency changes, `runner` automatically enables `IncludeVuln: true` in `sensor.RunWithOptions` and appends an explanatory note to the `sensor` step message, failing safely (`false`) outside Git repositories or on command timeout.
+   - **Deterministic Provider & Model Breakdown Cards in `internal/dashboard` (`DEL-050`):**
+     - Added `BreakdownItem` and deterministic `sortedBreakdown` (descending count with ascending alphabetical tie-breaker) in `internal/dashboard/dashboard.go` to render **Provider Distribution** (`DORA.Semantic.ByProvider`) and **Model Distribution** (`DORA.Semantic.ByModel`) cards with proportional bars, percentages, empty-map fallbacks, and native `html/template` XSS auto-escaping (verified by `TestRenderHTMLSemanticBreakdown` and `FuzzRenderHTML`).
+
+3. **Rejected alternatives:**
+   - Running `govulncheck` unconditionally on every `pipeline-ai run`: rejected because querying the Go vulnerability database on deliveries with zero dependency changes adds unnecessary latency and breaks offline local loops when `go.mod`/`go.sum` are untouched.
+   - Iterating Go `map[string]int` directly inside dashboard templates: rejected because Go map iteration order is randomized, which would produce non-deterministic HTML snapshots and flaky visual diffs.
+
+---
+
+## 23. Autonomous Workflow Primitives & Multi-Profile Thinking Tiers (v0.14.0–v0.14.1)
+
+### D-49 — Zero-Token Deterministic Hybrid Triage Classifier & Clarity Gate (DEL-053)
+
+1. **Context:**
+   - Relying solely on LLM inference inside `pm-triage` to classify request types, detect security-surface paths, recommend optional modules, assemble skill flows, and flag underspecified requests spent tokens and introduced variance on rules that can be evaluated deterministically in microseconds.
+
+2. **Decision:**
+   - Created pure Go stdlib package `internal/triage` (`Classify(in Input, cfg *config.Config) Result`) and exposed it via `pipeline-ai triage classify` (`-text`, `-paths`, `-labels`, `-dir`, `-json`) and `pipeline-ai schema triage`.
+   - Deterministically classifies work type (`hotfix`, `fix`, `feat`, `refactor`, `docs`, `chore`, `unknown`), detects `RequireSecurity` and `SecurityReasons` against configured `security_surface_paths` and security keywords, recommends optional modules (`security-review`, `supply-chain-review`, `migration-reviewer`, `query-performance`, `release-ops`), builds `SuggestedSkills`, evaluates `ClarityGate` (`Clear`, `Warnings` flagging vague or underspecified requests), and sets `NeedsLLM = (Type == "unknown" || !ClarityGate.Clear)` so LLM escalation occurs only when genuine ambiguity exists.
+
+3. **Rejected alternatives:**
+   - Embedding an ML classifier or external NLP library in the binary: rejected to preserve the zero-external-dependencies invariant and keep triage instant, deterministic, and offline-capable.
+
+---
+
+### D-50 — PR Review Comments Resolver (`pipeline-ai pr comments`, `pr-resolver` Skill & stderr Isolation) (DEL-054 / DEL-060)
+
+1. **Context:**
+   - Post-PR review cycles scatter actionable feedback across issue comments, inline review threads, review summaries, and CI status checks, causing agents and developers to spend turns scraping GitHub manually. Furthermore, combining `stdout` and `stderr` when invoking `gh` CLI risked corrupting structured JSON payloads whenever `gh` emitted warnings or hints to `stderr`.
+
+2. **Decision:**
+   - **PR Collector & Deterministic Severity Classifier (`DEL-054`):** Implemented pure Go stdlib package `internal/pr` (`Collect`, injectable `CmdRunner`, `DefaultMaxBodyChars = 500`) backed by `gh` CLI, classifying feedback into `blocker`, `suggestion`, `question`, and `nitpick` while aggregating `failing_checks` and bounding comment bodies. Exposed via `pipeline-ai pr comments` (`-pr`, `-json`), `pipeline-ai schema pr`, and the dedicated `pr-resolver` skill (prioritizing `failing_checks > 0` and `blocker` items before suggestions/nitpicks).
+   - **Strict `stdout`/`stderr` Isolation (`DEL-060`):** Refactored `defaultCmdRunner` in `internal/pr/pr.go` to separate `cmd.Stdout` and `cmd.Stderr` into distinct `bytes.Buffer` instances via `cmd.Run()`, returning only clean `stdout` on success while preserving `stderr` diagnostics on command failure.
+
+3. **Rejected alternatives:**
+   - Adding a GitHub REST/GraphQL Go SDK (`google/go-github`) and managing separate OAuth credentials: rejected because `gh` is already authenticated in developer and CI environments and shelling out directly via `os/exec` preserves zero external dependencies.
+   - Auto-resolving GitHub review threads before local verification gates pass: rejected so every fix remains verified by `gofmt`/`go vet`/`go test` prior to replying to reviewers.
+
+---
+
+### D-51 — Per-Delivery `git worktree` Isolation (`delivery open -worktree` / `delivery close -remove-worktree`) (DEL-055)
+
+1. **Context:**
+   - Running parallel deliveries or autonomous agent sessions directly inside the primary repository checkout risks mixing uncommitted edits across tasks and complicates workspace cleanup once a delivery completes.
+
+2. **Decision:**
+   - Extended `state.ActiveDelivery` in `internal/state/state.go` with persisted `worktree_path` and `branch` fields and implemented `CreateWorktree`, `RemoveWorktree`, and `OpenWithWorktree` in `internal/state/worktree.go` invoking the `git` binary directly via `os/exec` (no shell, 15-second timeout, 100% Go stdlib).
+   - Exposed opt-in isolation through `pipeline-ai delivery open -worktree`, explicit cleanup through `pipeline-ai delivery close -remove-worktree`, status reporting in `pipeline-ai delivery status`, and introspection in `pipeline-ai schema delivery`.
+
+3. **Rejected alternatives:**
+   - Automatically deleting worktrees on `delivery close` without an explicit flag: rejected to prevent accidental loss of unpushed commits or untracked artifacts.
+   - Cloning separate full copies of the repository per delivery: rejected as slower and unnecessarily disk-heavy compared to native `git worktree` sharing the object store.
+
+---
+
+### D-52 — Lightweight File-Backed JSON Task Queue with Priority & Circuit Breaker (`internal/queue`) (DEL-056)
+
+1. **Context:**
+   - Autonomous multi-delivery workflows need a deterministic local backlog to coordinate pending tasks across sessions and prevent infinite retry loops on persistently failing tasks, without introducing a database daemon or CGO driver.
+
+2. **Decision:**
+   - Implemented pure Go stdlib package `internal/queue` persisting tasks atomically in `.pipeline-state/queue.json` (zero SQLite, zero external dependencies), with fixed kind priority (`resolve_pr > finalize > implement`) and FIFO tie-breaking by `CreatedAt`.
+   - Added an automatic circuit breaker that transitions tasks from `pending`/`in_progress` to `blocked` once `Attempts` reaches `MaxAttempts` (`DefaultMaxAttempts = 3`), exposed via `pipeline-ai queue <add|next|done|fail|list>` (`-dir`, `-json`, `-claim`, `-max-attempts`, `-reason`) and registered in `pipeline-ai schema queue`.
+
+3. **Rejected alternatives:**
+   - Backing the queue with SQLite or an external message broker: rejected because a single-file atomic JSON store satisfies local agent throughput with zero CGO, zero external dependencies, and human-inspectable state.
+
+---
+
+### D-53 — Multi-Profile Thinking Tier Matrix (`routing_profile`: `hydrogen` / `neon` / `carbon`) (DEL-057)
+
+1. **Context:**
+   - The initial Thinking Tier Matrix (D-41) hardcoded a single model generation (`gemini-4-hydrogen-*`), preventing teams from switching between cost-optimized, balanced, and peak-reasoning Gemini 4 profiles without manually overriding every skill entry in `.pipeline-ai.json`.
+
+2. **Decision:**
+   - Added `RoutingProfile` (`routing_profile`, supporting `"hydrogen"`, `"neon"`, and `"carbon"`) and `ModelRoutingForProfile(profile)` in `internal/config/config.go`, keeping `"hydrogen"` as the backward-compatible default while allowing per-skill overrides in `model_routing` to take precedence inside `ResolveSkillModel(skill)`.
+   - Added `pr-resolver` to the skill routing matrix across all profiles and exposed both `routing_profile` and the resolved routing table in the MCP `pipeline://routing` resource.
+
+3. **Rejected alternatives:**
+   - Replacing `hydrogen` defaults with `neon` or `carbon` as a breaking change: rejected so existing `.pipeline-ai.json` configurations keep deterministic routing behavior until explicitly opting into another profile.
+
+---
+
+## 24. Local Semantic Inference, Batch Evaluation & Multi-Platform Distribution (v0.15.0)
+
+### D-54 — Native Local Kronk Provider (`/v1/decide`) & Multi-Preset Batch Semantic Evaluation (`EvalBatchNoul` / `-presets`) (DEL-061 / DEL-062)
+
+1. **Context:**
+   - Teams operating offline, under strict data-residency policies, or inside high-frequency CI loops need zero-cloud-egress semantic evaluation alongside `jev` and `gemini`. Additionally, running multiple boolean semantic presets (e.g., `yagni` and `minimalism`) against the same diff or state incurred redundant HTTP round-trips.
+
+2. **Decision:**
+   - **Native Local Kronk Provider (`DEL-061`):** Added `ProviderKronk = "kronk"` in `internal/sensor/semantic` (pure Go stdlib `net/http`) targeting `/v1/decide` (defaults: `http://localhost:11435/v1/decide`, model `chaoliangUNSW/Jev-Style-0.8B-Decision-v3-Q8_0`), supporting all three modes (`noul`, `choice`, `score`), optional `Authorization: Bearer` authentication, and env vars `KRONK_ENDPOINT`, `KRONK_MODEL`, and `KRONK_API_KEY` (hardened under `SEC-03` redaction in `DEL-066`). Exposed in `pipeline-ai eval -provider kronk`, `cmd/pipeline-ai/schema.go`, and MCP tool `pipeline_eval_semantic`.
+   - **Multi-Preset Batch Evaluation (`DEL-062`):** Implemented `(*Client).EvalBatchNoul(ctx, state, questions, threshold)` sending all `questions` over the same `state` in a single HTTP request to `/v1/decide` when using `ProviderKronk`, with an ordered sequential fallback for `ProviderGemini` and `ProviderJev`, exposed via `-presets` (e.g., `-presets yagni,minimalism`) in `pipeline-ai eval` and `pipeline-ai schema eval`.
+
+3. **Rejected alternatives:**
+   - Requiring an external Ollama/OpenAI client SDK or spawning Python inference wrappers: rejected to preserve the pure-Go stdlib binary invariant and direct `/v1/decide` calibrated decision semantics.
+
+---
+
+### D-55 — Multi-Platform GoReleaser v2 Distribution, Hardened Release Workflow & Native `CLAUDE.md` Compatibility (DEL-063 / DEL-064)
+
+1. **Context:**
+   - Distributing `pipeline-ai` only via `go install` created friction for cross-platform users and CI consumers without a local Go toolchain, while automating GitHub Releases touches `.github/workflows/` (`security_surface_paths`) and requires fail-closed CI supply-chain controls. In parallel, Claude Code users expect a root `CLAUDE.md` entrypoint pointing to repository conventions.
+
+2. **Decision:**
+   - **GoReleaser v2 Multi-Platform Distribution & `CLAUDE.md` (`DEL-063`):** Added `.goreleaser.yaml` (`version: 2`, `CGO_ENABLED=0`, `linux`/`darwin`/`windows` × `amd64`/`arm64`, `-s -w` ldflags, `tar.gz` with `zip` override on Windows, `checksums.txt`). Added root `CLAUDE.md` and `internal/scaffold/templates/CLAUDE.md.tmpl` (referencing `[AGENTS.md](./AGENTS.md)` as the single source of truth) generated automatically by `pipeline-ai init`.
+   - **Hardened Automated Release Workflow (`DEL-064`):** Added `.github/workflows/release.yml` triggered exclusively by stable SemVer tags (`v[0-9]+.[0-9]+.[0-9]+`) with two sequential jobs (`verify` running `gofmt`, `go mod verify`, `go vet`, `go test -race` → `release` via `needs: verify` running `goreleaser/goreleaser-action@v6`), enforcing `SEC-CI-01..04`: root `permissions: contents: read` with `contents: write` scoped solely to `release`, `persist-credentials: false`, `GITHUB_TOKEN` scoped strictly to the GoReleaser step, `concurrency` with `cancel-in-progress: false`, and zero untrusted `${{ ... }}` interpolation in `run:` blocks. Backed by a pure-Go stdlib static validator, 32 adversarial tests, GoReleaser coherence checks, and `FuzzValidateReleaseWorkflow` in `cmd/pipeline-ai/release_workflow_test.go`.
+
+3. **Rejected alternatives:**
+   - Triggering releases on `workflow_dispatch` or branch pushes with repo-wide `write-all` permissions: rejected due to credential-escalation and supply-chain compromise risks.
+   - Duplicating full pipeline instructions inside `CLAUDE.md` and `GEMINI.md`: rejected to avoid drift; both delegate to `AGENTS.md`.
+
+---
+
+## 25. Canonical English Governance, Per-Agent RBAC & Tamper-Evident Audit Logging (v0.16.0)
+
+### D-56 — Full Canonical English Migration with Backward-Compatible PT-BR Parsers & Automated Skill Parity (DEL-067 / DEL-068)
+
+1. **Context:**
+   - Although CLI subcommands, flags, MCP tool names, and `.pipeline-ai.json` keys were already in English, runtime diagnostics, protocol parsers, 17 skills, embedded scaffold templates, docs, diagrams, and the interactive guide were originally written in Brazilian Portuguese, limiting international adoption while accumulated drift had left `pr-resolver` missing from embedded templates and stale counts in documentation.
+
+2. **Decision:**
+   - **Canonical English Contracts with Legacy PT-BR Compatibility (`DEL-067`):** Migrated CLI output, Go runtime errors, MCP copy, HTML dashboard, interactive guide, all 17 skills and 3 rules, and core `docs-ai/` filenames (`DECISIONS.md`, `01-GLOBAL-INVARIANTS.md`, `03-MODULE-QUICK-MAP.md`, `PROJECT-CREATION-GUIDE.md`, `pipeline-flow.mmd`, `docs-ai/articles/` with legacy PT-BR articles archived under `docs-ai/articles/pt-br/`) to canonical English. Switched `internal/handoff` keys/JSON tags (`FROM`, `TO`, `STATUS: ok | blocked`, etc.) and `internal/report`/`internal/validate` headings (`# Context`, `# Scope`, `PASSED`/`FAILED`) to English while preserving backward-compatible PT-BR input/section aliases (and `pipeline://invariants` fallback to `01-INVARIANTES-GLOBAIS.md`) so immutable historical reports `DEL-001`..`DEL-066` continue to pass validation.
+   - **Automated Byte-for-Byte Skill Parity & Docs Freshness (`DEL-067` / `DEL-068`):** Synchronized all 17 skills across `.agents/skills/`, `plugin/skills/`, and `internal/scaffold/templates/agents/skills/`, enforced permanently by `TestTemplatesAgentsSkillsParity` in `internal/scaffold/sync_test.go`, regenerated the 2x Retina English diagram `docs-ai/pipeline-ai.png`, and synced `README.md`, `AGENTS.md`, `docs-ai/03-MODULE-QUICK-MAP.md`, and `docs-ai/PROJECT-CREATION-GUIDE.md`.
+
+3. **Rejected alternatives:**
+   - Rewriting historical delivery reports `DEL-001`..`DEL-066` into English: rejected because completed delivery reports are immutable audit artifacts; parser-level aliases preserve historical integrity without mutating history.
+
+---
+
+### D-57 — Deterministic Per-Agent File-Pattern RBAC (`agent_permissions`) with `O(P*N)` DP Glob Engine (DEL-069)
+
+1. **Context:**
+   - Binary `editor_agents` membership allowed any editor subagent (`dev-implementation`, `test-writer`, `docs-update`) to modify any non-immutable file in the repository, relying on prompt instructions rather than deterministic runtime enforcement to prevent `dev-implementation` from weakening TDD tests or `docs-update` from modifying `.go` files.
+
+2. **Decision:**
+   - **Schema & `O(P*N)` DP Glob Matcher (`internal/config/rbac.go`):** Added optional `agent_permissions` (`map[string]AgentPermission{Allow, Deny}`) to `.pipeline-ai.json` (100% backward-compatible when omitted) with strict load-time validation (`validateAgentPermissions`, `validateGlobPattern` rejecting `..`, absolute/Windows-drive paths, NUL bytes, degenerate dot-only patterns, and malformed `path.Match` syntax). Implemented `matchGlob` via `O(P*N)` dynamic programming over slash-normalized segments (supporting `*`, `?`, `[...]`, recursive `**`, and trailing `/` directory expansion to `/**`) immune to catastrophic regex backtracking (ReDoS).
+   - **Zero-Trust Precedence & Path Hardening (`internal/hook/hook.go`, `internal/config/config.go`):** Enforced strict evaluation order across Antigravity and legacy hook protocols: `immutable_paths` > `agent_permissions.deny` > `agent_permissions.allow` > `protected_paths`/`editor_agents` > active delivery (strictly restricted to the `agent == ""` main session so active deliveries cannot elevate named non-editor agents). Hardened `resolveAgent` to fail closed on NUL bytes or conflicting `subagentId`/`agent_type`, anchored relative target paths, resolved dangling symlinks and parent canonicalization with `maxSymlinkHops = 40`, added RBAC rule reporting to `pipeline-ai doctor`, seeded defaults in scaffold templates (`api`, `cli`, `desktop`), and verified continuously with `FuzzCheckAgentWrite`.
+
+3. **Rejected alternatives:**
+   - Compiling user globs into Go `regexp` patterns or adding a third-party glob dependency (`doublestar`): rejected to avoid regex translation edge cases, preserve zero external dependencies, and guarantee linear/polynomial `O(P*N)` worst-case runtime.
+
+---
+
+### D-58 — Append-Only SHA-256 Hash-Chained JSONL `PreToolUse` Audit Log (`internal/audit` & `hook_audit`) (DEL-070)
+
+1. **Context:**
+   - Synchronous stderr block messages from `pipeline-ai hook` left no persistent, tamper-evident trail of unauthorized edit attempts, blocking teams from auditing agent behavior, spotting overly broad RBAC rules (false-positive candidates), or detecting whether an agent tampered with its own audit history.
+
+2. **Decision:**
+   - **Optional `hook_audit` Configuration (`internal/config/audit_config.go`):** Added `hook_audit` (`enabled` default `true`, `path` default `.pipeline-state/hook-audit.jsonl`, `log_allow` default `false` for low-noise deny-only defaults, `max_bytes` default `1 MiB`, `max_backups` default `3`) with fail-closed validation (`validateAuditLogPath`) and case-insensitive lexical + symlink-resolved `IsAuditLogPath` matching (covering active logs and rotated backups).
+   - **Tamper-Evident `internal/audit` & Unconditional Self-Protection:** Implemented pure Go stdlib SHA-256 hash-chained JSONL logging (`ComputeHash`, `Append`, `ReadEntries`, `VerifyChain`, `SummarizeFile`) with `0750`/`0600` permissions, intermediate ancestor symlink refusal, bounded size rotation (fresh `GenesisHash` per rotated file), UTF-8-safe control-character stripping/truncation with zero file-content or secret leakage, and strict canonical verification (64 KiB line cap, symlink/non-regular refusal, blank-line/CR rejection, `DisallowUnknownFields`, and byte-exact canonical `json.Marshal` equality, fuzzed via `FuzzAuditVerifyAndParse`). Wired `cfg.IsAuditLogPath` unconditionally ahead of `IsImmutable`, RBAC, and active delivery in `hook.Run`, integrated `DORAMetrics.HookAudit`, and added `pipeline-ai metrics audit [-dir] [-json]` (exiting `1` on tamper).
+
+3. **Rejected alternatives:**
+   - Logging allowed edits by default or storing raw file diffs in the audit log: rejected to prevent unbounded log churn and eliminate secret/source-code leakage into telemetry files.
+   - Allowing non-canonical JSON whitespace or blank lines during `VerifyChain`: rejected because permissive JSON parsers allow hidden field injection or formatting tampering to bypass integrity checks.
+
+---
+
+## 26. Zero-Trust Hook Hardening, Cross-Process Audit Resilience & CLI-to-MCP Parity (v0.17.0 & DEL-075)
+
+### D-59 — `PreToolUse` Hook Hardening & Bypass Closure (Immutable Defaults, Asymmetric Case-Sensitivity, POSIX `<symlink>/..`, Target-Path Config Discovery & 14-Tool Surface) (DEL-072)
+
+1. **Context:**
+   - Deep adversarial auditing of `pipeline-ai hook` and `internal/config` surfaced six cross-platform bypass vectors: missing default `immutable_paths` for governance files and symlink-only immutability checks; case-sensitivity mismatches between macOS/Windows and Linux; premature lexical `filepath.Clean`/`Abs`/`Join` collapsing `<symlink>/..` before symlink expansion and `cwd`-only config discovery; symlink-loop fail-open on ungoverned/active-delivery sessions; a narrow edit tool surface missing `move_file` destinations, destructive ancestor directory operations, and legacy `ToolInput == nil` fail-closed handling; and no `doctor` check alerting when RBAC ran without immutable `.pipeline-ai.json`.
+
+2. **Decision:**
+   - **Governance Self-Immutability & Destructive Ancestor Guards (`SEC-01`):** Protected `.pipeline-ai.json`, `.agents/hooks.json`, and `.pipeline-state/active-delivery.json` by default in `immutable_paths` across root, scaffold templates (`api`, `cli`, `desktop`), and examples, enforcing dual lexical + symlink-resolved `IsImmutable` and destructive ancestor guards (`IsImmutableAncestor`, `IsProtectedAncestor`, `IsAuditLogAncestor`) for `delete_file`/`move_file`.
+   - **Asymmetric Unicode Case-Sensitivity (`SEC-02`):** Unified Unicode `foldCase` (`ToLower(ToUpper(...))`) across `IsProtected`, `IsImmutable`, `IsSecuritySurface`, `IsAuditLogPath`, and RBAC `deny` (failing closed on runtime error and rejecting inverted folded ranges such as `[A-_]` at load time), while deliberately keeping RBAC `allow` strictly case-sensitive so a test-only agent cannot create production-compiled files like `foo_TEST.go` on Linux (fuzzed via `FuzzCaseFoldedRBAC`).
+   - **POSIX `<symlink>/..`, Target-Path Config Discovery & Fail-Closed Loop Cap (`SEC-03` / `SEC-04`):** Implemented POSIX left-to-right `resolveSymlinkAncestors` with `joinRawAbs` and strict `maxSymlinkHops = 40`, normalized `startDir` once via `filepath.Abs(start)`, discovered all applicable `.pipeline-ai.json` configs from `cwd`, target paths, and symlink targets via `loadApplicableConfigs` without cross-repo leakage, and enforced `ValidatePathResolution` fail-closed across all sessions.
+   - **14-Tool Surface, Multi-Key Extraction & `doctor` Check (`SEC-05` / `SEC-06`):** Expanded `editTools` to all 14 case-insensitive edit tools with multi-key `filePaths()` extraction (28 Antigravity keys + 9 legacy `ToolInput` fields), removed legacy `ToolInput == nil` fail-open, enforced byte-for-byte `hooks.json` parity across `.agents/`, `plugin/`, and embedded scaffold templates, and wired `CheckGovernanceHardening` into `doctor.Collect`.
+
+3. **Rejected alternatives:**
+   - Making RBAC `allow` case-insensitive alongside `deny`: rejected because on case-sensitive Linux toolchains (`go build`), allowing `*_test.go` case-insensitively would let `test-writer` create `foo_TEST.go`, which Go compiles into production binaries rather than test binaries.
+
+---
+
+### D-60 — Cross-Process OS File Locking (`flock`/`LockFileEx`), Bounded Rotated Backup Verification & Dashboard `HookAudit` Panel (DEL-073)
+
+1. **Context:**
+   - `DEL-070` deliberately tracked an in-process-only mutex shortcut in `internal/audit/audit.go` via the Debt Ledger (`// shortcut: in-process mutex only | upgrade: add cross-process file lock if concurrent hook invocations contend`), leaving concurrent OS hook processes vulnerable to hash-chain forks and torn rotations, while `SummarizeFile` verified only the active log (ignoring rotated backups `.1..N` and parent/intermediate directory symlinks) and the HTML dashboard lacked visual hook-audit telemetry.
+
+2. **Decision:**
+   - **Pure-Go Cross-Process OS Locking & TOCTOU Refusal (`SEC-01` / `SEC-02`):** Implemented cross-process locking (`CGO_ENABLED=0`, zero external dependencies) on `<logPath>.lock` (`0600`) via `syscall.Flock` (`LOCK_EX`/`LOCK_SH`) in `internal/audit/lock_unix.go`, Win32 `kernel32.dll` `LockFileEx`/`UnlockFileEx` (with explicit `proc.Find()` validation) in `internal/audit/lock_windows.go`, and fallback stubs in `lock_other.go`, eliminating the Debt Ledger shortcut (`pipeline-ai debt` back to `0`). Hardened opens via `openNoFollow` (`O_NOFOLLOW|O_NONBLOCK` + post-open `IsRegular()`) to refuse symlinks and FIFOs without hanging, acquiring shared read locks on `SummarizeFile`/`SummarizeFileInRoot` with zero side-effect lockfile creation when absent.
+   - **Root-Contained Symlink Refusal & Bounded Rotated Backup Verification (`SEC-03` / `SEC-04`):** Added `HasAuditFilesInRoot`, `SummarizeFileInRoot`, `verifyPathUnderRoot`, and `rejectSymlinkParentDir`, plus case-insensitive (`strings.EqualFold`) rotated backup discovery capped at `maxScannedBackups = 100`, flagging missing-active-with-backups or any corrupted backup as `ChainValid = false` and surfacing `Files Verified (active + rotated)` in `pipeline-ai metrics audit` and `metrics summary`.
+   - **XSS-Safe Dashboard `PreToolUse Hook Audit Log` Panel (`SEC-05`):** Added the audit panel in Tab 1 (`#tab-dora`) of `internal/dashboard/dashboard.go` showing `VALID`/`TAMPERED` status, `FilesVerified`, counters, clamped breakdown percentages in `sortedBreakdown`, and false-positive candidates via Go `html/template` auto-escaping, continuously fuzzed by `FuzzRenderHTML`.
+
+3. **Rejected alternatives:**
+   - Importing `golang.org/x/sys` or a third-party file-locking library (`gofrs/flock`): rejected because Go stdlib `syscall.Flock` on Unix and `syscall.NewLazyDLL("kernel32.dll")` on Windows provide full cross-platform `CGO_ENABLED=0` locking with zero external dependencies.
+
+---
+
+### D-61 — CLI-to-MCP Parity Tools (`pipeline_triage_classify`, `pipeline_pr_comments`, `pipeline_queue`, `pipeline_metrics_audit`) with Root-Containment & Fail-Closed Hardening (DEL-075)
+
+1. **Context:**
+   - Four core governance workflows (`triage classify`, `pr comments`, `queue`, and `metrics audit`) were previously accessible only via CLI subcommands, forcing MCP-connected AI agents to shell out to the binary rather than calling typed JSON-RPC tools. Exposing directory-scoped, subprocess-invoking, and state-mutating operations over MCP requires strict root containment, pre-I/O symlink refusal, bounded argument validation, and credential redaction.
+
+2. **Decision:**
+   - **4 Native MCP Parity Tools (`tools/list`: 13 → 17):** Extended `internal/mcp/server.go` (preserving the public `NewServer(rootDir string) *Server` signature via an unexported `prRunner pr.CmdRunner` testability seam) with:
+     - `pipeline_triage_classify` (`text`, `paths`, `labels`, `dir`) wrapping `triage.Classify`;
+     - `pipeline_pr_comments` (`pr`, `dir`, `max_body_chars <= 4000`) wrapping `pr.Collect` with a 20-second timeout (`prCollectTimeout`) and `redactSecrets` covering `GH_TOKEN`, `GITHUB_TOKEN`, and `GH_ENTERPRISE_TOKEN`;
+     - `pipeline_queue` (`action`: `add`/`next`/`done`/`fail`/`list`, `dir`, `id`, `title`, `kind`, `max_attempts`, `claim`, `reason`) wrapping `internal/queue`;
+     - `pipeline_metrics_audit` (`dir`) wrapping `audit.SummarizeFileInRoot` with zero side-effect files and `IsError: !sum.ChainValid`.
+   - **Fail-Closed Root-Containment & Payload Hardening (`SEC-01`..`SEC-05`):** Added `resolveContainedDir` (rejecting NUL bytes, Windows UNC `//`, non-absolute Windows drives, and escapes outside `canonicalRoot` via 40-hop `config.ResolvePath`), `loadContainedConfig` (root-bounded upward walk with pre-I/O `os.Lstat` refusal of symlinked or non-regular `.pipeline-ai.json`), `checkQueuePathSafety` (`os.Lstat` verification of `.pipeline-state` and `queue.json`), and strict typed argument validators (`parseStringArg`, `parseIntArg`, `parseBoolArg`, `parseStringSliceArg` with `strings.Count(v, ",") >= maxItems` pre-split allocation guard, and `parseQueueIDArg`), verified by 1,618 lines of adversarial/parity tests and continuous fuzzing via `FuzzMCPParityTools`.
+
+3. **Rejected alternatives:**
+   - Invoking the `pipeline-ai` CLI binary as a subprocess from MCP tool handlers: rejected because in-process Go package calls preserve typed error semantics, strict root containment, deterministic unit/fuzz testability, and zero extra process-spawning overhead.
+   - Letting `loadContainedConfig` delegate directly to `config.Load` without pre-I/O `os.Lstat`: rejected because an untrusted symlinked `.pipeline-ai.json` inside `Server.RootDir` could exfiltrate or load policy from outside the repository boundary.
