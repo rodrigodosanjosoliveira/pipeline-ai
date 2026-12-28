@@ -1,0 +1,30 @@
+Disciplina por Prompt vs Governança Zero-Trust em Tempo de Execução
+
+Quando agentes de IA atuam em um repositório real, pedir no prompt para não editarem testes ou respeitarem pastas protegidas falha silenciosamente. Com o crescimento do contexto, o agente altera um teste para deixar o build verde ou contorna regras via maiúsculas e symlinks.
+
+Com governança 𝗭𝗲𝗿𝗼-𝗧𝗿𝘂𝘀𝘁 no 𝗽𝗶𝗽𝗲𝗹𝗶𝗻𝗲-𝗮𝗶 (v0.16.0 e v0.17.0), limites entre agentes viram contratos determinísticos em 𝗚𝗼 𝗽𝘂𝗿𝗼 no hook 𝗣𝗿𝗲𝗧𝗼𝗼𝗹𝗨𝘀𝗲 antes de qualquer escrita em disco.
+
+Qual a diferença na prática?
+
+Em controle de acesso, o 𝗥𝗕𝗔𝗖 por agente (agent_permissions) usa programação dinâmica O(P×N) imune a ReDoS para isolar o que test-writer, dev-implementation e docs-update podem alterar.
+
+Em blindagem multiplataforma, o hook aplica sensibilidade assimétrica a maiúsculas: bloqueios usam case-folding contra bypass no macOS e Windows, enquanto regras allow seguem sensíveis a caixa para evitar código de produção disfarçado de teste no Linux. A guarda 𝗣𝗢𝗦𝗜𝗫 resolve symlinks da esquerda para a direita (limite de 40 saltos) e bloqueia exclusão ou movimentação de ancestrais protegidos.
+
+Em auditoria, cada negação grava um log JSONL encadeado por 𝗦𝗛𝗔-𝟮𝟱𝟲 com lock cross-processo nativo do SO (flock no Unix, LockFileEx no Windows, sem CGO) e verificação de backups rotacionados.
+
+Use disciplina por prompt para orientar estilo e clareza.
+
+Use governança 𝗭𝗲𝗿𝗼-𝗧𝗿𝘂𝘀𝘁 quando precisar de garantias auditáveis via CLI, 𝗠𝗖𝗣 (pipeline_metrics_audit) e painel no 𝗛𝗧𝗠𝗟 𝗗𝗮𝘀𝗵𝗯𝗼𝗮𝗿𝗱.
+
+Como você garante hoje que seus agentes não alteram arquivos fora do papel deles?
+
+——
+
+👋 PS: Acesse o Guia Interativo → https://rodrigodosanjosoliveira.github.io/pipeline-ai/
+
+Código open-source (MIT) no GitHub → https://github.com/rodrigodosanjosoliveira/pipeline-ai
+
+——
+
+♻️ Compartilhe este post se ele ajudou você.
+➕ Siga para mais engenharia prática de agentes de IA em 𝗚𝗼 𝗽𝘂𝗿𝗼.

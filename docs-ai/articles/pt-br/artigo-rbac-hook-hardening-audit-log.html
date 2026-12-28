@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Governança Zero-Trust para Agentes de Código com IA em Go Puro: RBAC por Agente, Hardening do Hook PreToolUse e Logs de Auditoria SHA-256 à Prova de Adulteração</title>
+<style>
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.6;
+    max-width: 820px;
+    margin: 40px auto;
+    padding: 0 20px;
+    color: #1a1a1a;
+  }
+  h1 { font-size: 2.1em; line-height: 1.25; margin-bottom: 8px; color: #0a66c2; }
+  h2 { font-size: 1.5em; margin-top: 36px; margin-bottom: 12px; border-bottom: 1px solid #e0e0e0; padding-bottom: 6px; }
+  h3 { font-size: 1.2em; margin-top: 24px; margin-bottom: 8px; }
+  p { margin: 14px 0; }
+  blockquote {
+    border-left: 4px solid #0a66c2;
+    margin: 20px 0;
+    padding: 10px 20px;
+    background: #f3f6f8;
+    font-style: italic;
+  }
+  pre {
+    background: #f4f4f5;
+    border: 1px solid #e4e4e7;
+    border-radius: 6px;
+    padding: 14px;
+    overflow-x: auto;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 0.9em;
+  }
+  code {
+    background: #f1f2f4;
+    padding: 2px 5px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.9em;
+  }
+  ul, ol {
+    padding-left: 24px;
+  }
+  li {
+    margin-bottom: 8px;
+  }
+  .author {
+    color: #555;
+    font-size: 1.05em;
+    font-style: italic;
+    margin-bottom: 24px;
+  }
+  .banner-tip {
+    background: #e8f4fd;
+    border: 1px solid #b8daff;
+    border-radius: 6px;
+    padding: 12px 16px;
+    margin-bottom: 24px;
+    font-size: 0.95em;
+  }
+</style>
+</head>
+<body>
+
+<div class="banner-tip">
+  💡 <strong>Dica para o LinkedIn Articles / Substack:</strong><br>
+  1. <strong>Capa / Infográfico do Artigo:</strong> No topo do editor do LinkedIn, clique em <em>"Carregar imagem de capa"</em> e selecione o arquivo <code>docs-ai/articles/pt-br/infografico-rbac-hook-hardening-audit-log.jpg</code>.<br>
+  2. <strong>Corpo do Artigo:</strong> Abra este arquivo HTML no navegador, selecione o conteúdo abaixo (<code>Ctrl+A</code> / <code>Cmd+A</code>), copie (<code>Ctrl+C</code> / <code>Cmd+C</code>) e cole (<code>Ctrl+V</code> / <code>Cmd+V</code>) no LinkedIn Articles ou Substack. Todas as listas, diagramas e blocos de código estão formatados sem tabelas HTML para compatibilidade total com o editor ProseMirror!
+</div>
+
+<h1>Governança Zero-Trust para Agentes de Código com IA em Go Puro: RBAC por Agente, Hardening do Hook PreToolUse e Logs de Auditoria SHA-256 à Prova de Adulteração</h1>
+
+<p class="author">Por Rodrigo Oliveira — Engenheiro de Software &amp; Pós-Graduando em Engenharia de IA Aplicada</p>
+
+<hr>
+
+<p>Quando você executa um único assistente de código com IA em um projeto paralelo, dizer a ele <em>"por favor, não edite os testes durante a implementação"</em> ou <em>"altere apenas arquivos dentro de <code>docs/</code>"</em> parece suficiente.</p>
+
+<p>Quando você opera uma esteira multiagente de engenharia em escala — onde <code>test-writer</code>, <code>dev-implementation</code>, <code>code-reviewer</code> e <code>docs-update</code> atuam de forma autônoma ao longo de janelas de contexto extensas —, <strong>a disciplina baseada apenas em prompt falha de maneira silenciosa e previsível</strong>. Um agente de implementação ajusta uma asserção inconveniente em <code>*_test.go</code> para deixar o build verde. Um agente de documentação invade <code>internal/</code>. Uma chamada de ferramenta envia um caminho com capitalização mista no macOS (<code>INTERNAL/auth.go</code>), um diretório com symlink seguido de <code>..</code>, ou o destino de um <code>move_file</code> apontando para <code>.pipeline-ai.json</code>. E, quando algo dá errado, ninguém possui um registro à prova de adulteração do que foi bloqueado, do porquê foi bloqueado ou se um agente alterou o próprio arquivo de log.</p>
+
+<blockquote>Fronteiras multiagente confiáveis não vivem em promessas de prompt — elas são impostas de forma determinística e fail-closed antes da primeira escrita em disco.</blockquote>
+
+<p>Neste 8º artigo técnico sobre a arquitetura do <strong><code>pipeline-ai</code></strong> — cobrindo o salto de segurança e observabilidade entre <strong><code>v0.16.0</code> e <code>v0.17.0</code> (<code>DEL-069</code>, <code>DEL-070</code>, <code>DEL-072</code>, <code>DEL-073</code> e <code>DEL-075</code>)</strong> —, mostramos como transformamos fronteiras multiagente em imposição determinística em tempo de execução, <em>fail-closed</em>, escrita em Go 1.24 puro com zero dependências externas (<code>CGO_ENABLED=0</code>).</p>
+
+<hr>
+
+<h2>1. RBAC Zero-Trust por Padrão de Arquivo e por Agente (<code>agent_permissions</code>, <code>DEL-069</code>)</h2>
+
+<p>Anteriormente, o comando <code>pipeline-ai hook</code> (<code>PreToolUse</code>) aplicava acesso binário de escrita: qualquer agente listado em <code>editor_agents</code> podia escrever em qualquer caminho não imutável do repositório. Separar a autoria de testes TDD da implementação de produção ainda dependia de prompts.</p>
+
+<p>A entrega <code>DEL-069</code> introduziu RBAC opcional por padrão de arquivo e por agente (<code>agent_permissions</code>) dentro de <code>.pipeline-ai.json</code>, preservando 100% de retrocompatibilidade quando omitido ou para agentes não listados:</p>
+
+<pre><code>{
+  "immutable_paths": [
+    ".pipeline-ai.json",
+    ".agents/hooks.json",
+    ".pipeline-state/active-delivery.json"
+  ],
+  "editor_agents": [
+    "dev-implementation",
+    "test-writer",
+    "docs-update"
+  ],
+  "agent_permissions": {
+    "dev-implementation": {
+      "deny": ["**/*_test.go"]
+    },
+    "test-writer": {
+      "allow": ["**/*_test.go", "**/testdata/**"]
+    },
+    "docs-update": {
+      "allow": ["docs-ai/**", "docs/**", "**/*.md", "CHANGELOG.md"]
+    }
+  }
+}</code></pre>
+
+<h3>Precedência Zero-Trust Estrita</h3>
+
+<p>Em <code>internal/hook/hook.go</code>, toda chamada de edição atravessa uma cadeia de avaliação explícita e impossível de contornar após validar a resolução de caminhos (<code>ValidatePathResolution</code>):</p>
+
+<ol>
+  <li><strong>Autoproteção do log de auditoria (<code>IsAuditLogPath</code> / <code>IsAuditLogAncestor</code>):</strong> Bloqueia incondicionalmente e registra qualquer escrita ou operação destrutiva de diretório mirando o log de auditoria, seu arquivo <code>.lock</code> ou backups rotacionados — antes que qualquer outra verificação seja executada.</li>
+  <li><strong>Caminhos imutáveis de governança (<code>IsImmutable</code> / <code>IsImmutableAncestor</code>):</strong> Sempre bloqueados para todos os agentes e todas as sessões, incluindo a sessão principal com uma delivery ativa.</li>
+  <li><strong>RBAC <code>deny</code> explícito (<code>agent_permissions.&lt;agent&gt;.deny</code>):</strong> Uma negação explícita sempre prevalece sobre <code>allow</code>.</li>
+  <li><strong>RBAC <code>allow</code> (<code>agent_permissions.&lt;agent&gt;.allow</code>):</strong> Quando não vazio, aplica negação por padrão (<em>default-deny</em>) para todo caminho que não casar com os padrões autorizados.</li>
+  <li><strong><code>protected_paths</code> / <code>editor_agents</code>:</strong> Agentes nomeados que não sejam editores (como <code>code-reviewer</code> ou <code>pm-triage</code>) não podem escrever em caminhos protegidos mesmo que sejam listados em <code>agent_permissions</code>.</li>
+  <li><strong>TTL de delivery ativa (<code>state.IsActive</code>):</strong> Restrito estritamente à sessão principal (<code>agent == ""</code>). Uma delivery ativa nunca contorna o RBAC nem eleva privilégios de agentes nomeados não editores.</li>
+</ol>
+
+<p>Campos de identidade conflitantes (<code>subagentId</code> vs <code>agent_type</code>) e bytes NUL são rejeitados de forma <em>fail-closed</em> em <code>resolveAgent</code> antes da avaliação de política.</p>
+
+<h3>Motor de Glob com Programação Dinâmica <code>O(P*N)</code> (Imune a ReDoS)</h3>
+
+<p>Em vez de converter globs em expressões regulares — o que abre espaço para <em>catastrophic backtracking</em> (ReDoS) em entradas adversariais —, <code>internal/config/rbac.go</code> implementa <code>matchGlob</code> usando <strong>programação dinâmica <code>O(P*N)</code></strong> sobre segmentos de caminho normalizados com <code>/</code> (<code>P</code> segmentos de padrão, <code>N</code> segmentos de caminho):</p>
+
+<pre><code>// internal/config/rbac.go (trecho)
+prev := make([]bool, n+1)
+curr := make([]bool, n+1)
+prev[0] = true
+
+for _, pat := range patSegs {
+	clear(curr)
+	if pat == "**" {
+		curr[0] = prev[0]
+		for j := 1; j &lt;= n; j++ {
+			curr[j] = prev[j] || curr[j-1]
+		}
+	} else {
+		for j := 1; j &lt;= n; j++ {
+			if prev[j-1] {
+				matched, err := path.Match(pat, pathSegs[j-1])
+				if err != nil {
+					if failClosedOnErr {
+						return true
+					}
+					continue
+				}
+				if matched {
+					curr[j] = true
+				}
+			}
+		}
+	}
+	prev, curr = curr, prev
+}
+return prev[n]</code></pre>
+
+<p>Dois detalhes sutis eliminam armadilhas clássicas de globs:</p>
+
+<ul>
+  <li><strong>Semântica de diretório com barra final (<code>splitPatternSegments</code>):</strong> Uma barra ao final (<code>docs-ai/</code>) expande para um glob recursivo de diretório (<code>docs-ai/**</code>) casando tudo abaixo de <code>docs-ai</code>, enquanto um caminho sem barra (<code>docs-ai</code>) casa apenas aquele segmento exato.</li>
+  <li><strong>Validação de sintaxe e segurança no carregamento (<code>validateGlobPattern</code>):</strong> Rejeita padrões vazios ou só com espaços, bytes NUL, caminhos absolutos Unix, prefixos de drive Windows, segmentos de travessia <code>..</code>, padrões degenerados compostos apenas por ponto (<code>.</code>, <code>./</code>, <code>.//</code>), chaves de agente duplicadas após <em>case-folding</em> (<code>normalizeAgentName</code>) e sintaxe inválida de <code>path.Match</code>.</li>
+</ul>
+
+<hr>
+
+<h2>2. Fechando Vetores Reais de Bypass no <code>PreToolUse</code> (<code>DEL-072</code>)</h2>
+
+<p>Ter um motor RBAC é apenas metade da batalha. Em uma auditoria de hardening de segurança (<code>DEL-072</code>), atacamos sistematicamente nosso próprio hook <code>PreToolUse</code> em casos extremos de macOS, Linux e Windows — e fechamos seis classes concretas de bypass.</p>
+
+<h3>Autoimutabilidade da Governança e Guardas de Ancestrais Destrutivos</h3>
+
+<p>Se um agente apenas com regras de negação (como <code>dev-implementation</code>) puder editar <code>.pipeline-ai.json</code> ou <code>.agents/hooks.json</code>, ele pode desativar os próprios guardrails. Todas as configurações padrão (<code>.pipeline-ai.json</code> da raiz, templates embarcados de scaffold <code>api</code>/<code>cli</code>/<code>desktop</code> e <code>examples/</code>) agora protegem:</p>
+
+<ul>
+  <li><code>.pipeline-ai.json</code></li>
+  <li><code>.agents/hooks.json</code></li>
+  <li><code>.pipeline-state/active-delivery.json</code></li>
+</ul>
+
+<p><code>Config.IsImmutable</code> avalia <strong>tanto</strong> o caminho lexical quanto o caminho resolvido por symlink, impedindo ataques de substituição por link simbólico. Para ferramentas destrutivas de árvore (<code>delete_file</code> e <code>move_file</code>), o hook também executa <code>IsAuditLogAncestor</code>, <code>IsImmutableAncestor</code> e <code>IsProtectedAncestor</code> para que nenhum agente possa contornar travas de arquivo excluindo ou renomeando <code>.agents</code>, <code>.pipeline-state</code> ou <code>internal</code>.</p>
+
+<h3>Sensibilidade Assimétrica a Maiúsculas e Minúsculas em Unicode</h3>
+
+<p>A sensibilidade a caixa entre sistemas operacionais esconde uma armadilha perigosa:</p>
+
+<ul>
+  <li>No <strong>macOS (APFS)</strong> e no <strong>Windows (NTFS)</strong>, regras <code>deny</code> sensíveis a caixa permitem que um agente contorne <code>internal/</code> ou <code>**/*_test.go</code> usando <code>INTERNAL/auth.go</code> ou <code>service_TEST.go</code>.</li>
+  <li>No <strong>Linux (ext4)</strong>, a toolchain do Go trata <code>foo_TEST.go</code> como <strong>código de produção</strong> (apenas <code>*_test.go</code> em minúsculas é excluído dos binários de produção). Se regras <code>allow</code> de RBAC usassem <em>case-folding</em> ingenuamente, <code>test-writer</code> (autorizado em <code>**/*_test.go</code>) poderia criar <code>internal/auth/backdoor_TEST.go</code> e compilá-lo no binário de produção!</li>
+</ul>
+
+<p>A entrega <code>DEL-072</code> resolve ambos os lados com <strong>sensibilidade assimétrica a caixa em Unicode</strong>:</p>
+
+<ul>
+  <li><strong>Negações e guardas de segurança</strong> (<code>IsProtected</code>, <code>IsImmutable</code>, <code>IsSecuritySurface</code>, <code>IsAuditLogPath</code> e RBAC <code>deny</code> via <code>matchGlobFold</code>) utilizam <em>case-folding</em> Unicode (<code>foldCase</code>: <code>strings.ToLower(strings.ToUpper(s))</code>) com tratamento de erro <em>fail-closed</em> em tempo de execução.</li>
+  <li><strong>RBAC <code>allow</code></strong> (<code>matchGlob</code>) permanece <strong>estritamente sensível a maiúsculas e minúsculas</strong>, garantindo que <code>test-writer</code> só possa escrever arquivos <code>*_test.go</code> em minúsculas.</li>
+  <li><strong>Rejeição de intervalos invertidos de classes de caracteres (<code>validateFoldedGlobPattern</code> + <code>validateSegmentSyntax</code>):</strong> A função <code>path.Match</code> do Go trata silenciosamente intervalos invertidos (<code>lo &gt; hi</code>) como casamento vazio em vez de erro. Como aplicar <em>case-folding</em> em <code>[A-_]</code> produz <code>[a-_]</code> (onde <code>'a'</code> = 97 &gt; <code>'_'</code> = 95), um padrão <code>deny</code> dobrado poderia parar de casar silenciosamente! <code>validateSegmentSyntax</code> analisa intervalos <code>[...]</code> explicitamente e rejeita intervalos invertidos no carregamento da configuração.</li>
+</ul>
+
+<h3>Resolução POSIX da Esquerda para a Direita de <code>&lt;symlink&gt;/..</code> e Superfície Ampliada de Ferramentas</h3>
+
+<p>Kernels reais de sistemas operacionais resolvem <code>&lt;symlink&gt;/..</code> da esquerda para a direita — expandindo <code>&lt;symlink&gt;</code> <em>antes</em> de remover <code>..</code>. Chamar <code>filepath.Clean</code>, <code>filepath.Abs</code> ou <code>filepath.Join</code> cedo demais colapsa <code>&lt;symlink&gt;/..</code> lexicamente e avalia o diretório errado!</p>
+
+<ul>
+  <li><strong><code>joinRawAbs</code> + <code>resolveSymlinkAncestors</code> POSIX (<code>internal/config/config.go</code>):</strong> Percorre componentes estritamente da esquerda para a direita, expandindo symlinks antes de aplicar <code>..</code>, com um limite rígido de <strong><code>maxSymlinkHops = 40</code></strong>. <code>ValidatePathResolution</code> falha de modo <em>fail-closed</em> em loops de symlinks em <em>todas</em> as sessões (mesmo sessões principais com delivery ativa).</li>
+  <li><strong>Descoberta de configuração pelo caminho-alvo e pelo alvo do symlink (<code>loadApplicableConfigs</code>):</strong> Descobre <code>.pipeline-ai.json</code> a partir do <code>startDir</code> normalizado da sessão (<code>filepath.Abs(start)</code> uma única vez), do caminho lexical de destino <em>e</em> do caminho-alvo resolvido por symlink POSIX — eliminando o ponto cego onde um <code>cwd</code> externo ou um symlink entre repositórios escapava da governança.</li>
+  <li><strong>14 ferramentas de edição, extração multichave e legado <em>fail-closed</em>:</strong> <code>editTools</code> cobre todas as 14 ferramentas de edição de forma <em>case-insensitive</em> (<code>write_to_file</code>, <code>replace_file_content</code>, <code>multi_replace_file_content</code>, <code>write_file</code>, <code>edit_file</code>, <code>create_file</code>, <code>patch_file</code>, <code>apply_patch</code>, <code>delete_file</code>, <code>move_file</code>, <code>edit</code>, <code>write</code>, <code>multiedit</code>, <code>notebookedit</code>) com paridade byte a byte entre <code>.agents/hooks.json</code>, <code>plugin/hooks.json</code> e templates embarcados. <code>filePaths()</code> extrai <strong>todos</strong> os caminhos não vazios nas 28 chaves de <code>ToolCall.Args</code> do Antigravity e nos 9 campos legados de <code>ToolInput</code> (impedindo bypass pelo destino de <code>move_file</code> ou sombreamento entre chaves), e <code>ToolInput == nil</code> no formato legado agora falha de forma <em>fail-closed</em>.</li>
+  <li><strong>Sinal operacional (<code>pipeline-ai doctor</code>):</strong> <code>CheckGovernanceHardening</code> em <code>internal/doctor/doctor.go</code> emite aviso sempre que <code>agent_permissions</code> está ativo sem <code>.pipeline-ai.json</code> listado em <code>immutable_paths</code>.</li>
+</ul>
+
+<hr>
+
+<h2>3. Log de Auditoria JSONL Encadeado por SHA-256 à Prova de Adulteração (<code>DEL-070</code>)</h2>
+
+<p>Bloquear edições não autorizadas apenas em <code>stderr</code> é efêmero. A entrega <code>DEL-070</code> adicionou <code>internal/audit</code> e o bloco de configuração <code>hook_audit</code> para produzir uma trilha de auditoria <em>append-only</em> à prova de adulteração:</p>
+
+<pre><code>"hook_audit": {
+  "enabled": true,
+  "path": ".pipeline-state/hook-audit.jsonl",
+  "log_allow": false,
+  "max_bytes": 1048576,
+  "max_backups": 3
+}</code></pre>
+
+<ul>
+  <li><strong>Apenas negações por padrão (<code>0600</code> / <code>0750</code>):</strong> Toda decisão <code>deny</code> pós-configuração é gravada automaticamente no caminho ignorado pelo Git <code>.pipeline-state/hook-audit.jsonl</code>; decisões <code>allow</code> são omitidas, a menos que <code>log_allow: true</code> seja habilitado explicitamente.</li>
+  <li><strong>Encadeamento por hash SHA-256:</strong> Cada <code>Entry</code> registra <code>ts</code>, <code>agent_type</code>, <code>tool</code>, <code>target_path</code>, <code>decision</code>, <code>reason</code>, <code>delivery_id</code>, <code>prev_hash</code> e <code>hash</code>, encadeados a partir de um <code>GenesisHash</code> de 64 zeros. Cada arquivo rotacionado (<code>.1..N</code>) inicia sua própria cadeia gênese nova para que a rotação limitada (<code>max_bytes</code> = 1 MiB, <code>max_backups</code> = 3) preserve a integridade independente por arquivo.</li>
+  <li><strong>Verificação canônica exata byte a byte (<code>ReadEntries</code> / <code>VerifyChain</code>):</strong> Rejeita symlinks e arquivos não regulares, limita linhas a <code>64 KiB</code> (<code>maxLineBytes</code>), rejeita linhas em branco e <code>\r</code>, decodifica com <code>DisallowUnknownFields</code> e valida <strong>igualdade exata byte a byte com <code>json.Marshal</code></strong> para que espaços injetados, chaves duplicadas ou lixo ao final da linha não passem despercebidos na detecção de adulteração.</li>
+  <li><strong>Zero vazamento de segredos ou conteúdo:</strong> <code>recordAudit</code> grava somente metadados da decisão — nunca conteúdo de arquivos, patches ou segredos de ambiente — e remove caracteres de controle ASCII enquanto trunca em fronteiras válidas de runas UTF-8 (<code>MaxReasonBytes = 512</code>, <code>maxTargetPathBytes = 1024</code>, <code>maxMetadataBytes = 128</code>).</li>
+</ul>
+
+<hr>
+
+<h2>4. Locking Cross-Processo no SO, Backups Rotacionados e Observabilidade via Dashboard/MCP (<code>DEL-073</code> &amp; <code>DEL-075</code>)</h2>
+
+<p>Na entrega <code>DEL-070</code>, seguimos nossa própria <em>Decision Ladder</em> e entregamos primeiro um mutex em processo — registrando-o explicitamente no Debt Ledger (<code>// shortcut: in-process mutex only | upgrade: add cross-process file lock if concurrent hook invocations contend</code>). A entrega <code>DEL-073</code> aposentou esse atalho de forma limpa (<code>pipeline-ai debt -dir .</code> voltou para <code>0</code>) sem adicionar uma única dependência externa:</p>
+
+<ul>
+  <li><strong>Locks de SO em Go stdlib pura (<code>CGO_ENABLED=0</code>):</strong>
+    <ul>
+      <li>Unix (<code>internal/audit/lock_unix.go</code>): <code>syscall.Flock</code> (<code>LOCK_EX</code> para <code>Append</code>/<code>rotateFiles</code>, <code>LOCK_SH</code> para <code>SummarizeFile</code>/<code>SummarizeFileInRoot</code>) em <code>&lt;logPath&gt;.lock</code> (<code>0600</code>).</li>
+      <li>Windows (<code>internal/audit/lock_windows.go</code>): <code>kernel32.dll</code> <code>LockFileEx</code> / <code>UnlockFileEx</code> com verificações explícitas de <code>proc.Find()</code> e zero CGO.</li>
+      <li><strong>Zero efeitos colaterais em leitura:</strong> <code>acquireCrossProcessReadLock</code> retorna uma função de liberação <em>no-op</em> quando <code>&lt;logPath&gt;.lock</code> não existe, para que verificações somente leitura nunca criem arquivos de lock no disco.</li>
+    </ul>
+  </li>
+  <li><strong>Recusa de FIFO e symlink TOCTOU (<code>openNoFollow</code>):</strong> Abre arquivos de auditoria e lock com <code>O_NOFOLLOW|O_NONBLOCK</code> e verifica imediatamente <code>f.Stat().Mode().IsRegular()</code>, neutralizando tanto condições de corrida TOCTOU de troca de symlink quanto ataques de DoS por bloqueio em <em>named pipes</em> (FIFO).</li>
+  <li><strong>Recusa de symlinks contidos na raiz e verificação limitada de backups:</strong> <code>HasAuditFilesInRoot</code> e <code>SummarizeFileInRoot</code> percorrem e recusam diretórios pais ou intermediários que sejam symlinks. <code>discoverRotatedBackups</code> descobre o arquivo ativo e os backups numéricos rotacionados (<code>.1..N</code>) de forma <em>case-insensitive</em> (<code>strings.EqualFold</code>) até <code>maxScannedBackups = 100</code>, detecta adulteração quando o arquivo ativo some mas backups permanecem, e reporta <code>Files Verified</code> (<code>ativo + rotacionados</code>).</li>
+  <li><strong>Três superfícies de observabilidade:</strong>
+    <ul>
+      <li><strong>CLI:</strong> <code>pipeline-ai metrics audit [-dir] [-json]</code> (código de saída <code>0</code> quando todas as cadeias são válidas, saída <code>1</code> em caso de adulteração) e <code>pipeline-ai metrics summary</code>.</li>
+      <li><strong>MCP Nativo (<code>DEL-075</code>):</strong> <code>pipeline_metrics_audit</code> (parte do servidor MCP de 17 ferramentas em <code>internal/mcp/server.go</code>) executa <code>loadContainedConfig</code> + <code>audit.SummarizeFileInRoot</code> sem criar arquivos colaterais e retorna <code>IsError: !sum.ChainValid</code>.</li>
+      <li><strong>Dashboard HTML Interativo (<code>pipeline-ai dashboard</code>):</strong> A Aba 1 (<code>#tab-dora</code>) renderiza o painel <strong>PreToolUse Hook Audit Log</strong> (badge <code>VALID</code>/<code>TAMPERED</code>, <code>Files Verified</code>, detalhamento de negações com porcentagens limitadas a <code>[0, 100]</code> via <code>sortedBreakdown</code> e candidatos a falso positivo) usando Go <code>html/template</code> seguro contra XSS.</li>
+    </ul>
+  </li>
+</ul>
+
+<h3>Fluxo Arquitetural de Avaliação e Auditoria</h3>
+
+<pre><code>[IDE / Agente PreToolUse JSON]
+  (14 edit tools · 28 chaves Antigravity / 9 campos legados)
+                |
+                v
+  [Validar JSON · filePaths() · resolveAgent · filepath.Abs(startDir)]
+                |
+                v
+  [loadApplicableConfigs]
+  (cwd + caminho lexical + destino symlink POSIX até 40 saltos)
+                |
+                v
+  [ValidatePathResolution (maxSymlinkHops = 40)] ----(loop / erro)----+
+                | (seguro)                                             |
+                v                                                      |
+  [1. IsAuditLogPath / IsAuditLogAncestor?] ---------(match)-----------+
+                | (não)                                                |
+                v                                                      |
+  [2. IsImmutable / IsImmutableAncestor?] -----------(match)-----------+
+                | (não)                                                |
+                v                                                      |
+  [3. RBAC deny (foldCase) / allow (case-sensitive)] -(negado)---------+
+                | (ok)                                                 |
+                v                                                      |
+  [4. Protected Path? editor_agents / TTL principal] -(negado)---------+
+                | (permitido)                                          |
+                v                                                      v
+  [Permitir Escrita]                                   [Deny Fail-Closed + recordAudit]
+  (grava só se log_allow: true)                                        |
+                                                                       v
+                                         [Lock Exclusivo SO (flock / LockFileEx)]
+                                         [O_NOFOLLOW|O_NONBLOCK + IsRegular()]
+                                                                       |
+                                                                       v
+                                         [JSONL Encadeado SHA-256 + Rotação (.1..N)]
+                                                                       |
+                                                                       v
+                                         [Lock Compartilhado (SummarizeFileInRoot)]
+                                         [Máx. 100 backups · CLI · MCP · Dashboard HTML]</code></pre>
+
+<hr>
+
+<h2>5. Verificação com Zero Dependências e Fuzzing Contínuo</h2>
+
+<p>Cada camada desta pilha de segurança foi construída estritamente sobre a <strong>biblioteca padrão do Go 1.24</strong> (<code>go.mod</code> possui zero dependências externas em tempo de execução, com compilação cruzada <code>CGO_ENABLED=0</code> para <code>darwin/arm64</code>, <code>linux/amd64</code> e <code>windows/amd64</code>) e endurecida continuamente com fuzz testing nativo do Go:</p>
+
+<ul>
+  <li><strong><code>FuzzCheckAgentWrite</code></strong> (<code>internal/config/rbac_fuzz_test.go</code>) — <strong>685,997 execuções (30s):</strong> Validação de globs, casamento por programação dinâmica <code>O(P*N)</code>, recusa de travessia/NUL e precedência <code>deny</code> vence.</li>
+  <li><strong><code>FuzzCaseFoldedRBAC</code></strong> (<code>internal/config/hardening_test.go</code>) — <strong>680,129 execuções (30s):</strong> <code>deny</code> assimétrico com <code>foldCase</code> Unicode vs <code>allow</code> estritamente sensível a caixa, além de rejeição de intervalos invertidos <code>[A-_]</code>.</li>
+  <li><strong><code>FuzzAuditVerifyAndParse</code></strong> (<code>internal/audit/audit_fuzz_test.go</code>) — <strong>92,489 execuções (30s):</strong> Parsing JSONL canônico estrito, limite de <code>64 KiB</code> por linha e detecção de adulteração na cadeia SHA-256.</li>
+  <li><strong><code>FuzzRenderHTML</code></strong> (<code>internal/dashboard/dashboard_fuzz_test.go</code>) — <strong>969,418 execuções (30s):</strong> Renderização <code>html/template</code> segura contra XSS e contenção de porcentagens de detalhamento em <code>[0, 100]</code>.</li>
+  <li><strong><code>FuzzMCPParityTools</code></strong> (<code>DEL-075</code>) — <strong>729,115 execuções (30s):</strong> Endurecimento da fronteira MCP que expõe <code>pipeline_metrics_audit</code> e suas ferramentas irmãs de paridade.</li>
+</ul>
+
+<hr>
+
+<h2>Experimente Você Mesmo</h2>
+
+<p>Execute toda a pilha de governança e auditoria em qualquer repositório Go:</p>
+
+<pre><code># Inspecione a contagem de regras RBAC e o diagnóstico Governance Hardening
+pipeline-ai doctor
+
+# Verifique as cadeias de hash SHA-256 nos logs PreToolUse ativos + rotacionados
+pipeline-ai metrics audit -json
+
+# Gere o dashboard HTML autocontido com o painel PreToolUse Hook Audit Log
+pipeline-ai dashboard</code></pre>
+
+<ul>
+  <li><strong>Guia Interativo Passo a Passo (GitHub Pages):</strong> <a href="https://rodrigodosanjosoliveira.github.io/pipeline-ai/">https://rodrigodosanjosoliveira.github.io/pipeline-ai/</a></li>
+  <li><strong>Repositório Open-Source (Licença MIT):</strong> <a href="https://github.com/rodrigodosanjosoliveira/pipeline-ai">https://github.com/rodrigodosanjosoliveira/pipeline-ai</a></li>
+</ul>
+
+</body>
+</html>
