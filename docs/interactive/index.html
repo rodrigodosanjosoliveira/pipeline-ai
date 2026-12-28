@@ -1296,16 +1296,16 @@
               short: "Pipeline",
               badge: "RECAP",
               heading: "End-to-end flow with PR Resolver and batch orchestration",
-              body: "Each delivery flows through <code>pm-triage → test-writer → dev-implementation → code-reviewer → qa-validation → docs-update → git-delivery</code>. After opening the PR, <code>pipeline-ai pr comments -json</code> + the <code>pr-resolver</code> skill (<code>DEL-054</code>) process review feedback, while <code>pipeline-ai queue &lt;add|next|done|fail|list&gt;</code> (<code>DEL-056</code>) orchestrates batch delivery queues with a circuit breaker.",
-              keyIdea: "Each role has a single responsibility, structured PR review handling, and a deterministic JSON queue.",
+              body: "Each delivery flows through <code>pm-triage → test-writer → dev-implementation → code-reviewer → qa-validation → docs-update → git-delivery</code>. After opening the PR, <code>pipeline-ai pr comments -json</code> + the <code>pr-resolver</code> skill (<code>DEL-054</code>) process review feedback, while <code>pipeline-ai queue &lt;add|next|done|fail|list&gt;</code> (<code>DEL-056</code>) orchestrates batch delivery queues with a circuit breaker. All four operational commands also expose 1:1 native MCP parity across <strong>17 MCP tools</strong> (<code>pipeline_triage_classify</code>, <code>pipeline_pr_comments</code>, <code>pipeline_queue</code>, <code>pipeline_metrics_audit</code>) with root-containment and fail-closed guards (<code>DEL-075</code>).",
+              keyIdea: "Each role has a single responsibility, structured PR review handling, a deterministic JSON queue, and full CLI ↔ MCP parity.",
               diff: [
-                { t: "add", text: "pipeline-ai pr comments -json + pr-resolver skill (DEL-054)" },
-                { t: "add", text: "pipeline-ai queue &lt;add|next|done|fail|list&gt; (DEL-056)" },
-                { t: "add", text: "pipeline-validate docs-ai/deliveries/DEL-074/report.md -> PASSED" }
+                { t: "add", text: "CLI ↔ MCP parity (17 tools): pipeline_triage_classify, pipeline_pr_comments, pipeline_queue, pipeline_metrics_audit (DEL-075)" },
+                { t: "add", text: "pipeline-ai pr comments -json + pr-resolver skill (DEL-054) & queue circuit breaker (DEL-056)" },
+                { t: "add", text: "pipeline-validate docs-ai/deliveries/DEL-075/report.md -> PASSED" }
               ],
               metrics: [
                 { label: "Gates Executed", value: "5 / 5", delta: "100% deterministic", tone: "sage" },
-                { label: "Handoffs", value: "Validated", delta: "formal contract", tone: "lavender" },
+                { label: "MCP Tools", value: "17 tools", delta: "root-contained parity (DEL-075)", tone: "lavender" },
                 { label: "Final Status", value: "PASSED", delta: "ready for PR", tone: "sage" }
               ],
               caption: "Complete pipeline-ai governance workflow",
@@ -1657,7 +1657,7 @@
               short: "DORA & Tiers",
               badge: "RECAP",
               heading: "Passive DORA telemetry and semantic breakdown by Provider and Model",
-              body: "Every <code>pipeline-ai run</code> execution and delivery close automatically feeds the 4 DORA metrics (Deployment Frequency, Lead Time, Change Failure Rate, MTTR) and the semantic breakdown by <code>Provider</code> and <code>Model</code> in the Generative UI Dashboard (<code>DEL-050</code>). In parallel, <code>hook_audit</code> records append-only SHA-256 hash-chained <code>PreToolUse</code> decisions in <code>.pipeline-state/hook-audit.jsonl</code> using cross-process OS locking (<code>flock</code>/<code>LockFileEx</code>) with <code>O_NOFOLLOW|O_NONBLOCK</code> hardening, verifies both active and rotated backup chains (<code>.1..N</code>) via <code>pipeline-ai metrics audit</code>, and renders a dedicated <strong>PreToolUse Hook Audit Log</strong> panel in <code>pipeline-ai dashboard</code> (<code>DEL-070</code>, <code>DEL-073</code>).",
+              body: "Every <code>pipeline-ai run</code> execution and delivery close automatically feeds the 4 DORA metrics (Deployment Frequency, Lead Time, Change Failure Rate, MTTR) and the semantic breakdown by <code>Provider</code> and <code>Model</code> in the Generative UI Dashboard (<code>DEL-050</code>). In parallel, <code>hook_audit</code> records append-only SHA-256 hash-chained <code>PreToolUse</code> decisions in <code>.pipeline-state/hook-audit.jsonl</code> using cross-process OS locking (<code>flock</code>/<code>LockFileEx</code>) with <code>O_NOFOLLOW|O_NONBLOCK</code> hardening, verifies both active and rotated backup chains (<code>.1..N</code>) via <code>pipeline-ai metrics audit</code> and MCP <code>pipeline_metrics_audit</code> (<code>DEL-075</code>), and renders a dedicated <strong>PreToolUse Hook Audit Log</strong> panel in <code>pipeline-ai dashboard</code> (<code>DEL-070</code>, <code>DEL-073</code>).",
               keyIdea: "Passive observability closes the loop: you improve the pipeline using real DORA, model, and cross-process tamper-evident audit data.",
               diff: [
                 { t: "add", text: "DORA: DF, Lead Time, CFR, inferred MTTR + ByProvider/ByModel (DEL-050)" },

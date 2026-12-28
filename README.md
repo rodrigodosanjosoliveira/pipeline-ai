@@ -32,7 +32,7 @@ The core tool is the unified **`pipeline-ai`** CLI, statically compiled in pure 
 | `pipeline-ai queue` | Lightweight JSON task queue (`add`, `next`, `done`, `fail`, `list`) with fixed priority (`resolve_pr > finalize > implement`) and automatic circuit breaker (`blocked` at `max_attempts`) (DEL-056). |
 | `pipeline-ai schema` | Declarative JSON introspection catalog (`pipeline-ai schema [command]` / `--schema`) listing all 20 commands, global flags, and environment variables with zero side effects (D-42). |
 | `pipeline-ai version` | Displays the installed CLI version in plain text or structured JSON (`-json`) (D-40). |
-| `pipeline-ai mcp` | Native MCP server (JSON-RPC 2.0 over stdio) exposing 13 governance tools and 5 `pipeline://` resources to Antigravity, Gemini, and Claude. |
+| `pipeline-ai mcp` | Native MCP server (JSON-RPC 2.0 over stdio) exposing 17 governance tools and 5 `pipeline://` resources to Antigravity, Gemini, and Claude (DEL-075). |
 
 > [!TIP]
 > **Dual-Audience CLI & Agent Mode (D-40):** The CLI operates natively for both humans and AI agents. Passing `-agent` or setting `PIPELINE_AGENT_MODE=1` (or `AI_AGENT=1`) automatically enables strict non-interactive mode and structured JSON output across 100% of subcommands (`version`, `delivery`, `module`, `plugin`, `sync`, `init`, `run`, `sensor`, `doctor`, `validate`, `handoff`, `debt`, `eval`, `metrics`, `triage`, `pr`, `queue`, `schema`). Blocking `stdin` reads are prevented via terminal detection (`isTTY`).
@@ -595,6 +595,10 @@ pipeline-ai handoff validate -json handoff.txt
 - **`pipeline_list_debt`**: Scans the directory and returns the JSON inventory of deliberate shortcuts (`// shortcut: <limit> | upgrade: <trigger>`) (`dir`).
 - **`pipeline_eval_semantic`**: Submits a calibrated semantic evaluation (Jev, Gemini, or Kronk) in `noul`, `choice`, or `score` mode, or via `preset` (`yagni`, `minimalism`, `ponytail`) (`state`, `question`, `preset`, `mode`, `choices`, `max_score`, `threshold`, `provider`, `model`, `thinking_level`, `endpoint`, `api_key`, `timeout_seconds`) (D-34, D-35, D-41).
 - **`pipeline_manage_modules`**: Manages optional modules (`action`: list, enable, disable; `module`, `dir`).
+- **`pipeline_triage_classify`**: Classifies a request deterministically (zero-token) by work type, security surface, suggested modules/skills, and Clarity Gate (`text`, `paths`, `labels`, `dir`) with root containment and bounded inputs (DEL-075).
+- **`pipeline_pr_comments`**: Collects and deterministically classifies Pull Request comments (issue, review, inline) and CI status checks via `gh` (`pr`, `dir`, `max_body_chars`) with a 20s timeout and token redaction (DEL-075).
+- **`pipeline_queue`**: Manages the local prioritized agent task queue (`.pipeline-state/queue.json`) (`action`: `add`, `next`, `done`, `fail`, `list`; `dir`, `id`, `title`, `kind`, `max_attempts`, `claim`, `reason`) with symlink and regular-file path safety guards (DEL-075).
+- **`pipeline_metrics_audit`**: Verifies the tamper-evident SHA-256 hash chain across active and rotated `PreToolUse` hook audit logs and summarizes denials and false-positive candidates (`dir`) via root-contained verification with zero side-effect files (`IsError: !sum.ChainValid`) (DEL-075).
 
 ---
 
