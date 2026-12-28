@@ -95,6 +95,7 @@ flowchart LR
 - Built and tested with **100% pass rate on Go 1.24+** (pure stdlib, compatible with the `-race` detector).
 - Natively integrated with the **Antigravity**, **Gemini**, and **Claude** ecosystems via `.agents/hooks.json`, rules (`AGENTS.md`, `GEMINI.md`, `CLAUDE.md`), and **17 modular skills**.
 - Automated with **`Taskfile.yml`**, multi-platform distribution via **GoReleaser v2** (`.goreleaser.yaml`), and **GitHub Actions** workflows (`.github/workflows/ci.yml` and `.github/workflows/release.yml`).
+- Public roadmap and pre-merge backlog tracked on the **[GitHub Project v2 Roadmap & Delivery board](https://github.com/users/rodrigodosanjosoliveira/projects/2)** under a hybrid model: pre-merge backlog, milestones, and roadmap live in GitHub Projects v2, while `docs-ai/deliveries/` and `.pipeline-state/` remain the local-first, offline-verifiable audit source of truth.
 - Current stable version: **`v0.17.0`**.
 
 ---
@@ -607,7 +608,7 @@ pipeline-ai handoff validate -json handoff.txt
 
 Contributions are very welcome! If you would like to contribute new features, skill improvements, or bug fixes:
 
-1. Check the [Contributing Guide](CONTRIBUTING.md) for architectural invariants, branching workflow, and code style guidelines.
+1. Check the [Contributing Guide](CONTRIBUTING.md) for architectural invariants, branching workflow, and code style guidelines, and browse the public [Roadmap & Delivery Project](https://github.com/users/rodrigodosanjosoliveira/projects/2) to see planned milestones and open backlog items.
 2. Open an [Issue](https://github.com/rodrigodosanjosoliveira/pipeline-ai/issues) to discuss proposals before submitting large changes.
 3. Make sure `task check` passes cleanly before opening your Pull Request.
 
