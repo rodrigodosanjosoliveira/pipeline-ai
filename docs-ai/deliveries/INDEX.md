@@ -7,7 +7,8 @@ Order: most recent first.
 
 | ID | Task | Title | Type | Date | Status |
 |---|---|---|---|---|---|
-| DEL-075 | TASK-075 | CLI-to-MCP Parity Tools (pipeline_triage_classify, pipeline_pr_comments, pipeline_queue, pipeline_metrics_audit) with Root-Containment & Fail-Closed Security Hardening | feat | 2026-12-28 | in review |
+| DEL-076 | TASK-076 | 8th Technical Article: Zero-Trust Governance for AI Coding Agents (Per-Agent RBAC, PreToolUse Hook Hardening & Tamper-Evident SHA-256 Audit Logs) | docs | 2026-12-28 | in review |
+| DEL-075 | TASK-075 | CLI-to-MCP Parity Tools (pipeline_triage_classify, pipeline_pr_comments, pipeline_queue, pipeline_metrics_audit) with Root-Containment & Fail-Closed Security Hardening | feat | 2026-12-28 | completed |
 | DEL-074 | TASK-074 | Release v0.17.0 — PreToolUse Hook Hardening, Cross-Process Audit Resilience, Rotated Backup Verification & Dashboard HookAudit Panel | chore | 2026-12-23 | completed |
 | DEL-073 | TASK-073 | Audit Log Cross-Process Resilience, Rotated Backup Verification & Dashboard HookAudit Panel | feat | 2026-12-21 | completed |
 | DEL-072 | TASK-072 | PreToolUse Hook Hardening & Bypass Closure (Immutable Defaults, Asymmetric Case-Sensitivity, Target-Path Config Discovery, POSIX Symlink Resolution & Expanded Edit Tool Surface) | fix | 2026-12-21 | completed |

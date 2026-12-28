@@ -542,6 +542,7 @@ Atomic, fail-safe persistence in `.pipeline-state/metrics.json` (including `Sema
 5. **Anti-Overengineering Governance: Decision Ladder, Debt Ledger & YAGNI Sensors:** [article-anti-overengineering-yagni-go-devto.md](docs-ai/articles/article-anti-overengineering-yagni-go-devto.md)
 6. **Gemini 4 Hydrogen in Practice (Thinking Tiers & Semantic Sensor in Go):** [article-gemini-4-hydrogen-pipeline-ai-devto.md](docs-ai/articles/article-gemini-4-hydrogen-pipeline-ai-devto.md)
 7. **Step-by-Step Interactive Guide on GitHub Pages (Buildless Living Docs):** [article-interactive-guide-pipeline-ai-devto.md](docs-ai/articles/article-interactive-guide-pipeline-ai-devto.md)
+8. **Zero-Trust Governance for AI Coding Agents (Per-Agent RBAC, PreToolUse Hook Hardening & Tamper-Evident SHA-256 Audit Logs):** [article-rbac-hook-hardening-audit-log-go-devto.md](docs-ai/articles/article-rbac-hook-hardening-audit-log-go-devto.md)
 
 ---
 
