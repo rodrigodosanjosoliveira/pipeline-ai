@@ -84,7 +84,7 @@ func (s *Server) handleRequest(req *Request, out, errOut io.Writer) {
 			},
 			"serverInfo": map[string]any{
 				"name":    "pipeline-ai",
-				"version": "v0.17.0",
+				"version": "v0.18.0",
 			},
 		}
 		s.sendResult(out, req.ID, res)

@@ -62,8 +62,8 @@ func TestMCPInitializeAndPing(t *testing.T) {
 	if !ok || serverInfo["name"] != "pipeline-ai" {
 		t.Errorf("invalid serverInfo: %v", serverInfo)
 	}
-	if serverInfo["version"] != "v0.17.0" {
-		t.Errorf("serverInfo[\"version\"] = %v, want %q", serverInfo["version"], "v0.17.0")
+	if serverInfo["version"] != "v0.18.0" {
+		t.Errorf("serverInfo[\"version\"] = %v, want %q", serverInfo["version"], "v0.18.0")
 	}
 
 	// 2. Ping

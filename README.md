@@ -96,7 +96,7 @@ flowchart LR
 - Natively integrated with the **Antigravity**, **Gemini**, and **Claude** ecosystems via `.agents/hooks.json`, rules (`AGENTS.md`, `GEMINI.md`, `CLAUDE.md`), and **17 modular skills**.
 - Automated with **`Taskfile.yml`**, multi-platform distribution via **GoReleaser v2** (`.goreleaser.yaml`), and **GitHub Actions** workflows (`.github/workflows/ci.yml` and `.github/workflows/release.yml`).
 - Public roadmap and pre-merge backlog tracked on the **[GitHub Project v2 Roadmap & Delivery board](https://github.com/users/rodrigodosanjosoliveira/projects/2)** under a hybrid model: pre-merge backlog, milestones, and roadmap live in GitHub Projects v2, while `docs-ai/deliveries/` and `.pipeline-state/` remain the local-first, offline-verifiable audit source of truth.
-- Current stable version: **`v0.17.0`**.
+- Current stable version: **`v0.18.0`**.
 
 ---
 
@@ -133,10 +133,10 @@ See the [Project Creation Guide](docs-ai/PROJECT-CREATION-GUIDE.md) for details.
 Requires Go 1.24 or later (the `tool` directive in `go.mod` is required):
 
 ```bash
-go get -tool github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-ai@v0.17.0
+go get -tool github.com/rodrigodosanjosoliveira/pipeline-ai/cmd/pipeline-ai@v0.18.0
 ```
 
-*(The legacy commands `cmd/pipeline-hook@v0.17.0` and `cmd/pipeline-validate@v0.17.0` also remain available).*
+*(The legacy commands `cmd/pipeline-hook@v0.18.0` and `cmd/pipeline-validate@v0.18.0` also remain available).*
 
 *(If the repository is private, configure `go env -w GOPRIVATE="github.com/rodrigodosanjosoliveira/*"` and authenticate Git via SSH)*.
 
@@ -312,7 +312,7 @@ go tool pipeline-validate -json docs-ai/deliveries/DEL-001/report.md
 
 ---
 
-## Delivery Management, Sensors, and Modules (v0.6.0 – v0.17.0)
+## Delivery Management, Sensors, and Modules (v0.6.0 – v0.18.0)
 
 The unified CLI expands autonomous, deterministic governance capabilities:
 

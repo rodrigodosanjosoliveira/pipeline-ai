@@ -7,7 +7,8 @@ Order: most recent first.
 
 | ID | Task | Title | Type | Date | Status |
 |---|---|---|---|---|---|
-| DEL-079 | TASK-079 | Multi-Channel Publication Package for 8th Technical Article (LinkedIn Feed & Articles HTML, PT-BR Markdown, AWS Builder Center Guide & Infographic) | docs | 2026-12-28 | in review |
+| DEL-080 | TASK-080 | Release v0.18.0 — CLI-to-MCP Parity Tools (17 MCP Tools), Root-Containment Hardening, 8th Technical Article Package, ADRs D-48–D-61 & Project v2 Roadmap | chore | 2026-12-29 | in review |
+| DEL-079 | TASK-079 | Multi-Channel Publication Package for 8th Technical Article (LinkedIn Feed & Articles HTML, PT-BR Markdown, AWS Builder Center Guide & Infographic) | docs | 2026-12-28 | completed |
 | DEL-078 | TASK-078 | GitHub Project v2 Roadmap Link in README & PR Template Issue/Delivery Linkage | docs | 2026-12-28 | completed |
 | DEL-077 | TASK-077 | Architectural Decision Log Catch-Up (DECISIONS.md Sections 22–26, ADRs D-48 through D-61 covering v0.13.0–v0.17.0 & DEL-075) | docs | 2026-12-28 | completed |
 | DEL-076 | TASK-076 | 8th Technical Article: Zero-Trust Governance for AI Coding Agents (Per-Agent RBAC, PreToolUse Hook Hardening & Tamper-Evident SHA-256 Audit Logs) | docs | 2026-12-28 | completed |
