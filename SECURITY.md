@@ -6,8 +6,8 @@ We maintain security fixes for the latest stable release in the `v0.x` line and 
 
 | Version | Supported |
 | --- | --- |
-| `v0.17.x` / `main` | :white_check_mark: Yes |
-| `< v0.17.0` | :x: No |
+| `v0.18.x` / `main` | :white_check_mark: Yes |
+| `< v0.18.0` | :x: No |
 
 ## Reporting a Vulnerability
 
@@ -38,3 +38,4 @@ If you discover a security flaw in `pipeline-ai` (for example: credential leaks 
 - **Security surface (`security_surface_paths`):** changes to `go.mod`, `go.sum`, or `.github/workflows/` require a formal security audit (`require_security: true`) in `pipeline-validate`.
 - **Per-agent file-pattern RBAC & PreToolUse hardening (`agent_permissions`, `immutable_paths`):** protects `.pipeline-ai.json`, `.agents/hooks.json`, and `.pipeline-state/active-delivery.json` by default across root, scaffold templates, and examples; covers all 14 edit tools with multi-key path extraction and destructive ancestor guards; enforces explicit `deny`-over-`allow` glob rules with asymmetric Unicode case-sensitivity (`deny` case-folded, `allow` strictly case-sensitive), POSIX left-to-right symlink resolution with a 40-hop fail-closed loop limit, target-path/symlink-target config discovery, and `pipeline-ai doctor` Governance Hardening diagnostics.
 - **Tamper-evident SHA-256 hook audit log (`hook_audit` + `pipeline-ai metrics audit`):** records append-only hash-chained `PreToolUse` decisions coordinated across concurrent processes via pure Go OS file locking (`flock` on Unix, `LockFileEx` on Windows), hardened with `O_NOFOLLOW|O_NONBLOCK` and post-open `IsRegular()` TOCTOU/FIFO checks, intrinsic self-tampering protection, root-contained parent/intermediate directory symlink refusal, and case-insensitive bounded rotated backup verification (`.1..N`).
+- **MCP Server Root-Containment & Fail-Closed Hardening (`DEL-075`):** enforces `resolveContainedDir` (NUL-byte, UNC `//`, non-absolute Windows drive, and 40-hop symlink containment), root-bounded `loadContainedConfig` (`os.Lstat` pre-I/O symlink/non-regular `.pipeline-ai.json` refusal), `checkQueuePathSafety` on `.pipeline-state` and `queue.json`, 20-second subprocess timeouts with `GH_TOKEN`/`GITHUB_TOKEN`/`GH_ENTERPRISE_TOKEN` redaction, bounded typed argument parsing (`strings.Count` pre-split cap), root-contained `pipeline_metrics_audit` via `audit.SummarizeFileInRoot` with zero side-effect files, and continuous fuzzing via `FuzzMCPParityTools`.

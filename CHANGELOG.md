@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.0] - 2026-12-29
+
+### Added
+- **CLI-to-MCP Parity Tools & Fail-Closed Security Hardening (`DEL-075`):**
+  - Expanded the native JSON-RPC 2.0 MCP server (`internal/mcp`) from 13 to 17 tools with full CLI ↔ MCP parity: `pipeline_triage_classify` (wrapping `triage.Classify`), `pipeline_pr_comments` (wrapping `pr.Collect` with an unexported `prRunner` testability seam preserving `NewServer(rootDir string) *Server`), `pipeline_queue` (`add`/`next`/`done`/`fail`/`list` wrapping `internal/queue`), and `pipeline_metrics_audit` (wrapping `audit.SummarizeFileInRoot` with zero side-effect files and `IsError: !sum.ChainValid`).
+  - Enforced strict root-containment and fail-closed hardening across all parity tools (`SEC-01`–`SEC-05`): `resolveContainedDir` (NUL-byte, UNC `//`, and non-absolute Windows drive rejection plus 40-hop symlink resolution via `config.ResolvePath` and `isPathWithinRoot`), root-bounded `loadContainedConfig` (`os.Lstat` pre-I/O refusal of symlinked or non-regular `.pipeline-ai.json`), `checkQueuePathSafety` (`os.Lstat` symlink/non-directory/non-regular refusal for `.pipeline-state` and `queue.json`), 20-second subprocess timeout with `GH_TOKEN`/`GITHUB_TOKEN`/`GH_ENTERPRISE_TOKEN` redaction, bounded typed argument parsing (`strings.Count` pre-split cap before `strings.Split`, control-character rejection on queue IDs), and continuous fuzzing via `FuzzMCPParityTools`.
+
+### Documentation
+- **8th Technical Article & Multi-Channel Publication Package (`DEL-076`, `DEL-079`):** Published the canonical English Dev.to edition (`article-rbac-hook-hardening-audit-log-go-devto.md`) and full companion package covering Zero-Trust RBAC, `PreToolUse` hook hardening, SHA-256 audit logs, and MCP parity: PT-BR Markdown edition, LinkedIn Feed post, ProseMirror-safe LinkedIn Articles / Substack HTML, canonical English AWS Builder Center / Skills Builder walkthrough, and 16:9 architectural infographic.
+- **Architectural Decision Log Catch-Up (`DEL-077`):** Added Sections 22–26 (`D-48` through `D-61`) to `docs-ai/DECISIONS.md` capturing architectural decisions from `v0.13.0` through `v0.17.0` and `DEL-075`.
+- **GitHub Project v2 Roadmap Integration (`DEL-078`):** Documented the hybrid planning model linking the public GitHub Project v2 Roadmap & Delivery board in `README.md` and added issue/delivery linkage to `.github/PULL_REQUEST_TEMPLATE.md`.
+- **Release `v0.18.0` Consolidation (`DEL-080`):** Unified version bump across CLI (`cmd/pipeline-ai`), MCP server (`internal/mcp`), and official plugin bundle (`plugin/plugin.json` to `0.18.0`), updated `SECURITY.md`, `README.md`, `.github/ISSUE_TEMPLATE/bug_report.md`, and the Interactive Guide (`docs/interactive/index.html`) validation example, and reconciled `docs-ai/deliveries/INDEX.md` for `DEL-079`.
+
 ## [0.17.0] - 2026-12-23
 
 ### Added
