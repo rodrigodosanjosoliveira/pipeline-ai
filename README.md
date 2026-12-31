@@ -339,7 +339,7 @@ pipeline-ai pr comments -pr 93 -json          # Target a specific PR number
 ```
 
 ### Lightweight JSON Task Queue (`pipeline-ai queue`)
-File-backed task queue (`.pipeline-state/queue.json`, zero SQLite) with fixed priority ordering (`resolve_pr > finalize > implement`) and automatic circuit breaker (`blocked` when `max_attempts` is reached, DEL-056):
+File-backed task queue (`.pipeline-state/queue.json`, zero SQLite) with fixed priority ordering (`resolve_pr > finalize > implement`), automatic circuit breaker (`blocked` when `max_attempts` is reached, DEL-056), pure-Go stdlib cross-process OS file locking (`.pipeline-state/queue.json.lock`, `flock`/`LockFileEx`, `0600`), `O_NOFOLLOW|O_NONBLOCK` symlink/FIFO TOCTOU refusal, crash-durable `Sync()` + atomic rename persistence, 10 MiB bounded strict JSON parsing, and zero side-effect reads/no-ops (DEL-081, Issue #109):
 ```bash
 pipeline-ai queue add -kind implement -title "Add metrics endpoint" -max-attempts 3
 pipeline-ai queue next -claim -json
